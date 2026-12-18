@@ -17,6 +17,9 @@ dist-ssr
 server/.env
 server/node_modules
 server/data/db.json
+server/data/*.db
+server/data/*.db-wal
+server/data/*.db-shm
 admin-dashboard/node_modules
 admin-dashboard/dist
 

@@ -68,8 +68,10 @@ Shipping is `₹250` for subtotals up to `₹5,000` and free above `₹5,000`.
 
 ---
 
-## Security & Persistence Notes
+## Security & SQL Database Notes
+- **Database Engine:** Built-in **SQLite 3** (`node:sqlite`, WAL mode, foreign keys enforced, ACID transactions) defined in `server/schema.sql` and stored locally in `server/data/vidhyum.db` (gitignored).
+- **Tables:** `users`, `staff_invites`, `addresses`, `products`, `orders`, `order_items`, and `payments`.
+- **Sanitized Backup for Testers:** Run `npm --prefix server run backup` (or use `server/data/vidhyum.backup.sql`) to export a clean SQL schema + product catalog dump with zero personal credentials or PII.
 - OTPs are 6 digits, hashed, expire in 10 minutes (max 5 attempts, 30-second resend cooldown).
 - Passwords use `bcryptjs`; login locks for 15 minutes after 5 consecutive failures.
 - Sessions use 7-day signed JWTs (`JWT_SECRET`).
-- Runtime application records (`users`, `orders`, `payments`, `addresses`, `staffInvites`) are stored locally in `server/data/db.json` (gitignored); `src/data/products.json` holds the shared product catalog.

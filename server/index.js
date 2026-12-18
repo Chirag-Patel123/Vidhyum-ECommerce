@@ -8,10 +8,44 @@ import nodemailer from "nodemailer";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import {
+  countOtherSuperAdmins,
+  countUsers,
+  createOrderRecord,
+  deleteAddressById,
+  deleteInviteByEmail,
+  deleteProductById,
+  deleteUserAndAddresses,
+  findInviteByEmail,
+  findOrderById,
+  findOrderByIdAndUser,
+  findUserByEmail,
+  findUserById,
+  getProductById,
+  getProductBySku,
+  insertAddress,
+  insertProduct,
+  insertUser,
+  listAddressesByUser,
+  listAllOrders,
+  listAllPayments,
+  listInvites,
+  listOrdersByUser,
+  listProducts,
+  listUsers,
+  recordRazorpayVerification,
+  updateAddressById,
+  updateOrderStatusById,
+  updateProductById,
+  updateUserEmail,
+  updateUserPasswordById,
+  updateUserProfile,
+  updateUserRoleById,
+  upsertInvite,
+  verifyOrderPaymentById,
+} from "./db.js";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const DB_FILE = path.join(__dirname, "data", "db.json");
-const PRODUCTS_FILE = path.resolve(__dirname, "..", "src", "data", "products.json");
 
 const PORT = process.env.PORT || 5000;
 const CLIENT_ORIGINS = Array.from(
@@ -123,75 +157,7 @@ if (!JWT_SECRET || JWT_SECRET === "change-me") {
   console.warn("[warn] JWT_SECRET not set: using a temporary one. Logins reset on restart.");
 }
 
-/* ---------- products catalog (authoritative prices & stock, editable by SKU Manager) ---------- */
-let productsList = [];
-let productsById = new Map();
-
-function loadProducts() {
-  try {
-    const list = JSON.parse(fs.readFileSync(PRODUCTS_FILE, "utf8"));
-    productsList = Array.isArray(list) ? list : [];
-    productsById = new Map(productsList.map((p) => [p.id, p]));
-  } catch (err) {
-    console.error("[warn] Could not load products.json:", err.message);
-    productsList = [];
-    productsById = new Map();
-  }
-}
-function saveProducts(list) {
-  productsList = list;
-  productsById = new Map(productsList.map((p) => [p.id, p]));
-  fs.writeFileSync(PRODUCTS_FILE, JSON.stringify(productsList, null, 2));
-}
-loadProducts();
-
-function deductOrderStock(order) {
-  if (order.stockDeducted) return;
-  const updated = productsList.map((p) => {
-    const line = order.items.find((i) => i.productId === p.id);
-    if (!line) return p;
-    const nextQty = Math.max(0, Number(p.stockQuantity || 0) - line.quantity);
-    return { ...p, stockQuantity: nextQty, inStock: nextQty > 0 };
-  });
-  saveProducts(updated);
-  order.stockDeducted = true;
-}
-
-function restoreOrderStock(order) {
-  if (!order.stockDeducted) return;
-  const updated = productsList.map((p) => {
-    const line = order.items.find((i) => i.productId === p.id);
-    if (!line) return p;
-    const nextQty = Number(p.stockQuantity || 0) + line.quantity;
-    return { ...p, stockQuantity: nextQty, inStock: nextQty > 0 };
-  });
-  saveProducts(updated);
-  order.stockDeducted = false;
-}
-
-/* ---------- tiny JSON "database" ---------- */
-function loadDb() {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(DB_FILE, "utf8"));
-    return {
-      users: Array.isArray(parsed.users) ? parsed.users : [],
-      staffInvites: Array.isArray(parsed.staffInvites) ? parsed.staffInvites : [],
-      addresses: Array.isArray(parsed.addresses) ? parsed.addresses : [],
-      orders: Array.isArray(parsed.orders) ? parsed.orders : [],
-      payments: Array.isArray(parsed.payments) ? parsed.payments : [],
-    };
-  } catch {
-    return { users: [], staffInvites: [], addresses: [], orders: [], payments: [] };
-  }
-}
-function saveDb(data) {
-  fs.mkdirSync(path.dirname(DB_FILE), { recursive: true });
-  fs.writeFileSync(DB_FILE, JSON.stringify(data, null, 2));
-}
-const db = loadDb();
-const persist = () => saveDb(db);
-
-/* ---------- in-memory state ---------- */
+/* ---------- in-memory ephemeral auth state ---------- */
 const otps = new Map();
 const usedTokens = new Set();
 const loginFails = new Map();
@@ -199,7 +165,7 @@ const loginFails = new Map();
 /* ---------- helpers ---------- */
 const normEmail = (v) => String(v || "").trim().toLowerCase();
 const isEmail = (v) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
-const findUser = (email) => db.users.find((u) => u.email === email);
+const findUser = (email) => findUserByEmail(email);
 const publicUser = (u) => ({
   id: u.id,
   name: u.name,
@@ -655,14 +621,14 @@ app.post(
 
     let role = "buyer";
     let staffRole = null;
-    const invite = db.staffInvites.find((i) => i.email === v.email);
+    const invite = findInviteByEmail(v.email);
     if (v.email === SUPER_ADMIN_EMAIL) role = "super_admin";
     else if (invite) {
       role = ROLES.includes(invite.role) ? invite.role : "staff";
       staffRole = role === "staff" ? invite.staffRole || "support" : null;
     }
 
-    const user = {
+    const user = insertUser({
       id: crypto.randomUUID(),
       name: String(name).trim(),
       email: v.email,
@@ -671,10 +637,8 @@ app.post(
       role,
       staffRole,
       createdAt: new Date().toISOString(),
-    };
-    db.users.push(user);
-    db.staffInvites = db.staffInvites.filter((i) => i.email !== v.email);
-    persist();
+    });
+    deleteInviteByEmail(v.email);
     usedTokens.add(v.jti);
     res.status(201).json({ token: signSession(user), user: publicUser(user) });
   })
@@ -715,8 +679,7 @@ app.post(
     if (pwErr) return res.status(400).json({ message: pwErr });
     const user = findUser(v.email);
     if (!user) return res.status(404).json({ message: "Account not found." });
-    user.passwordHash = bcrypt.hashSync(password, 10);
-    persist();
+    updateUserPasswordById(user.id, bcrypt.hashSync(password, 10));
     usedTokens.add(v.jti);
     loginFails.delete(v.email);
     res.json({ message: "Password updated. You can now sign in." });
@@ -729,7 +692,7 @@ function requireAuth(req, res, next) {
   const token = header.startsWith("Bearer ") ? header.slice(7) : null;
   try {
     const payload = jwt.verify(token, JWT_SECRET);
-    const user = db.users.find((u) => u.id === payload.sub);
+    const user = findUserById(payload.sub);
     if (!user) throw new Error("no user");
     req.user = user;
     next();
@@ -761,11 +724,8 @@ app.patch("/api/account/profile", requireAuth, (req, res) => {
   if (!/^\+?\d{10,15}$/.test(phone)) {
     return res.status(400).json({ message: "Enter a valid phone number (10–15 digits)." });
   }
-  req.user.name = name;
-  req.user.phone = phone;
-  req.user.updatedAt = new Date().toISOString();
-  persist();
-  res.json({ user: publicUser(req.user), message: "Profile updated." });
+  const updated = updateUserProfile(req.user.id, name, phone);
+  res.json({ user: publicUser(updated), message: "Profile updated." });
 });
 
 app.patch("/api/account/email", requireAuth, (req, res) => {
@@ -776,14 +736,9 @@ app.patch("/api/account/email", requireAuth, (req, res) => {
   if (conflict && conflict.id !== req.user.id) {
     return res.status(409).json({ message: "This email is already used by another account." });
   }
-  req.user.email = v.email;
-  req.user.updatedAt = new Date().toISOString();
-  db.orders.forEach((o) => {
-    if (o.userId === req.user.id) o.userEmail = v.email;
-  });
+  const updated = updateUserEmail(req.user.id, v.email);
   usedTokens.add(v.jti);
-  persist();
-  res.json({ token: signSession(req.user), user: publicUser(req.user), message: "Email address updated." });
+  res.json({ token: signSession(updated), user: publicUser(updated), message: "Email address updated." });
 });
 
 app.patch("/api/account/password", requireAuth, (req, res) => {
@@ -793,24 +748,19 @@ app.patch("/api/account/password", requireAuth, (req, res) => {
   }
   const pwErr = validatePassword(newPassword, confirmPassword);
   if (pwErr) return res.status(400).json({ message: pwErr });
-  req.user.passwordHash = bcrypt.hashSync(newPassword, 10);
-  req.user.updatedAt = new Date().toISOString();
-  persist();
+  updateUserPasswordById(req.user.id, bcrypt.hashSync(newPassword, 10));
   res.json({ message: "Password updated successfully." });
 });
 
 app.delete("/api/account/profile", requireAuth, (req, res) => {
   if (req.user.role === "super_admin") {
-    const otherSuperAdmins = db.users.filter((u) => u.role === "super_admin" && u.id !== req.user.id);
-    if (otherSuperAdmins.length === 0) {
+    if (countOtherSuperAdmins(req.user.id) === 0) {
       return res.status(400).json({
         message: "You are the only Super Admin. Assign another Super Admin before deleting your account.",
       });
     }
   }
-  db.users = db.users.filter((u) => u.id !== req.user.id);
-  db.addresses = db.addresses.filter((a) => a.userId !== req.user.id);
-  persist();
+  deleteUserAndAddresses(req.user.id);
   res.json({ ok: true, message: "Your account has been permanently deleted." });
 });
 
@@ -940,7 +890,7 @@ app.get("/api/rbac/roles", (req, res) => {
 
 /* ---------- products & SKU Manager endpoints ---------- */
 app.get("/api/products", (req, res) => {
-  res.json({ products: productsList });
+  res.json({ products: listProducts() });
 });
 
 app.post(
@@ -957,12 +907,12 @@ app.post(
     const numStock = Math.max(0, Math.floor(Number(stockQuantity ?? 0)));
     const cleanSku = String(sku || `VDH-${category.slice(0, 3).toUpperCase()}-${crypto.randomInt(1000, 9999)}`).trim().toUpperCase();
 
-    if (productsList.some((p) => p.sku.toUpperCase() === cleanSku)) {
+    if (getProductBySku(cleanSku)) {
       return res.status(409).json({ message: `SKU ${cleanSku} already exists.` });
     }
 
-    const img = String(image || "/products/relay-module.svg").trim();
-    const newProd = {
+    const img = String(image || "/products/prod-11.jpg").trim();
+    const newProd = insertProduct({
       id: `prod-${Date.now().toString(36)}`,
       name: String(name).trim(),
       brand: String(brand).trim(),
@@ -981,9 +931,7 @@ app.post(
       sku: cleanSku,
       datasheetUrl: "#",
       isPopular: false,
-    };
-
-    saveProducts([newProd, ...productsList]);
+    });
     res.status(201).json({ product: newProd });
   }
 );
@@ -993,10 +941,9 @@ app.put(
   requireAuth,
   requirePermission("products:write", "inventory:write"),
   (req, res) => {
-    const idx = productsList.findIndex((p) => p.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ message: "Product not found." });
+    const existing = getProductById(req.params.id);
+    if (!existing) return res.status(404).json({ message: "Product not found." });
 
-    const existing = productsList[idx];
     const next = { ...existing };
 
     if (req.body.name !== undefined) {
@@ -1007,6 +954,10 @@ app.put(
     if (req.body.category !== undefined) next.category = String(req.body.category).trim();
     if (req.body.description !== undefined) next.description = String(req.body.description).trim();
     if (req.body.sku !== undefined) next.sku = String(req.body.sku).trim().toUpperCase();
+    if (req.body.image !== undefined && String(req.body.image).trim()) {
+      next.image = String(req.body.image).trim();
+      next.images = [next.image];
+    }
     if (req.body.price !== undefined) {
       const p = Number(req.body.price);
       if (!Number.isFinite(p) || p <= 0) return res.status(400).json({ message: "Invalid price." });
@@ -1025,10 +976,8 @@ app.put(
       next.inStock = Boolean(req.body.inStock);
     }
 
-    const updated = [...productsList];
-    updated[idx] = next;
-    saveProducts(updated);
-    res.json({ product: next });
+    const updated = updateProductById(req.params.id, next);
+    res.json({ product: updated });
   }
 );
 
@@ -1037,73 +986,47 @@ app.delete(
   requireAuth,
   requirePermission("products:write"),
   (req, res) => {
-    const idx = productsList.findIndex((p) => p.id === req.params.id);
-    if (idx === -1) return res.status(404).json({ message: "Product not found." });
-    const updated = productsList.filter((p) => p.id !== req.params.id);
-    saveProducts(updated);
+    if (!deleteProductById(req.params.id)) return res.status(404).json({ message: "Product not found." });
     res.json({ ok: true });
   }
 );
 
 /* ---------- account: saved addresses ---------- */
 app.get("/api/account/addresses", requireAuth, (req, res) => {
-  const addresses = db.addresses.filter((a) => a.userId === req.user.id);
-  res.json({ addresses });
+  res.json({ addresses: listAddressesByUser(req.user.id) });
 });
 
 app.post("/api/account/addresses", requireAuth, (req, res) => {
   const parsed = validateAddressPayload(req.body);
   if (parsed.error) return res.status(400).json({ message: parsed.error });
   const label = String(req.body.label || "Default Shipping").trim();
-  const userAddresses = db.addresses.filter((a) => a.userId === req.user.id);
-  const isDefault = Boolean(req.body.isDefault) || userAddresses.length === 0;
-  if (isDefault) {
-    db.addresses.forEach((a) => {
-      if (a.userId === req.user.id) a.isDefault = false;
-    });
-  }
-  const address = {
+  const address = insertAddress({
     id: crypto.randomUUID(),
     userId: req.user.id,
     label,
     ...parsed.value,
-    isDefault,
+    isDefault: Boolean(req.body.isDefault),
     createdAt: new Date().toISOString(),
-  };
-  db.addresses.push(address);
-  persist();
+  });
   res.status(201).json({ address });
 });
 
 app.put("/api/account/addresses/:id", requireAuth, (req, res) => {
-  const existing = db.addresses.find((a) => a.id === req.params.id && a.userId === req.user.id);
-  if (!existing) return res.status(404).json({ message: "Address not found." });
   const parsed = validateAddressPayload(req.body);
   if (parsed.error) return res.status(400).json({ message: parsed.error });
-  const isDefault = Boolean(req.body.isDefault) || existing.isDefault;
-  if (isDefault) {
-    db.addresses.forEach((a) => {
-      if (a.userId === req.user.id) a.isDefault = false;
-    });
-  }
-  Object.assign(existing, parsed.value, {
-    label: String(req.body.label || existing.label || "Shipping").trim(),
-    isDefault,
-    updatedAt: new Date().toISOString(),
+  const updated = updateAddressById(req.params.id, req.user.id, {
+    ...parsed.value,
+    label: String(req.body.label || "Shipping").trim(),
+    isDefault: Boolean(req.body.isDefault),
   });
-  persist();
-  res.json({ address: existing });
+  if (!updated) return res.status(404).json({ message: "Address not found." });
+  res.json({ address: updated });
 });
 
 app.delete("/api/account/addresses/:id", requireAuth, (req, res) => {
-  const idx = db.addresses.findIndex((a) => a.id === req.params.id && a.userId === req.user.id);
-  if (idx === -1) return res.status(404).json({ message: "Address not found." });
-  const [removed] = db.addresses.splice(idx, 1);
-  if (removed.isDefault) {
-    const next = db.addresses.find((a) => a.userId === req.user.id);
-    if (next) next.isDefault = true;
+  if (!deleteAddressById(req.params.id, req.user.id)) {
+    return res.status(404).json({ message: "Address not found." });
   }
-  persist();
   res.json({ ok: true });
 });
 
@@ -1162,7 +1085,7 @@ app.post(
 
     const orderItems = [];
     for (const entry of items) {
-      const product = productsById.get(entry.productId);
+      const product = getProductById(entry.productId);
       const qty = Number(entry.quantity);
       if (!product) {
         return res.status(400).json({ message: `Product ${entry.productId} is no longer available.` });
@@ -1265,33 +1188,17 @@ app.post(
       createdAt: new Date().toISOString(),
     };
 
-    if (saveAddress) {
-      const userAddresses = db.addresses.filter((a) => a.userId === req.user.id);
-      const duplicate = userAddresses.find(
-        (a) => a.address === shipRes.value.address && a.pinCode === shipRes.value.pinCode
-      );
-      if (!duplicate) {
-        db.addresses.push({
-          id: crypto.randomUUID(),
-          userId: req.user.id,
-          label: shipRes.value.company || "Shipping Address",
-          ...shipRes.value,
-          isDefault: userAddresses.length === 0,
-          createdAt: new Date().toISOString(),
-        });
-      }
-    }
-
     let paymentSession = null;
     if (paymentMethod === "razorpay") {
       paymentSession = await createRazorpayOrder(order);
       order.paymentMeta.razorpayOrderId = paymentSession.razorpayOrderId;
-    } else {
-      deductOrderStock(order);
     }
 
-    db.orders.push(order);
-    persist();
+    const savedOrder = createOrderRecord(order, {
+      saveShippingAddress: Boolean(saveAddress),
+      shippingValue: shipRes.value,
+      newAddressId: crypto.randomUUID(),
+    });
 
     if (paymentStatus !== "pending") {
       try {
@@ -1306,7 +1213,7 @@ app.post(
       }
     }
 
-    res.status(201).json({ order, paymentSession });
+    res.status(201).json({ order: savedOrder, paymentSession });
   })
 );
 
@@ -1314,7 +1221,7 @@ app.post(
   "/api/orders/:orderId/pay",
   requireAuth,
   wrap(async (req, res) => {
-    const order = db.orders.find((o) => o.id === req.params.orderId && o.userId === req.user.id);
+    const order = findOrderByIdAndUser(req.params.orderId, req.user.id);
     if (!order) return res.status(404).json({ message: "Order not found." });
     if (order.paymentStatus === "paid") {
       return res.json({ order, message: "Payment already completed." });
@@ -1375,20 +1282,16 @@ app.post(
       amount: order.total,
       currency: "INR",
       status: "captured",
+      gatewayOrderId: razorpay_order_id,
+      gatewayPaymentId: razorpay_payment_id,
       summary: paymentSummary,
       meta: paymentMeta,
       createdAt: new Date().toISOString(),
     };
-    db.payments.push(payment);
-
-    deductOrderStock(order);
-    order.paymentStatus = "paid";
-    order.status = "Confirmed";
-    order.paymentId = payment.id;
-    order.paymentSummary = paymentSummary;
-    order.paymentMeta = { ...order.paymentMeta, ...paymentMeta };
-    order.paidAt = payment.createdAt;
-    persist();
+    const updatedOrder = recordRazorpayVerification(
+      { ...order, paymentSummary, paymentMeta: { ...order.paymentMeta, ...paymentMeta } },
+      payment
+    );
 
     try {
       await sendMail({
@@ -1401,19 +1304,16 @@ app.post(
       // non-fatal
     }
 
-    res.json({ order, payment });
+    res.json({ order: updatedOrder, payment });
   })
 );
 
 app.get("/api/orders", requireAuth, (req, res) => {
-  const orders = db.orders
-    .filter((o) => o.userId === req.user.id)
-    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  res.json({ orders });
+  res.json({ orders: listOrdersByUser(req.user.id) });
 });
 
 app.get("/api/orders/:orderId", requireAuth, (req, res) => {
-  const order = db.orders.find((o) => o.id === req.params.orderId);
+  const order = findOrderById(req.params.orderId);
   if (!order) return res.status(404).json({ message: "Order not found." });
   const canView = order.userId === req.user.id || hasPermission(req.user, "orders:read");
   if (!canView) return res.status(403).json({ message: "Access denied." });
@@ -1421,7 +1321,7 @@ app.get("/api/orders/:orderId", requireAuth, (req, res) => {
 });
 
 app.get("/api/orders/:orderId/invoice", requireAuth, (req, res) => {
-  const order = db.orders.find((o) => o.id === req.params.orderId);
+  const order = findOrderById(req.params.orderId);
   if (!order) return res.status(404).json({ message: "Order not found." });
   const canView =
     order.userId === req.user.id ||
@@ -1446,8 +1346,7 @@ app.get("/api/orders/:orderId/invoice", requireAuth, (req, res) => {
 
 /* ---------- RBAC Workspace: Orders & Fulfillment (Staff, Admin, Super Admin, Accountant) ---------- */
 app.get("/api/admin/orders", requireAuth, requirePermission("orders:read"), (req, res) => {
-  const orders = [...db.orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  res.json({ orders, statuses: ORDER_STATUSES });
+  res.json({ orders: listAllOrders(), statuses: ORDER_STATUSES });
 });
 
 app.patch(
@@ -1455,25 +1354,19 @@ app.patch(
   requireAuth,
   requirePermission("orders:fulfill"),
   (req, res) => {
-    const order = db.orders.find((o) => o.id === req.params.orderId);
+    const order = findOrderById(req.params.orderId);
     if (!order) return res.status(404).json({ message: "Order not found." });
     const { status } = req.body;
     if (!ORDER_STATUSES.includes(status)) return res.status(400).json({ message: "Invalid order status." });
-    order.status = status;
-    if (status === "Cancelled" || status === "Payment Rejected") {
-      restoreOrderStock(order);
-    }
-    order.updatedBy = req.user.email;
-    order.updatedAt = new Date().toISOString();
-    persist();
-    res.json({ order });
+    const updated = updateOrderStatusById(order, status);
+    res.json({ order: updated });
   }
 );
 
 /* ---------- RBAC Workspace: Finance & Verification (Accountant, Admin, Super Admin) ---------- */
 app.get("/api/admin/finance", requireAuth, requirePermission("finance:read"), (req, res) => {
-  const orders = [...db.orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
-  const payments = [...db.payments].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const orders = listAllOrders();
+  const payments = listAllPayments();
   const summary = {
     totalPaidRevenue: orders
       .filter((o) => o.paymentStatus === "paid")
@@ -1490,51 +1383,30 @@ app.patch(
   requireAuth,
   requirePermission("finance:verify"),
   (req, res) => {
-    const order = db.orders.find((o) => o.id === req.params.orderId);
+    const order = findOrderById(req.params.orderId);
     if (!order) return res.status(404).json({ message: "Order not found." });
     const { action } = req.body; // "approve" | "reject"
     if (!["approve", "reject"].includes(action)) {
       return res.status(400).json({ message: "Action must be 'approve' or 'reject'." });
     }
-
-    if (action === "approve") {
-      order.paymentStatus = "paid";
-      order.status = "Confirmed";
-      order.paidAt = new Date().toISOString();
-      order.verifiedBy = req.user.email;
-      if (!order.paymentId) {
-        const txnId = `TXN-${crypto.randomBytes(5).toString("hex").toUpperCase()}`;
-        order.paymentId = txnId;
-        db.payments.push({
-          id: txnId,
-          orderId: order.id,
-          userId: order.userId,
-          method: order.paymentMethod,
-          amount: order.total,
-          currency: "INR",
-          status: "captured",
-          summary: `${order.paymentSummary || order.paymentMethod} (Verified by ${req.user.email})`,
-          meta: order.paymentMeta || {},
-          createdAt: order.paidAt,
-        });
-      }
-    } else {
-      order.paymentStatus = "rejected";
-      order.status = "Payment Rejected";
-      order.verifiedBy = req.user.email;
-      restoreOrderStock(order);
-    }
-    order.updatedAt = new Date().toISOString();
-    persist();
-    res.json({ order });
+    const paymentRecord =
+      action === "approve"
+        ? {
+            id: `TXN-${crypto.randomBytes(5).toString("hex").toUpperCase()}`,
+            utr: order.paymentMeta?.utr || null,
+            meta: { ...(order.paymentMeta || {}), verifiedBy: req.user.email },
+          }
+        : null;
+    const updated = verifyOrderPaymentById(order, action, paymentRecord);
+    res.json({ order: updated });
   }
 );
 
 /* ---------- RBAC Workspace: User & Role Management (Super Admin & Admin) ---------- */
 app.get("/api/admin/users", requireAuth, requirePermission("users:read"), (req, res) => {
   res.json({
-    users: db.users.map(publicUser),
-    invites: db.staffInvites,
+    users: listUsers().map(publicUser),
+    invites: listInvites(),
     staffRoles: STAFF_ROLES,
     assignableRoles: hasPermission(req.user, "roles:assign_admin")
       ? ASSIGNABLE_ROLES
@@ -1566,23 +1438,19 @@ async function assignRoleHandler(req, res) {
       return res.status(400).json({ message: "Cannot change the Super Admin's role." });
     if (user.role === "admin" && !hasPermission(req.user, "roles:assign_admin"))
       return res.status(403).json({ message: "Only Super Admin can modify an Admin's role." });
-    user.role = requestedRole;
-    user.staffRole = requestedRole === "staff" ? staffRole : null;
-    persist();
+    updateUserRoleById(user.id, requestedRole, requestedRole === "staff" ? staffRole : null);
     return res.json({
       message: `${email} is now ${ROLE_LABELS[requestedRole]}${requestedRole === "staff" ? ` (${staffRole})` : ""}.`,
       status: "promoted",
     });
   }
 
-  db.staffInvites = db.staffInvites.filter((i) => i.email !== email);
-  db.staffInvites.push({
+  upsertInvite({
     email,
     role: requestedRole,
     staffRole: requestedRole === "staff" ? staffRole : null,
     invitedAt: new Date().toISOString(),
   });
-  persist();
   try {
     await sendMail({
       to: email,
@@ -1601,7 +1469,7 @@ app.post("/api/admin/staff", requireAuth, requirePermission("users:manage"), wra
 app.post("/api/admin/users/role", requireAuth, requirePermission("users:manage"), wrap(assignRoleHandler));
 
 app.patch("/api/admin/users/:id", requireAuth, requirePermission("users:manage"), (req, res) => {
-  const user = db.users.find((u) => u.id === req.params.id);
+  const user = findUserById(req.params.id);
   if (!user) return res.status(404).json({ message: "User not found." });
   if (user.role === "super_admin") return res.status(400).json({ message: "Cannot change the Super Admin." });
   if (user.role === "admin" && !hasPermission(req.user, "roles:assign_admin")) {
@@ -1612,21 +1480,19 @@ app.patch("/api/admin/users/:id", requireAuth, requirePermission("users:manage")
   if (role === "admin" && !hasPermission(req.user, "roles:assign_admin")) {
     return res.status(403).json({ message: "Only Super Admin can assign the Admin role." });
   }
-  user.role = role;
-  user.staffRole = role === "staff" ? (STAFF_ROLES.includes(staffRole) ? staffRole : "support") : null;
-  persist();
-  res.json({ user: publicUser(user) });
+  const updated = updateUserRoleById(user.id, role, role === "staff" ? (STAFF_ROLES.includes(staffRole) ? staffRole : "support") : null);
+  res.json({ user: publicUser(updated) });
 });
 
 app.delete("/api/admin/invites/:email", requireAuth, requirePermission("users:manage"), (req, res) => {
-  db.staffInvites = db.staffInvites.filter((i) => i.email !== normEmail(req.params.email));
-  persist();
+  deleteInviteByEmail(normEmail(req.params.email));
   res.json({ ok: true });
 });
 
 /* ---------- superadmin dashboard analytics overview ---------- */
 app.get("/api/admin/overview", requireAuth, requirePermission("roles:assign_admin"), (req, res) => {
-  const orders = [...db.orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const orders = listAllOrders();
+  const productsList = listProducts();
   const now = new Date();
   const isRejectedOrCancelled = (o) => ["Payment Rejected", "Cancelled"].includes(o.status);
   const isPaidOrConfirmed = (o) =>
@@ -1771,7 +1637,7 @@ app.get("/api/admin/overview", requireAuth, requirePermission("roles:assign_admi
       confirmedOrders: confirmedOrders.length,
       pendingOrders: pendingOrders.length,
       pendingVerifications,
-      totalUsers: db.users.length,
+      totalUsers: countUsers(),
       totalProducts: productsList.length,
       lowStockCount: lowStockProducts.length,
       monthlyEarnings,
