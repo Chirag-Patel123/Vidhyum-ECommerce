@@ -1,0 +1,1396 @@
+[
+  {
+    "id": "prod-1",
+    "name": "LC1D09 TeSys D Contactor",
+    "brand": "Schneider Electric",
+    "category": "contactors",
+    "price": 1250,
+    "originalPrice": 1566,
+    "image": "/products/LC1D09BD_Image_1500.png",
+    "images": [
+      "/products/LC1D09BD_Image_1500.png",
+      "/products/LC1D09_BACK_1500.png",
+      "/products/LC1D09_LEFT_1500-down.png"
+    ],
+    "specs": {
+      "current": "9A",
+      "voltage": "415V AC",
+      "poles": "3P"
+    },
+    "description": "3-pole TeSys D IEC contactor rated for 9A AC-3 motor loads up to 4kW at 415V, featuring built-in 1NO+1NC auxiliary contacts and DIN-rail mounting.",
+    "applications": [
+      "Industrial Automation",
+      "Motor Control"
+    ],
+    "inStock": true,
+    "stockQuantity": 135,
+    "rating": 4.8,
+    "reviewCount": 99,
+    "sku": "VDH-CON-0001",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-2",
+    "name": "3RT2015 SIRIUS Contactor",
+    "brand": "Siemens",
+    "category": "contactors",
+    "price": 1480,
+    "image": "/products/3RT2015_SIRIUS_Contactor.jpg",
+    "images": [
+      "/products/3RT2015_SIRIUS_Contactor.jpg",
+      "/products/3RT2015_SIRIUS_Contactor.jpg"
+    ],
+    "specs": {
+      "current": "7A",
+      "voltage": "400V AC",
+      "poles": "3P"
+    },
+    "description": "Compact Siemens SIRIUS S00 size 3-pole power contactor rated 7A / 3kW at 400V with screw terminals and high mechanical endurance for panel builders.",
+    "applications": [
+      "Industrial Automation",
+      "Motor Control"
+    ],
+    "inStock": true,
+    "stockQuantity": 27,
+    "rating": 4.7,
+    "reviewCount": 24,
+    "sku": "VDH-CON-0002",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-11",
+    "name": "AF16-30-10 18A Industrial Contactor",
+    "brand": "ABB",
+    "category": "contactors",
+    "price": 1890,
+    "originalPrice": 2250,
+    "image": "/products/prod-11.jpg",
+    "images": [
+      "/products/prod-11.jpg"
+    ],
+    "specs": {
+      "current": "18A",
+      "voltage": "100-250V AC/DC",
+      "poles": "3P"
+    },
+    "description": "ABB AF-technology 3-pole contactor with wide-range electronic coil (100-250V AC/DC) and built-in surge suppression for unstable voltage networks.",
+    "applications": [
+      "Motor Control",
+      "HVAC Systems",
+      "Pump Panels"
+    ],
+    "inStock": true,
+    "stockQuantity": 64,
+    "rating": 4.8,
+    "reviewCount": 51,
+    "sku": "VDH-CON-0003",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-12",
+    "name": "MNX 32A 3-Pole Power Contactor",
+    "brand": "L&T",
+    "category": "contactors",
+    "price": 2450,
+    "image": "/products/prod-12.jpg",
+    "images": [
+      "/products/prod-12.jpg"
+    ],
+    "specs": {
+      "current": "32A",
+      "voltage": "415V AC",
+      "poles": "3P"
+    },
+    "description": "Heavy-duty L&T MNX 32A AC-3 contactor engineered for 15kW three-phase squirrel-cage motors, cranes, and capacitor switching duties.",
+    "applications": [
+      "Heavy Machinery",
+      "Motor Control"
+    ],
+    "inStock": true,
+    "stockQuantity": 45,
+    "rating": 4.6,
+    "reviewCount": 38,
+    "sku": "VDH-CON-0004",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-3",
+    "name": "iC60N 6A MCB C Curve",
+    "brand": "Schneider Electric",
+    "category": "mcb",
+    "price": 385,
+    "originalPrice": 466,
+    "image": "/products/A9F74206_Image_1500.jpg",
+    "images": [
+      "/products/A9F74206_Image_1500.jpg",
+      "/products/A9F74210_Image_11_AI-improved_2024_1500.png",
+      "/products/A9F74210_Image_05_AI-improved_2024_1500.png"
+    ],
+    "specs": {
+      "current": "6A",
+      "voltage": "240/415V",
+      "breakingCapacity": "6kA",
+      "poles": "2P"
+    },
+    "description": "Acti9 iC60N double-pole C-curve miniature circuit breaker with VisiTrip fault indicator and IP20 finger-safe terminals.",
+    "applications": [
+      "Panel Building",
+      "HVAC Systems"
+    ],
+    "inStock": true,
+    "stockQuantity": 82,
+    "rating": 4.9,
+    "reviewCount": 82,
+    "sku": "VDH-MCB-0007",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-4",
+    "name": "5SL6106-7 MCB",
+    "brand": "Siemens",
+    "category": "mcb",
+    "price": 420,
+    "image": "/products/5SL6106-7_MCB.jpeg",
+    "images": [
+      "/products/5SL6106-7_MCB.jpeg",
+      "/products/A9F74206_Image_1500.jpg"
+    ],
+    "specs": {
+      "current": "6A",
+      "voltage": "230V",
+      "breakingCapacity": "6kA",
+      "poles": "1P"
+    },
+    "description": "Siemens Sentron 5SL single-pole 6A MCB offering reliable overload and short-circuit protection for lighting and control circuits.",
+    "applications": [
+      "Panel Building",
+      "Commercial Distribution"
+    ],
+    "inStock": true,
+    "stockQuantity": 23,
+    "rating": 4.3,
+    "reviewCount": 41,
+    "sku": "VDH-MCB-0008",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-13",
+    "name": "Euroclamp 32A 4-Pole MCB 10kA",
+    "brand": "Havells",
+    "category": "mcb",
+    "price": 1180,
+    "originalPrice": 1390,
+    "image": "/products/prod-13.png",
+    "images": [
+      "/products/prod-13.png"
+    ],
+    "specs": {
+      "current": "32A",
+      "voltage": "415V AC",
+      "breakingCapacity": "10kA",
+      "poles": "4P"
+    },
+    "description": "Havells 32A 4-pole C-curve MCB with 10kA breaking capacity, dual-terminal busbar compatibility, and low watt-loss silver-graphite contacts.",
+    "applications": [
+      "Three-Phase Distribution",
+      "Machine Tools"
+    ],
+    "inStock": true,
+    "stockQuantity": 110,
+    "rating": 4.7,
+    "reviewCount": 64,
+    "sku": "VDH-MCB-0009",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-14",
+    "name": "DX3 16A D-Curve Motor MCB",
+    "brand": "Legrand",
+    "category": "mcb",
+    "price": 690,
+    "image": "/products/prod-14.jpg",
+    "images": [
+      "/products/prod-14.jpg"
+    ],
+    "specs": {
+      "current": "16A",
+      "voltage": "415V AC",
+      "breakingCapacity": "10kA",
+      "poles": "2P"
+    },
+    "description": "Legrand DX3 D-curve 16A 2-pole MCB tailored for high-inrush inductive loads such as transformers, solenoids, and compressors.",
+    "applications": [
+      "Motor Control",
+      "Transformers"
+    ],
+    "inStock": true,
+    "stockQuantity": 54,
+    "rating": 4.5,
+    "reviewCount": 29,
+    "sku": "VDH-MCB-0010",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-5",
+    "name": "EZC100N 100A MCCB",
+    "brand": "Schneider Electric",
+    "category": "mccb",
+    "price": 4250,
+    "image": "/products/EZC100H2100_Image_1500.png",
+    "images": [
+      "/products/EZC100H2100_Image_1500.png",
+      "/products/BILDDB_PIXEL_0300_RGB_PNG_P.png"
+    ],
+    "specs": {
+      "current": "100A",
+      "voltage": "415V AC",
+      "breakingCapacity": "25kA",
+      "poles": "3P"
+    },
+    "description": "Schneider EasyPact EZC100N fixed thermal-magnetic 3-pole MCCB rated 100A with 25kA short-circuit breaking capacity for industrial feeders.",
+    "applications": [
+      "Industrial Automation",
+      "Motor Control"
+    ],
+    "inStock": true,
+    "stockQuantity": 160,
+    "rating": 4.6,
+    "reviewCount": 33,
+    "sku": "VDH-MCC-0013",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-6",
+    "name": "3VA1180 MCCB 80A",
+    "brand": "Siemens",
+    "category": "mccb",
+    "price": 5100,
+    "image": "/products/BILDDB_PIXEL_0300_RGB_PNG_P.png",
+    "images": [
+      "/products/BILDDB_PIXEL_0300_RGB_PNG_P.png",
+      "/products/EZC100H2100_Image_1500.png"
+    ],
+    "specs": {
+      "current": "80A",
+      "voltage": "415V",
+      "breakingCapacity": "36kA",
+      "poles": "3P"
+    },
+    "description": "Siemens 3VA1 compact 80A 3-pole molded case circuit breaker featuring 36kA ICU and modular auxiliary/shunt release slots.",
+    "applications": [
+      "Industrial Automation",
+      "HVAC Systems"
+    ],
+    "inStock": true,
+    "stockQuantity": 181,
+    "rating": 4.1,
+    "reviewCount": 55,
+    "sku": "VDH-MCC-0014",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-15",
+    "name": "Tmax XT1N 160A MCCB 36kA",
+    "brand": "ABB",
+    "category": "mccb",
+    "price": 6850,
+    "originalPrice": 7900,
+    "image": "/products/prod-15.png",
+    "images": [
+      "/products/prod-15.png"
+    ],
+    "specs": {
+      "current": "160A",
+      "voltage": "690V AC",
+      "breakingCapacity": "36kA",
+      "poles": "3P"
+    },
+    "description": "ABB Tmax XT1N 160A thermal-magnetic MCCB with adjustable overload threshold (0.7–1×In) for main LT panels and sub-distribution.",
+    "applications": [
+      "Power Distribution",
+      "LT Panels"
+    ],
+    "inStock": true,
+    "stockQuantity": 36,
+    "rating": 4.8,
+    "reviewCount": 42,
+    "sku": "VDH-MCC-0015",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-16",
+    "name": "DN2-250M 250A 4-Pole MCCB",
+    "brand": "L&T",
+    "category": "mccb",
+    "price": 11400,
+    "image": "/products/prod-16.webp",
+    "images": [
+      "/products/prod-16.webp"
+    ],
+    "specs": {
+      "current": "250A",
+      "voltage": "415V AC",
+      "breakingCapacity": "50kA",
+      "poles": "4P"
+    },
+    "description": "L&T D-Sine 250A 4-pole MCCB with 50kA breaking capacity and microprocessor-based neutral protection for DG sets and PCC panels.",
+    "applications": [
+      "PCC Panels",
+      "DG Synchronization"
+    ],
+    "inStock": true,
+    "stockQuantity": 19,
+    "rating": 4.7,
+    "reviewCount": 27,
+    "sku": "VDH-MCC-0016",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-7",
+    "name": "iID 25A 30mA RCCB",
+    "brand": "Schneider Electric",
+    "category": "rccb",
+    "price": 1850,
+    "image": "/products/iID_25A_30mA_RCCB.jpg",
+    "images": [
+      "/products/iID_25A_30mA_RCCB.jpg"
+    ],
+    "specs": {
+      "current": "25A",
+      "sensitivity": "30mA",
+      "voltage": "240V",
+      "poles": "2P"
+    },
+    "description": "Acti9 iID 25A 30mA residual current circuit breaker providing electrocution and earth-leakage protection with VisiSafe indicator.",
+    "applications": [
+      "Panel Building"
+    ],
+    "inStock": false,
+    "stockQuantity": 0,
+    "rating": 4.9,
+    "reviewCount": 80,
+    "sku": "VDH-RCC-0017",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-17",
+    "name": "F204 A-40/0.03 40A 4-Pole RCCB",
+    "brand": "ABB",
+    "category": "rccb",
+    "price": 2790,
+    "originalPrice": 3200,
+    "image": "/products/prod-17.png",
+    "images": [
+      "/products/prod-17.png"
+    ],
+    "specs": {
+      "current": "40A",
+      "sensitivity": "30mA",
+      "voltage": "415V",
+      "poles": "4P"
+    },
+    "description": "ABB System Pro M Type-A 40A 4-pole 30mA RCCB engineered to detect both AC and pulsating DC earth leakage in VFD and rectifier feeds.",
+    "applications": [
+      "VFD Protection",
+      "Three-Phase Panels"
+    ],
+    "inStock": true,
+    "stockQuantity": 48,
+    "rating": 4.8,
+    "reviewCount": 53,
+    "sku": "VDH-RCC-0018",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-18",
+    "name": "63A 100mA Industrial Fire-Safety RCCB",
+    "brand": "Havells",
+    "category": "rccb",
+    "price": 2950,
+    "image": "/products/prod-18.jpg",
+    "images": [
+      "/products/prod-18.jpg"
+    ],
+    "specs": {
+      "current": "63A",
+      "sensitivity": "100mA",
+      "voltage": "415V",
+      "poles": "4P"
+    },
+    "description": "Havells 63A 100mA 4-pole RCCB designed for electrical fire prevention in factory distribution boards, warehouses, and workshops.",
+    "applications": [
+      "Fire Protection",
+      "Main Distribution"
+    ],
+    "inStock": true,
+    "stockQuantity": 34,
+    "rating": 4.5,
+    "reviewCount": 22,
+    "sku": "VDH-RCC-0019",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-19",
+    "name": "RX3 40A 30mA 2-Pole RCCB",
+    "brand": "Legrand",
+    "category": "rccb",
+    "price": 1980,
+    "image": "/products/prod-19.jpg",
+    "images": [
+      "/products/prod-19.jpg"
+    ],
+    "specs": {
+      "current": "40A",
+      "sensitivity": "30mA",
+      "voltage": "240V",
+      "poles": "2P"
+    },
+    "description": "Legrand RX3 40A 2-pole residual current breaker with test-trip button and high immunity against nuisance tripping.",
+    "applications": [
+      "Commercial Panels",
+      "Control Cabinets"
+    ],
+    "inStock": true,
+    "stockQuantity": 65,
+    "rating": 4.6,
+    "reviewCount": 37,
+    "sku": "VDH-RCC-0020",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-8",
+    "name": "NSX100F Circuit Breaker",
+    "brand": "Schneider Electric",
+    "category": "circuit-breakers",
+    "price": 8500,
+    "image": "/products/GALOYER_ODA3_FR43_01_07_000210_1500.jpg",
+    "images": [
+      "/products/GALOYER_ODA3_FR43_01_07_000210_1500.jpg"
+    ],
+    "specs": {
+      "current": "100A",
+      "voltage": "690V",
+      "breakingCapacity": "36kA",
+      "poles": "3P"
+    },
+    "description": "Compact NSX100F 3-pole 36kA circuit breaker with MicroLogic electronic trip unit compatibility for precision plant protection.",
+    "applications": [
+      "Industrial Automation",
+      "Motor Control"
+    ],
+    "inStock": true,
+    "stockQuantity": 41,
+    "rating": 4.4,
+    "reviewCount": 46,
+    "sku": "VDH-CIR-0020",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-20",
+    "name": "NZMN1-A125 125A Power Circuit Breaker",
+    "brand": "Eaton",
+    "category": "circuit-breakers",
+    "price": 12400,
+    "originalPrice": 14200,
+    "image": "/products/prod-20.jpg",
+    "images": [
+      "/products/prod-20.jpg"
+    ],
+    "specs": {
+      "current": "125A",
+      "voltage": "690V",
+      "breakingCapacity": "50kA",
+      "poles": "3P"
+    },
+    "description": "Eaton Moeller series NZMN1 125A industrial circuit breaker with adjustable thermal overload and 50kA short-circuit breaking rating.",
+    "applications": [
+      "Switchboards",
+      "Power Distribution"
+    ],
+    "inStock": true,
+    "stockQuantity": 18,
+    "rating": 4.7,
+    "reviewCount": 19,
+    "sku": "VDH-CIR-0021",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-21",
+    "name": "GV2ME14 Motor Protection Circuit Breaker",
+    "brand": "Schneider Electric",
+    "category": "circuit-breakers",
+    "price": 2350,
+    "image": "/products/prod-21.png",
+    "images": [
+      "/products/prod-21.png"
+    ],
+    "specs": {
+      "current": "6-10A",
+      "voltage": "690V",
+      "breakingCapacity": "100kA",
+      "poles": "3P"
+    },
+    "description": "TeSys GV2ME pushbutton MPCB combining thermal overload, magnetic short-circuit protection, and phase-loss detection for 4kW motors.",
+    "applications": [
+      "Motor Starters",
+      "Conveyors"
+    ],
+    "inStock": true,
+    "stockQuantity": 76,
+    "rating": 4.9,
+    "reviewCount": 71,
+    "sku": "VDH-CIR-0022",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-22",
+    "name": "3WL1108 800A Draw-Out Air Circuit Breaker",
+    "brand": "Siemens",
+    "category": "circuit-breakers",
+    "price": 68500,
+    "image": "/products/prod-22.jpg",
+    "images": [
+      "/products/prod-22.jpg"
+    ],
+    "specs": {
+      "current": "800A",
+      "voltage": "690V",
+      "breakingCapacity": "55kA",
+      "poles": "3P"
+    },
+    "description": "Siemens Sentron 3WL 800A Air Circuit Breaker (ACB) with ETU45B LSI electronic trip unit for main incoming substation panels.",
+    "applications": [
+      "Substations",
+      "Main Incomer Panels"
+    ],
+    "inStock": true,
+    "stockQuantity": 6,
+    "rating": 4.9,
+    "reviewCount": 12,
+    "sku": "VDH-CIR-0023",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-9",
+    "name": "LRD08 TeSys D Overload Relay",
+    "brand": "Schneider Electric",
+    "category": "overload-relays",
+    "price": 980,
+    "originalPrice": 1166,
+    "image": "/products/schneider-lrd08-tesys-lrd-thermal-overload-relays-500x500.webp",
+    "images": [
+      "/products/schneider-lrd08-tesys-lrd-thermal-overload-relays-500x500.webp"
+    ],
+    "specs": {
+      "currentRange": "2.5-4A",
+      "type": "Thermal",
+      "class": "10A"
+    },
+    "description": "TeSys LRD08 bimetallic thermal overload relay (2.5–4A) with phase-failure sensitivity and manual/auto reset for LC1D contactors.",
+    "applications": [
+      "Motor Control",
+      "HVAC Systems"
+    ],
+    "inStock": true,
+    "stockQuantity": 182,
+    "rating": 4.5,
+    "reviewCount": 100,
+    "sku": "VDH-OVE-0023",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-23",
+    "name": "3RU2116-1HB0 SIRIUS Overload Relay",
+    "brand": "Siemens",
+    "category": "overload-relays",
+    "price": 1340,
+    "image": "/products/prod-23.jpg",
+    "images": [
+      "/products/prod-23.jpg"
+    ],
+    "specs": {
+      "currentRange": "5.5-8A",
+      "type": "Thermal",
+      "class": "10"
+    },
+    "description": "Siemens SIRIUS 3RU21 thermal overload relay adjustable from 5.5A to 8A with 1NO+1NC auxiliary contacts and STOP/TEST lever.",
+    "applications": [
+      "Motor Starters",
+      "Pumps"
+    ],
+    "inStock": true,
+    "stockQuantity": 59,
+    "rating": 4.7,
+    "reviewCount": 34,
+    "sku": "VDH-OVE-0024",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-24",
+    "name": "TF42-13 Thermal Overload Relay",
+    "brand": "ABB",
+    "category": "overload-relays",
+    "price": 1520,
+    "originalPrice": 1750,
+    "image": "/products/prod-24.jpg",
+    "images": [
+      "/products/prod-24.jpg"
+    ],
+    "specs": {
+      "currentRange": "10-13A",
+      "type": "Thermal",
+      "class": "10"
+    },
+    "description": "ABB TF42-13 direct-mount overload relay for AF09–AF38 contactors with ambient temperature compensation up to +60°C.",
+    "applications": [
+      "Compressors",
+      "Conveyors"
+    ],
+    "inStock": true,
+    "stockQuantity": 43,
+    "rating": 4.6,
+    "reviewCount": 28,
+    "sku": "VDH-OVE-0025",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-25",
+    "name": "MN2-25 Electronic Motor Overload Relay",
+    "brand": "L&T",
+    "category": "overload-relays",
+    "price": 2190,
+    "image": "/products/prod-25.webp",
+    "images": [
+      "/products/prod-25.webp"
+    ],
+    "specs": {
+      "currentRange": "9-25A",
+      "type": "Electronic",
+      "class": "10/20/30"
+    },
+    "description": "Wide-range L&T electronic overload relay featuring selectable trip class (10/20/30), locked-rotor protection, and LED trip diagnostics.",
+    "applications": [
+      "Heavy Motors",
+      "Crushers"
+    ],
+    "inStock": true,
+    "stockQuantity": 31,
+    "rating": 4.8,
+    "reviewCount": 40,
+    "sku": "VDH-OVE-0026",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-10",
+    "name": "XB5AA21 Green Push Button",
+    "brand": "Schneider Electric",
+    "category": "push-buttons",
+    "price": 320,
+    "image": "/products/xb5_633_cpmfs17164_web.webp",
+    "images": [
+      "/products/xb5_633_cpmfs17164_web.webp"
+    ],
+    "specs": {
+      "type": "Flush",
+      "color": "Green",
+      "contact": "1NO",
+      "diameter": "22mm"
+    },
+    "description": "Harmony XB5 22mm plastic-bezel flush green momentary push button with 1NO contact block and IP66 front sealing.",
+    "applications": [
+      "Panel Building"
+    ],
+    "inStock": true,
+    "stockQuantity": 71,
+    "rating": 4.4,
+    "reviewCount": 120,
+    "sku": "VDH-PUS-0026",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-26",
+    "name": "XB4BS8445 Emergency Stop Mushroom Button",
+    "brand": "Schneider Electric",
+    "category": "push-buttons",
+    "price": 780,
+    "originalPrice": 920,
+    "image": "/products/prod-26.jpg",
+    "images": [
+      "/products/prod-26.jpg"
+    ],
+    "specs": {
+      "type": "Latching Twist-Release",
+      "color": "Red",
+      "contact": "1NO+1NC",
+      "diameter": "22mm"
+    },
+    "description": "40mm red mushroom-head emergency stop push button with metal bezel, turn-to-release mechanism, and positive-opening NC safety contact.",
+    "applications": [
+      "Machine Safety",
+      "Control Consoles"
+    ],
+    "inStock": true,
+    "stockQuantity": 95,
+    "rating": 4.9,
+    "reviewCount": 68,
+    "sku": "VDH-PUS-0027",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-27",
+    "name": "3SU1100-0AB20-1CA0 Red Stop Push Button",
+    "brand": "Siemens",
+    "category": "push-buttons",
+    "price": 395,
+    "image": "/products/prod-27.jpg",
+    "images": [
+      "/products/prod-27.jpg"
+    ],
+    "specs": {
+      "type": "Extended",
+      "color": "Red",
+      "contact": "1NC",
+      "diameter": "22mm"
+    },
+    "description": "Siemens SIRIUS ACT 22mm red stop push button with snap-on holder, 1NC contact module, and IP69K washdown resistance.",
+    "applications": [
+      "Food & Pharma Panels",
+      "OEM Machinery"
+    ],
+    "inStock": true,
+    "stockQuantity": 115,
+    "rating": 4.6,
+    "reviewCount": 44,
+    "sku": "VDH-PUS-0028",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-28",
+    "name": "M22-DL-G Illuminated 24V LED Push Button",
+    "brand": "Eaton",
+    "category": "push-buttons",
+    "price": 540,
+    "image": "/products/prod-28.jpg",
+    "images": [
+      "/products/prod-28.jpg"
+    ],
+    "specs": {
+      "type": "Illuminated",
+      "color": "Green",
+      "voltage": "24V AC/DC",
+      "diameter": "22mm"
+    },
+    "description": "Eaton RMQ-Titan illuminated 22mm green LED push button with 100,000-hour LED element and modular 1NO contact block.",
+    "applications": [
+      "Operator Panels",
+      "Automation Desks"
+    ],
+    "inStock": true,
+    "stockQuantity": 88,
+    "rating": 4.7,
+    "reviewCount": 31,
+    "sku": "VDH-PUS-0029",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-29",
+    "name": "Heavy-Duty SPDT 15A Metal Toggle Switch",
+    "brand": "C&S Electric",
+    "category": "toggle-switches",
+    "price": 240,
+    "image": "/products/prod-29.jpg",
+    "images": [
+      "/products/prod-29.jpg"
+    ],
+    "specs": {
+      "current": "15A",
+      "voltage": "250V AC",
+      "configuration": "SPDT ON-OFF-ON"
+    },
+    "description": "Panel-mount 12mm chrome-bat SPDT 3-position toggle switch with screw terminals rated 15A at 250V AC for industrial control cabinets.",
+    "applications": [
+      "Control Panels",
+      "Test Benches"
+    ],
+    "inStock": true,
+    "stockQuantity": 140,
+    "rating": 4.5,
+    "reviewCount": 39,
+    "sku": "VDH-TOG-0030",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-30",
+    "name": "DPDT 20A Waterproof Toggle Switch with Boot",
+    "brand": "Eaton",
+    "category": "toggle-switches",
+    "price": 410,
+    "originalPrice": 490,
+    "image": "/products/prod-30.jpg",
+    "images": [
+      "/products/prod-30.jpg"
+    ],
+    "specs": {
+      "current": "20A",
+      "voltage": "250V AC",
+      "configuration": "DPDT ON-ON"
+    },
+    "description": "Sealed DPDT toggle switch supplied with neoprene IP65 splash-proof boot, suitable for outdoor enclosures and genset panels.",
+    "applications": [
+      "Generator Panels",
+      "Outdoor Enclosures"
+    ],
+    "inStock": true,
+    "stockQuantity": 75,
+    "rating": 4.7,
+    "reviewCount": 26,
+    "sku": "VDH-TOG-0031",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-31",
+    "name": "DPST 25A Heavy-Duty Bat Handle Toggle",
+    "brand": "HPL",
+    "category": "toggle-switches",
+    "price": 310,
+    "image": "/products/prod-31.jpg",
+    "images": [
+      "/products/prod-31.jpg"
+    ],
+    "specs": {
+      "current": "25A",
+      "voltage": "240V AC",
+      "configuration": "DPST ON-OFF"
+    },
+    "description": "High-current DPST ON-OFF toggle switch with silver-alloy contacts and phenolic body for heater and blower power isolation.",
+    "applications": [
+      "HVAC Systems",
+      "Industrial Heaters"
+    ],
+    "inStock": true,
+    "stockQuantity": 90,
+    "rating": 4.4,
+    "reviewCount": 18,
+    "sku": "VDH-TOG-0032",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-32",
+    "name": "3-Position Momentary Center-Off Toggle",
+    "brand": "Schneider Electric",
+    "category": "toggle-switches",
+    "price": 465,
+    "image": "/products/prod-32.jpg",
+    "images": [
+      "/products/prod-32.jpg"
+    ],
+    "specs": {
+      "current": "10A",
+      "voltage": "240V AC",
+      "configuration": "SPDT (ON)-OFF-(ON)"
+    },
+    "description": "Spring-return center-off momentary toggle switch designed for actuator jog, valve open/close, and hoist up/down control.",
+    "applications": [
+      "Hoist Control",
+      "Actuators"
+    ],
+    "inStock": true,
+    "stockQuantity": 52,
+    "rating": 4.8,
+    "reviewCount": 21,
+    "sku": "VDH-TOG-0033",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-33",
+    "name": "32A 3-Pole On-Off Rotary Cam Isolator",
+    "brand": "L&T",
+    "category": "rotary-switches",
+    "price": 890,
+    "originalPrice": 1050,
+    "image": "/products/prod-33.jpg",
+    "images": [
+      "/products/prod-33.jpg"
+    ],
+    "specs": {
+      "current": "32A",
+      "voltage": "415V AC",
+      "positions": "2 (0-1)"
+    },
+    "description": "Padlockable 32A 3-pole rotary cam isolator switch with 90° switching angle and yellow/red safety front plate for machine main isolation.",
+    "applications": [
+      "Machine Isolation",
+      "Control Panels"
+    ],
+    "inStock": true,
+    "stockQuantity": 68,
+    "rating": 4.8,
+    "reviewCount": 57,
+    "sku": "VDH-ROT-0034",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-34",
+    "name": "20A 3-Phase Voltmeter Selector Switch",
+    "brand": "C&S Electric",
+    "category": "rotary-switches",
+    "price": 620,
+    "image": "/products/prod-34.jpg",
+    "images": [
+      "/products/prod-34.jpg"
+    ],
+    "specs": {
+      "current": "20A",
+      "voltage": "440V AC",
+      "positions": "7-Pos (OFF-RY-YB-BR-RN-YN-BN)"
+    },
+    "description": "7-position voltmeter selector cam switch enabling phase-to-phase and phase-to-neutral voltage monitoring on a single panel meter.",
+    "applications": [
+      "Metering Panels",
+      "Switchboards"
+    ],
+    "inStock": true,
+    "stockQuantity": 84,
+    "rating": 4.6,
+    "reviewCount": 33,
+    "sku": "VDH-ROT-0035",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-35",
+    "name": "63A 4-Pole Changeover Rotary Cam Switch",
+    "brand": "HPL",
+    "category": "rotary-switches",
+    "price": 1750,
+    "image": "/products/prod-35.jpg",
+    "images": [
+      "/products/prod-35.jpg"
+    ],
+    "specs": {
+      "current": "63A",
+      "voltage": "415V AC",
+      "positions": "3 (1-0-2)"
+    },
+    "description": "63A 4-pole manual changeover cam switch (1-0-2) with center-off interlock for switching between mains supply and backup generator.",
+    "applications": [
+      "Backup Power",
+      "Distribution Panels"
+    ],
+    "inStock": true,
+    "stockQuantity": 39,
+    "rating": 4.7,
+    "reviewCount": 29,
+    "sku": "VDH-ROT-0036",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-36",
+    "name": "16A Auto-Off-Manual 3-Position Selector",
+    "brand": "ABB",
+    "category": "rotary-switches",
+    "price": 740,
+    "image": "/products/prod-36.jpg",
+    "images": [
+      "/products/prod-36.jpg"
+    ],
+    "specs": {
+      "current": "16A",
+      "voltage": "415V AC",
+      "positions": "3 (Auto-0-Man)"
+    },
+    "description": "ABB ONA series compact 16A cam selector switch clearly marked Auto / Off / Manual for pump and HVAC control loops.",
+    "applications": [
+      "Pump Automation",
+      "HVAC Panels"
+    ],
+    "inStock": true,
+    "stockQuantity": 57,
+    "rating": 4.7,
+    "reviewCount": 24,
+    "sku": "VDH-ROT-0037",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-37",
+    "name": "XPEB311 Heavy-Duty Guarded Foot Switch",
+    "brand": "Schneider Electric",
+    "category": "foot-pedal-switches",
+    "price": 3250,
+    "originalPrice": 3790,
+    "image": "/products/prod-37.jpg",
+    "images": [
+      "/products/prod-37.jpg"
+    ],
+    "specs": {
+      "current": "10A",
+      "voltage": "240V AC",
+      "contact": "1NO+1NC",
+      "enclosure": "IP66 Metal"
+    },
+    "description": "Telemecanique Harmony XPE yellow die-cast metal foot pedal with protective safety hood and snap-action 1NO+1NC contact block.",
+    "applications": [
+      "Press Machines",
+      "Welding Stations"
+    ],
+    "inStock": true,
+    "stockQuantity": 28,
+    "rating": 4.9,
+    "reviewCount": 47,
+    "sku": "VDH-FOT-0038",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-38",
+    "name": "3SE2902-0AA20 Industrial Pedal Switch",
+    "brand": "Siemens",
+    "category": "foot-pedal-switches",
+    "price": 2890,
+    "image": "/products/prod-38.jpg",
+    "images": [
+      "/products/prod-38.jpg"
+    ],
+    "specs": {
+      "current": "10A",
+      "voltage": "400V AC",
+      "contact": "1NO+1NC",
+      "enclosure": "IP65 Aluminum"
+    },
+    "description": "Siemens SIRIUS rugged aluminum single-pedal foot switch with non-slip rubber base and M20 cable entry for hands-free machine operation.",
+    "applications": [
+      "CNC Lathes",
+      "Packaging Lines"
+    ],
+    "inStock": true,
+    "stockQuantity": 22,
+    "rating": 4.7,
+    "reviewCount": 19,
+    "sku": "VDH-FOT-0039",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-39",
+    "name": "Dual-Pedal Forward/Reverse Foot Switch",
+    "brand": "C&S Electric",
+    "category": "foot-pedal-switches",
+    "price": 4650,
+    "image": "/products/prod-39.jpg",
+    "images": [
+      "/products/prod-39.jpg"
+    ],
+    "specs": {
+      "current": "15A",
+      "voltage": "250V AC",
+      "contact": "2×(1NO+1NC)",
+      "enclosure": "IP65 Cast"
+    },
+    "description": "Twin-pedal interlocked foot switch with full safety shield preventing simultaneous forward/reverse actuation on bending and threading machines.",
+    "applications": [
+      "Pipe Bending",
+      "Sheet Metal"
+    ],
+    "inStock": true,
+    "stockQuantity": 16,
+    "rating": 4.6,
+    "reviewCount": 15,
+    "sku": "VDH-FOT-0040",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-40",
+    "name": "Compact Plastic Momentary Foot Pedal 10A",
+    "brand": "HPL",
+    "category": "foot-pedal-switches",
+    "price": 980,
+    "image": "/products/prod-40.jpg",
+    "images": [
+      "/products/prod-40.jpg"
+    ],
+    "specs": {
+      "current": "10A",
+      "voltage": "250V AC",
+      "contact": "SPDT",
+      "cable": "2m Pre-wired"
+    },
+    "description": "Lightweight high-impact ABS momentary foot switch pre-wired with 2-meter 3-core flexible cord for assembly jigs and bench equipment.",
+    "applications": [
+      "Assembly Jigs",
+      "Soldering Stations"
+    ],
+    "inStock": true,
+    "stockQuantity": 63,
+    "rating": 4.4,
+    "reviewCount": 31,
+    "sku": "VDH-FOT-0041",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-41",
+    "name": "XCKN2118P20 Roller Lever Limit Switch",
+    "brand": "Schneider Electric",
+    "category": "limit-switches",
+    "price": 760,
+    "originalPrice": 890,
+    "image": "/products/prod-41.jpg",
+    "images": [
+      "/products/prod-41.jpg"
+    ],
+    "specs": {
+      "actuator": "Thermoplastic Roller Lever",
+      "contact": "1NO+1NC Snap",
+      "protection": "IP65"
+    },
+    "description": "OsiSense XCKN compact roller-lever limit switch with 1NO+1NC snap-action contacts and M20 entry for conveyor position sensing.",
+    "applications": [
+      "Conveyors",
+      "Material Handling"
+    ],
+    "inStock": true,
+    "stockQuantity": 94,
+    "rating": 4.8,
+    "reviewCount": 52,
+    "sku": "VDH-LIM-0042",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-42",
+    "name": "3SE5112-0CH01 Metal Roller Plunger Limit Switch",
+    "brand": "Siemens",
+    "category": "limit-switches",
+    "price": 1290,
+    "image": "/products/prod-42.jpg",
+    "images": [
+      "/products/prod-42.jpg"
+    ],
+    "specs": {
+      "actuator": "Metal Roller Plunger",
+      "contact": "1NO+1NC",
+      "protection": "IP67"
+    },
+    "description": "Siemens SIRIUS 3SE5 EN 50041 heavy-duty metal-housing limit switch with IP67 sealing for harsh machine-tool and coolant environments.",
+    "applications": [
+      "CNC Machines",
+      "Hydraulic Presses"
+    ],
+    "inStock": true,
+    "stockQuantity": 46,
+    "rating": 4.8,
+    "reviewCount": 33,
+    "sku": "VDH-LIM-0043",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-43",
+    "name": "LS-11S/RL Adjustable Rod Lever Limit Switch",
+    "brand": "Eaton",
+    "category": "limit-switches",
+    "price": 1120,
+    "image": "/products/prod-43.jpg",
+    "images": [
+      "/products/prod-43.jpg"
+    ],
+    "specs": {
+      "actuator": "Adjustable Rod",
+      "contact": "1NO+1NC",
+      "protection": "IP66/67"
+    },
+    "description": "Eaton LS-Titan limit switch featuring an adjustable stainless rod lever for irregular-shape object detection on automated lines.",
+    "applications": [
+      "Packaging Machinery",
+      "Elevators"
+    ],
+    "inStock": true,
+    "stockQuantity": 51,
+    "rating": 4.6,
+    "reviewCount": 25,
+    "sku": "VDH-LIM-0044",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-44",
+    "name": "30A Heavy-Duty Crane Hoist Limit Switch",
+    "brand": "L&T",
+    "category": "limit-switches",
+    "price": 2450,
+    "image": "/products/prod-44.jpg",
+    "images": [
+      "/products/prod-44.jpg"
+    ],
+    "specs": {
+      "actuator": "Cross Lever",
+      "current": "30A",
+      "protection": "IP65 Cast Iron"
+    },
+    "description": "Cast-iron weatherproof crane travel limit switch with 4-way cross-lever head for EOT cranes, hoists, and gantry over-travel stops.",
+    "applications": [
+      "EOT Cranes",
+      "Steel Plants"
+    ],
+    "inStock": true,
+    "stockQuantity": 20,
+    "rating": 4.7,
+    "reviewCount": 18,
+    "sku": "VDH-LIM-0045",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-45",
+    "name": "RXM4AB2BD 24V DC 4C/O Plug-in Relay Module",
+    "brand": "Schneider Electric",
+    "category": "relay-modules",
+    "price": 480,
+    "originalPrice": 580,
+    "image": "/products/prod-45.png",
+    "images": [
+      "/products/prod-45.png"
+    ],
+    "specs": {
+      "coilVoltage": "24V DC",
+      "contacts": "4PDT (4C/O)",
+      "rating": "6A",
+      "mounting": "DIN Socket"
+    },
+    "description": "Zelio RXM miniature 4-changeover plug-in relay with LED status indicator, test button, and DIN-rail screw socket included.",
+    "applications": [
+      "PLC Interfacing",
+      "Control Panels"
+    ],
+    "inStock": true,
+    "stockQuantity": 160,
+    "rating": 4.9,
+    "reviewCount": 87,
+    "sku": "VDH-REL-0046",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-46",
+    "name": "CR-M230AC4L 230V AC 4-Pole Relay with Socket",
+    "brand": "ABB",
+    "category": "relay-modules",
+    "price": 590,
+    "image": "/products/prod-46.jpg",
+    "images": [
+      "/products/prod-46.jpg"
+    ],
+    "specs": {
+      "coilVoltage": "230V AC",
+      "contacts": "4C/O",
+      "rating": "6A",
+      "mounting": "DIN Socket"
+    },
+    "description": "ABB CR-M 230V AC industrial interface relay assembly with integrated blue test lever, LED coil indicator, and snap-on DIN base.",
+    "applications": [
+      "Relay Logic",
+      "Automation Cabinets"
+    ],
+    "inStock": true,
+    "stockQuantity": 124,
+    "rating": 4.7,
+    "reviewCount": 49,
+    "sku": "VDH-REL-0047",
+    "datasheetUrl": "#",
+    "isPopular": false
+  },
+  {
+    "id": "prod-47",
+    "name": "3RQ3118 8-Channel 24V DC PLC Interface Relay",
+    "brand": "Siemens",
+    "category": "relay-modules",
+    "price": 3450,
+    "originalPrice": 3950,
+    "image": "/products/prod-47.jpg",
+    "images": [
+      "/products/prod-47.jpg"
+    ],
+    "specs": {
+      "coilVoltage": "24V DC",
+      "channels": "8×SPDT",
+      "rating": "6A/Ch",
+      "mounting": "DIN Rail"
+    },
+    "description": "Slim 8-channel DIN-rail PLC output relay module featuring common negative jumper bar, per-channel LEDs, and pluggable relays.",
+    "applications": [
+      "PLC Panels",
+      "Factory Automation"
+    ],
+    "inStock": true,
+    "stockQuantity": 33,
+    "rating": 4.8,
+    "reviewCount": 36,
+    "sku": "VDH-REL-0048",
+    "datasheetUrl": "#",
+    "isPopular": true
+  },
+  {
+    "id": "prod-48",
+    "name": "1SVR405600 Multi-Function DIN Timer Relay",
+    "brand": "ABB",
+    "category": "relay-modules",
+    "price": 1680,
+    "image": "/products/prod-48.jpg",
+    "images": [
+      "/products/prod-48.jpg"
+    ],
+    "specs": {
+      "supply": "24-240V AC/DC",
+      "functions": "10 Timing Modes",
+      "range": "0.05s - 100h"
+    },
+    "description": "Universal multi-voltage DIN-rail timer relay module with 10 selectable timing functions (ON-delay, OFF-delay, star-delta, flasher) and 2C/O contacts.",
+    "applications": [
+      "Star-Delta Starters",
+      "Process Timing"
+    ],
+    "inStock": true,
+    "stockQuantity": 47,
+    "rating": 4.8,
+    "reviewCount": 41,
+    "sku": "VDH-REL-0049",
+    "datasheetUrl": "#",
+    "isPopular": false
+  }
+]
