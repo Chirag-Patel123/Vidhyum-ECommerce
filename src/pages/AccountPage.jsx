@@ -1,25 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import {
-  Boxes,
-  CreditCard,
   FileText,
   Heart,
-  IndianRupee,
   KeyRound,
   LogOut,
-  MailCheck,
   MapPin,
   Package,
-  PackageCheck,
   Pencil,
   Plus,
   RotateCcw,
-  Shield,
   ShoppingCart,
   Trash2,
   UserCog,
-  Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Header } from "../components/layout/Header";
@@ -34,14 +27,6 @@ import { EmailOtpSteps } from "@/components/auth/EmailOtpSteps";
 import { PasswordFields, validatePasswords } from "@/components/auth/PasswordFields";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { FieldError } from "@/components/auth/AuthShell";
-import {
-  CatalogSkuPanel,
-  FinanceVerificationPanel,
-  OrdersFulfillmentPanel,
-  PaymentGatewayPanel,
-  SmtpSettingsPanel,
-  UsersAndRolesPanel,
-} from "@/components/admin/WorkspacePanels";
 import { products } from "@/data/products";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
@@ -71,9 +56,6 @@ export default function AccountPage() {
     refreshUser,
     updateUser,
     permissions,
-    hasPermission,
-    hasAnyPermission,
-    hasWorkspaceAccess,
   } = useAuth();
   const { wishlist, addMultipleItems } = useCart();
   const navigate = useNavigate();
@@ -123,21 +105,6 @@ export default function AccountPage() {
     ],
     []
   );
-
-  const adminTabs = useMemo(() => {
-    const list = [];
-    if (hasPermission("users:read")) list.push({ id: "admin-users", label: "Users & Roles", icon: Users });
-    if (hasAnyPermission("products:write", "inventory:write")) {
-      list.push({ id: "admin-catalog", label: "Catalog & SKUs", icon: Boxes });
-    }
-    if (hasPermission("orders:fulfill")) list.push({ id: "admin-orders", label: "Order Fulfillment", icon: PackageCheck });
-    if (hasPermission("finance:read")) list.push({ id: "admin-finance", label: "Finance & Verification", icon: IndianRupee });
-    if (hasPermission("roles:assign_admin")) {
-      list.push({ id: "admin-smtp", label: "Email / SMTP", icon: MailCheck });
-      list.push({ id: "admin-gateway", label: "Payment Gateway", icon: CreditCard });
-    }
-    return list;
-  }, [hasPermission, hasAnyPermission]);
 
   const loadAccountData = useCallback(async () => {
     setLoadingData(true);
@@ -363,16 +330,6 @@ export default function AccountPage() {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {hasWorkspaceAccess && adminTabs.length > 0 && (
-              <>
-                <Button size="sm" onClick={() => setActiveTab(adminTabs[0].id)}>
-                  <Shield className="mr-1.5 h-4 w-4" /> Admin Dashboard
-                </Button>
-                <Link to="/dashboard">
-                  <Button size="sm" variant="outline">Full Workspace View</Button>
-                </Link>
-              </>
-            )}
             <Button
               size="sm"
               variant="outline"
@@ -404,25 +361,6 @@ export default function AccountPage() {
                 </button>
               ))}
             </div>
-
-            {hasWorkspaceAccess && adminTabs.length > 0 && (
-              <div className="space-y-1 border-t pt-4">
-                <p className="px-3 text-xs font-semibold uppercase tracking-wide text-accent">
-                  {user.roleLabel || "Admin"} Dashboard
-                </p>
-                {adminTabs.map((tab) => (
-                  <button
-                    key={tab.id}
-                    onClick={() => setActiveTab(tab.id)}
-                    className={`flex w-full items-center gap-2 rounded-md px-3 py-2 text-sm transition-colors ${
-                      activeTab === tab.id ? "bg-primary text-primary-foreground" : "hover:bg-muted"
-                    }`}
-                  >
-                    <tab.icon className="h-4 w-4" /> {tab.label}
-                  </button>
-                ))}
-              </div>
-            )}
           </aside>
 
           {/* Content */}
@@ -676,14 +614,6 @@ export default function AccountPage() {
                 )}
               </div>
             )}
-
-            {/* Embedded Admin / Workspace Dashboard Panels */}
-            {activeTab === "admin-users" && hasPermission("users:read") && <UsersAndRolesPanel />}
-            {activeTab === "admin-catalog" && hasAnyPermission("products:write", "inventory:write") && <CatalogSkuPanel />}
-            {activeTab === "admin-orders" && hasPermission("orders:fulfill") && <OrdersFulfillmentPanel />}
-            {activeTab === "admin-finance" && hasPermission("finance:read") && <FinanceVerificationPanel />}
-            {activeTab === "admin-smtp" && hasPermission("roles:assign_admin") && <SmtpSettingsPanel />}
-            {activeTab === "admin-gateway" && hasPermission("roles:assign_admin") && <PaymentGatewayPanel />}
           </div>
         </div>
       </div>

@@ -1,6 +1,7 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
-import { Boxes, CreditCard, IndianRupee, MailCheck, PackageCheck, Shield, Users } from "lucide-react";
+import { Boxes, CreditCard, ExternalLink, IndianRupee, MailCheck, PackageCheck, Shield, Users } from "lucide-react";
+import { api } from "@/lib/api";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
@@ -18,7 +19,17 @@ import { useAuth } from "@/contexts/AuthContext";
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : "");
 
 export default function DashboardPage() {
-  const { user, loading, permissions, hasPermission, hasAnyPermission, hasWorkspaceAccess } = useAuth();
+  const { user, loading, permissions, hasPermission, hasAnyPermission, hasWorkspaceAccess, isSuperAdmin } = useAuth();
+  const adminConsoleUrl = import.meta.env.VITE_ADMIN_URL || "http://localhost:5174";
+
+  const openSuperadminConsole = async () => {
+    try {
+      const { code } = await api("/auth/handoff", { method: "POST", auth: true });
+      window.open(`${adminConsoleUrl}/?handoff=${encodeURIComponent(code)}`, "_blank", "noopener");
+    } catch {
+      window.open(adminConsoleUrl, "_blank", "noopener");
+    }
+  };
 
   const availableTabs = useMemo(() => {
     const list = [];
@@ -65,9 +76,16 @@ export default function DashboardPage() {
               ))}
             </div>
           </div>
-          <Link to="/account">
-            <Button variant="outline" size="sm">My Profile & Account</Button>
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            {isSuperAdmin && (
+              <Button size="sm" onClick={openSuperadminConsole}>
+                <ExternalLink className="mr-1.5 h-4 w-4" /> Open Superadmin Console (:5174)
+              </Button>
+            )}
+            <Link to="/account">
+              <Button variant="outline" size="sm">My Profile & Account</Button>
+            </Link>
+          </div>
         </div>
 
         <div className="flex flex-wrap gap-2 border-b pb-3">

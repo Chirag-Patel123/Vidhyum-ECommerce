@@ -5,9 +5,11 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:admin": "npm --prefix admin-dashboard run dev",
     "dev:server": "npm --prefix server run dev",
     "start:server": "npm --prefix server start",
     "build": "vite build",
+    "build:admin": "npm --prefix admin-dashboard run build",
     "lint": "eslint .",
     "preview": "vite preview"
   },

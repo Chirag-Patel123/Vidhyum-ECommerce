@@ -22,7 +22,6 @@ export default function LoginPage() {
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const [demoAccounts, setDemoAccounts] = useState([]);
   const [smtpConfigured, setSmtpConfigured] = useState(undefined);
 
   const goAfterLogin = useCallback(
@@ -40,9 +39,6 @@ export default function LoginPage() {
   }, [loading, user, goAfterLogin]);
 
   useEffect(() => {
-    api("/rbac/roles")
-      .then((d) => setDemoAccounts(d.demoAccounts || []))
-      .catch(() => {});
     api("/health")
       .then((h) => setSmtpConfigured(Boolean(h.smtpConfigured)))
       .catch(() => {});
@@ -75,14 +71,6 @@ export default function LoginPage() {
       setError(err.message);
     } finally {
       setBusy(false);
-    }
-  };
-
-  const selectRoleAccount = (acc) => {
-    setEmail(acc.email);
-    setError("");
-    if (mode === "password") {
-      setPassword(acc.isSeeded ? "Vidhyum@123" : "");
     }
   };
 
@@ -178,31 +166,6 @@ export default function LoginPage() {
             {busy ? "Signing in…" : "Sign In"}
           </Button>
         </form>
-      )}
-
-      {demoAccounts.length > 0 && (
-        <div className="mt-6 border-t pt-4">
-          <p className="mb-2 text-xs font-medium text-muted-foreground">
-            Role Access Accounts (click to fill · OTP or Password <code className="font-mono">Vidhyum@123</code>):
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {demoAccounts.map((acc) => (
-              <button
-                key={acc.role}
-                type="button"
-                onClick={() => selectRoleAccount(acc)}
-                className={`rounded-md border px-2.5 py-1 text-xs transition-colors ${
-                  email.trim().toLowerCase() === acc.email
-                    ? "border-primary bg-primary text-primary-foreground"
-                    : "bg-muted/50 hover:bg-muted"
-                }`}
-                title={acc.email}
-              >
-                {acc.label}
-              </button>
-            ))}
-          </div>
-        </div>
       )}
     </AuthShell>
   );

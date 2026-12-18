@@ -17,6 +17,8 @@ dist-ssr
 server/.env
 server/node_modules
 server/data/db.json
+admin-dashboard/node_modules
+admin-dashboard/dist
 
 # Editor directories and files
 .vscode/*

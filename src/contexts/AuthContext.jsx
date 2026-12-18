@@ -25,8 +25,22 @@ export function AuthProvider({ children }) {
   // Restore the session from the saved token
   useEffect(() => {
     if (!tokenStore.get()) return;
-    refreshUser().finally(() => setLoading(false));
-  }, [refreshUser]);
+    let active = true;
+    api("/auth/me", { auth: true })
+      .then((d) => {
+        if (active) setUser(d.user);
+      })
+      .catch(() => {
+        tokenStore.clear();
+        if (active) setUser(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const login = useCallback(({ token, user: u }) => {
     tokenStore.set(token);
@@ -78,6 +92,7 @@ export function AuthProvider({ children }) {
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
+// eslint-disable-next-line react-refresh/only-export-components
 export function useAuth() {
   const ctx = useContext(AuthContext);
   if (!ctx) throw new Error("useAuth must be used within AuthProvider");

@@ -14,10 +14,18 @@ const DB_FILE = path.join(__dirname, "data", "db.json");
 const PRODUCTS_FILE = path.resolve(__dirname, "..", "src", "data", "products.json");
 
 const PORT = process.env.PORT || 5000;
-const CLIENT_ORIGINS = (process.env.CLIENT_ORIGIN || "http://localhost:5173")
-  .split(",")
-  .map((s) => s.trim())
-  .filter(Boolean);
+const CLIENT_ORIGINS = Array.from(
+  new Set([
+    ...(process.env.CLIENT_ORIGIN || "http://localhost:5173,http://localhost:5174")
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean),
+    "http://localhost:5173",
+    "http://localhost:5174",
+    "http://127.0.0.1:5173",
+    "http://127.0.0.1:5174",
+  ])
+);
 const SUPER_ADMIN_EMAIL = (process.env.SUPER_ADMIN_EMAIL || "").trim().toLowerCase();
 const COD_MAX_AMOUNT = 50000;
 
@@ -182,36 +190,6 @@ function saveDb(data) {
 }
 const db = loadDb();
 const persist = () => saveDb(db);
-
-/* ---------- seed default RBAC accounts in non-production if absent ---------- */
-const SEEDED_RBAC_ACCOUNTS = [
-  { email: "admin@vidhyum.in", name: "Operations Admin", phone: "+919000000002", role: "admin", staffRole: null },
-  { email: "skumanager@vidhyum.in", name: "Catalog SKU Manager", phone: "+919000000003", role: "sku_manager", staffRole: null },
-  { email: "staff@vidhyum.in", name: "Fulfillment Staff", phone: "+919000000004", role: "staff", staffRole: "support" },
-  { email: "accountant@vidhyum.in", name: "Chief Accountant", phone: "+919000000005", role: "accountant", staffRole: null },
-  { email: "buyer@vidhyum.in", name: "Vidhyum Buyer", phone: "+919000000006", role: "buyer", staffRole: null },
-];
-
-if (process.env.NODE_ENV !== "production") {
-  let changed = false;
-  const defaultPassHash = bcrypt.hashSync(process.env.DEV_RBAC_PASSWORD || "Vidhyum@123", 10);
-  for (const seed of SEEDED_RBAC_ACCOUNTS) {
-    if (!db.users.find((u) => u.email === seed.email)) {
-      db.users.push({
-        id: crypto.randomUUID(),
-        name: seed.name,
-        email: seed.email,
-        phone: seed.phone,
-        passwordHash: defaultPassHash,
-        role: seed.role,
-        staffRole: seed.staffRole,
-        createdAt: new Date().toISOString(),
-      });
-      changed = true;
-    }
-  }
-  if (changed) persist();
-}
 
 /* ---------- in-memory state ---------- */
 const otps = new Map();
@@ -951,33 +929,12 @@ app.put(
 );
 
 app.get("/api/rbac/roles", (req, res) => {
-  const superAdminUser = db.users.find((u) => u.role === "super_admin");
-  const demoAccounts = [];
-  if (superAdminUser) {
-    demoAccounts.push({
-      email: superAdminUser.email,
-      role: "super_admin",
-      label: ROLE_LABELS.super_admin,
-      name: superAdminUser.name,
-      isSeeded: false,
-    });
-  }
-  for (const s of SEEDED_RBAC_ACCOUNTS) {
-    demoAccounts.push({
-      email: s.email,
-      role: s.role,
-      label: ROLE_LABELS[s.role],
-      name: s.name,
-      isSeeded: true,
-    });
-  }
   res.json({
     roles: ROLES.map((r) => ({
       id: r,
       label: ROLE_LABELS[r],
       permissions: ROLE_PERMISSIONS[r],
     })),
-    ...(process.env.NODE_ENV !== "production" ? { demoAccounts } : {}),
   });
 });
 
@@ -1665,6 +1622,173 @@ app.delete("/api/admin/invites/:email", requireAuth, requirePermission("users:ma
   db.staffInvites = db.staffInvites.filter((i) => i.email !== normEmail(req.params.email));
   persist();
   res.json({ ok: true });
+});
+
+/* ---------- superadmin dashboard analytics overview ---------- */
+app.get("/api/admin/overview", requireAuth, requirePermission("roles:assign_admin"), (req, res) => {
+  const orders = [...db.orders].sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+  const now = new Date();
+  const isRejectedOrCancelled = (o) => ["Payment Rejected", "Cancelled"].includes(o.status);
+  const isPaidOrConfirmed = (o) =>
+    ["Confirmed", "Processing", "Packed", "In Transit", "Delivered"].includes(o.status) || o.paymentStatus === "paid";
+
+  const activeOrders = orders.filter((o) => !isRejectedOrCancelled(o));
+  const totalRevenue = activeOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const confirmedOrders = activeOrders.filter(isPaidOrConfirmed);
+  const confirmedRevenue = confirmedOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const pendingOrders = activeOrders.filter((o) => !isPaidOrConfirmed(o));
+  const pendingRevenue = Math.max(0, totalRevenue - confirmedRevenue);
+  const pendingVerifications = orders.filter((o) =>
+    ["Awaiting Payment Verification", "Pending PO Approval"].includes(o.status)
+  ).length;
+
+  const currentMonthOrders = activeOrders.filter((o) => {
+    const d = new Date(o.createdAt);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  });
+  const monthlyEarnings = currentMonthOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+
+  const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const prevMonthOrders = activeOrders.filter((o) => {
+    const d = new Date(o.createdAt);
+    return d.getMonth() === prevMonthDate.getMonth() && d.getFullYear() === prevMonthDate.getFullYear();
+  });
+  const prevMonthEarnings = prevMonthOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const monthlyGrowthPct =
+    prevMonthEarnings > 0 ? Math.round(((monthlyEarnings - prevMonthEarnings) / prevMonthEarnings) * 100) : monthlyEarnings > 0 ? 100 : 0;
+
+  const dayKey = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
+  const last8Days = [];
+  for (let i = 7; i >= 0; i--) {
+    const d = new Date(now);
+    d.setHours(0, 0, 0, 0);
+    d.setDate(d.getDate() - i);
+    const nextD = new Date(d);
+    nextD.setDate(nextD.getDate() + 1);
+    const dayOrders = activeOrders.filter((o) => {
+      const t = new Date(o.createdAt);
+      return t >= d && t < nextD;
+    });
+    const rev = dayOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+    const conf = dayOrders.filter(isPaidOrConfirmed).reduce((s, o) => s + Number(o.total || 0), 0);
+    last8Days.push({ label: dayKey(d), revenue: rev, confirmed: conf, count: dayOrders.length });
+  }
+
+  const last6Months = [];
+  for (let i = 5; i >= 0; i--) {
+    const mDate = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const nextM = new Date(now.getFullYear(), now.getMonth() - i + 1, 1);
+    const mOrders = activeOrders.filter((o) => {
+      const t = new Date(o.createdAt);
+      return t >= mDate && t < nextM;
+    });
+    last6Months.push({
+      label: mDate.toLocaleDateString("en-IN", { month: "short" }),
+      revenue: mOrders.reduce((s, o) => s + Number(o.total || 0), 0),
+      confirmed: mOrders.filter(isPaidOrConfirmed).reduce((s, o) => s + Number(o.total || 0), 0),
+      count: mOrders.length,
+    });
+  }
+
+  const paidSharePct = totalRevenue > 0 ? Math.round((confirmedRevenue / totalRevenue) * 100) : 0;
+
+  const statusTone = (status) => {
+    if (["Delivered", "Confirmed"].includes(status)) return "teal";
+    if (["Processing", "Packed", "In Transit"].includes(status)) return "blue";
+    if (["Awaiting Payment Verification", "Pending PO Approval"].includes(status)) return "amber";
+    if (["Payment Rejected", "Cancelled"].includes(status)) return "coral";
+    return "cyan";
+  };
+
+  const recentTransactions = orders.slice(0, 6).map((o) => ({
+    id: o.id,
+    time: new Date(o.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
+    date: new Date(o.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }),
+    tone: statusTone(o.status),
+    title:
+      o.status === "Awaiting Payment Verification"
+        ? `UTR awaiting verification from ${o.userName}`
+        : o.status === "Pending PO Approval"
+        ? `Purchase order submitted by ${o.userName}`
+        : `${o.status} · ${o.userName}`,
+    ref: o.id,
+    amount: o.total,
+    status: o.status,
+  }));
+
+  const priorityFromOrder = (o) => {
+    if (["Payment Rejected", "Cancelled"].includes(o.status)) return { label: "Critical", tone: "coral" };
+    if (["Awaiting Payment Verification", "Pending PO Approval"].includes(o.status)) return { label: "Pending", tone: "amber" };
+    if (["Confirmed", "Delivered"].includes(o.status)) return { label: "Verified", tone: "teal" };
+    if (["Processing", "Packed", "In Transit"].includes(o.status)) return { label: "Fulfilling", tone: "cyan" };
+    return { label: "New", tone: "blue" };
+  };
+
+  const productPerformance = orders.slice(0, 6).map((o, idx) => {
+    const firstItem = o.items?.[0];
+    const extraCount = (o.items?.length || 1) - 1;
+    const itemLabel = firstItem
+      ? `${firstItem.name}${extraCount > 0 ? ` +${extraCount} more` : ""}`
+      : "Catalog Order";
+    const prio = priorityFromOrder(o);
+    return {
+      idx: idx + 1,
+      id: o.id,
+      customerName: o.userName || "Buyer",
+      customerEmail: o.userEmail,
+      paymentMethod: o.paymentMethod,
+      itemName: itemLabel,
+      status: o.status,
+      priority: prio.label,
+      priorityTone: prio.tone,
+      amount: Number(o.total || 0),
+    };
+  });
+
+  const lowStockProducts = productsList.filter((p) => Number(p.stockQuantity || 0) <= 10);
+  const topProducts = [...productsList]
+    .sort((a, b) => (b.isPopular === a.isPopular ? (b.rating || 0) - (a.rating || 0) : b.isPopular ? 1 : -1))
+    .slice(0, 4)
+    .map((p) => ({
+      id: p.id,
+      name: p.name,
+      brand: p.brand,
+      category: p.category,
+      sku: p.sku,
+      price: Number(p.price || 0),
+      originalPrice: p.originalPrice ? Number(p.originalPrice) : null,
+      image: p.image,
+      rating: Number(p.rating || 4.5),
+      stockQuantity: Number(p.stockQuantity || 0),
+    }));
+
+  res.json({
+    summary: {
+      totalRevenue,
+      confirmedRevenue,
+      pendingRevenue,
+      totalOrders: orders.length,
+      confirmedOrders: confirmedOrders.length,
+      pendingOrders: pendingOrders.length,
+      pendingVerifications,
+      totalUsers: db.users.length,
+      totalProducts: productsList.length,
+      lowStockCount: lowStockProducts.length,
+      monthlyEarnings,
+      monthlyGrowthPct,
+      paidSharePct,
+      smtpConfigured: smtpStatus.configured,
+      smtpVerified: smtpStatus.verified,
+      razorpayConfigured: isRazorpayConfigured(),
+    },
+    salesOverview: {
+      days: last8Days,
+      months: last6Months,
+    },
+    recentTransactions,
+    productPerformance,
+    topProducts,
+  });
 });
 
 app.listen(PORT, () => {

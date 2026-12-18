@@ -51,7 +51,7 @@ export default function SignupPage() {
         },
       });
       login(data);
-      navigate(redirectFrom || (data.user.role === "super_admin" ? "/admin/staff" : "/account"));
+      navigate(redirectFrom || "/account");
     } catch (err) {
       setServerError(err.message);
     } finally {
