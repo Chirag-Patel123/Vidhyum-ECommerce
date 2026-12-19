@@ -2,7 +2,6 @@ import { useState } from "react";
 import {
   Bell,
   Boxes,
-  CreditCard,
   ExternalLink,
   IndianRupee,
   LayoutDashboard,
@@ -35,7 +34,6 @@ const NAV_GROUPS = [
     heading: "INTEGRATIONS",
     items: [
       { id: "smtp", label: "Email / SMTP", icon: MailCheck },
-      { id: "gateway", label: "Payment Gateway", icon: CreditCard },
     ],
   },
 ];

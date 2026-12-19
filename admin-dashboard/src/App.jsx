@@ -11,7 +11,7 @@ import {
   OrdersFulfillmentPanel,
   UsersRolesPanel,
 } from "@/components/AdminWorkspaces";
-import { PaymentGatewayPanel, SmtpSettingsPanel } from "@/components/AdminIntegrations";
+import { SmtpSettingsPanel } from "@/components/AdminIntegrations";
 
 function playAlertBeep() {
   try {
@@ -127,7 +127,6 @@ function ConsoleApp() {
       {activeSection === "orders" && <OrdersFulfillmentPanel onMutate={loadOverview} />}
       {activeSection === "finance" && <FinanceVerificationPanel onMutate={loadOverview} />}
       {activeSection === "smtp" && <SmtpSettingsPanel onMutate={loadOverview} />}
-      {activeSection === "gateway" && <PaymentGatewayPanel onMutate={loadOverview} />}
     </AdminShell>
   );
 }

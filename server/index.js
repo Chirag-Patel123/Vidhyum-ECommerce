@@ -925,64 +925,6 @@ app.post(
   })
 );
 
-/* ---------- super admin: payment gateway (Razorpay & Merchant UPI) ---------- */
-app.get("/api/admin/payment-gateway", requireAuth, requirePermission("roles:assign_admin"), (req, res) => {
-  res.json({
-    razorpayKeyId: gatewayConfig.razorpayKeyId,
-    razorpaySecretConfigured: Boolean(gatewayConfig.razorpayKeySecret),
-    razorpayConfigured: isRazorpayConfigured(),
-    razorpayMode: razorpayMode(),
-    merchantUpiId: gatewayConfig.merchantUpiId,
-    merchantName: gatewayConfig.merchantName,
-  });
-});
-
-app.put(
-  "/api/admin/payment-gateway",
-  requireAuth,
-  requirePermission("roles:assign_admin"),
-  wrap(async (req, res) => {
-    const keyId = String(req.body.razorpayKeyId || "").trim();
-    const keySecret = req.body.razorpayKeySecret
-      ? String(req.body.razorpayKeySecret).trim()
-      : gatewayConfig.razorpayKeySecret;
-    const merchantUpiId = String(req.body.merchantUpiId || "").trim().toLowerCase();
-    const merchantName = String(req.body.merchantName || "Vidhyum Industrial Electricals").trim();
-
-    if (keyId && !keySecret) {
-      return res.status(400).json({ message: "Razorpay Key Secret is required when Key ID is set." });
-    }
-    if (keyId) {
-      await verifyRazorpayCredentials(keyId, keySecret);
-    }
-    if (merchantUpiId && !/^[a-z0-9._-]{2,}@[a-z]{2,}$/i.test(merchantUpiId)) {
-      return res.status(400).json({ message: "Enter a valid Merchant UPI ID (e.g., vidhyum@okicici)." });
-    }
-
-    gatewayConfig = {
-      razorpayKeyId: keyId,
-      razorpayKeySecret: keyId ? keySecret : "",
-      merchantUpiId,
-      merchantName,
-    };
-    updateEnvFile({
-      RAZORPAY_KEY_ID: gatewayConfig.razorpayKeyId,
-      RAZORPAY_KEY_SECRET: gatewayConfig.razorpayKeySecret,
-      MERCHANT_UPI_ID: gatewayConfig.merchantUpiId,
-      MERCHANT_NAME: `"${gatewayConfig.merchantName.replace(/"/g, "")}"`,
-    });
-
-    res.json({
-      message: isRazorpayConfigured()
-        ? `Razorpay (${razorpayMode()} mode) verified and saved.`
-        : "Payment gateway settings saved.",
-      razorpayConfigured: isRazorpayConfigured(),
-      razorpayMode: razorpayMode(),
-      merchantUpiId: gatewayConfig.merchantUpiId,
-    });
-  })
-);
-
 app.get("/api/rbac/roles", (req, res) => {
   res.json({
     roles: ROLES.map((r) => ({

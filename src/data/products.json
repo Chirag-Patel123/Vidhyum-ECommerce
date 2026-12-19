@@ -50,7 +50,7 @@
       "Motor Control"
     ],
     "inStock": true,
-    "stockQuantity": 26,
+    "stockQuantity": 25,
     "rating": 4.7,
     "reviewCount": 24,
     "sku": "VDH-CON-0002",
@@ -139,7 +139,7 @@
       "HVAC Systems"
     ],
     "inStock": true,
-    "stockQuantity": 82,
+    "stockQuantity": 81,
     "rating": 4.9,
     "reviewCount": 82,
     "sku": "VDH-MCB-0007",
@@ -1267,7 +1267,7 @@
       "Steel Plants"
     ],
     "inStock": true,
-    "stockQuantity": 20,
+    "stockQuantity": 19,
     "rating": 4.7,
     "reviewCount": 18,
     "sku": "VDH-LIM-0045",
@@ -1296,7 +1296,7 @@
       "Control Panels"
     ],
     "inStock": true,
-    "stockQuantity": 160,
+    "stockQuantity": 159,
     "rating": 4.9,
     "reviewCount": 87,
     "sku": "VDH-REL-0046",
