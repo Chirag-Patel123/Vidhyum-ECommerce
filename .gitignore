@@ -20,6 +20,7 @@ server/data/db.json
 server/data/*.db
 server/data/*.db-wal
 server/data/*.db-shm
+server/data/*.zip
 admin-dashboard/node_modules
 admin-dashboard/dist
 

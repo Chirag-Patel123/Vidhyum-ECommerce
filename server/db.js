@@ -342,6 +342,11 @@ function runInitialMigrations() {
 
 runInitialMigrations();
 
+// Ensure legacy unpaid COD orders are not falsely marked as Confirmed
+sqlite
+  .prepare("UPDATE orders SET status = 'Pending COD Verification' WHERE payment_status = 'cod_pending' AND status = 'Confirmed'")
+  .run();
+
 /* ---------- Users & Invites ---------- */
 export const findUserByEmail = (email) =>
   mapUser(sqlite.prepare("SELECT * FROM users WHERE email = ?").get(email));
@@ -468,6 +473,12 @@ export function updateProductById(id, fields) {
       now,
       id
     );
+  sqlite
+    .prepare("UPDATE inventory SET qty_on_hand = ?, updated_at = ? WHERE sku_id = ? AND warehouse_id = 'wh-main'")
+    .run(Math.max(0, Number(next.stockQuantity)), now, `sku-${id}`);
+  sqlite
+    .prepare("UPDATE prices SET amount = ?, compare_at = ? WHERE sku_id = ? AND price_list = 'retail' AND currency = 'INR'")
+    .run(Number(next.price), next.originalPrice != null ? Number(next.originalPrice) : null, `sku-${id}`);
   syncProductsJson();
   return getProductById(id);
 }
@@ -480,11 +491,16 @@ export function deleteProductById(id) {
 
 export function deductOrderStock(order) {
   if (order.stockDeducted) return;
+  const now = new Date().toISOString();
   const upd = sqlite.prepare(
     "UPDATE products SET stock_quantity = MAX(0, stock_quantity - ?), in_stock = CASE WHEN MAX(0, stock_quantity - ?) > 0 THEN 1 ELSE 0 END WHERE id = ?"
   );
+  const updInv = sqlite.prepare(
+    "UPDATE inventory SET qty_on_hand = MAX(0, qty_on_hand - ?), updated_at = ? WHERE sku_id = ? AND warehouse_id = 'wh-main'"
+  );
   for (const line of order.items) {
     upd.run(line.quantity, line.quantity, line.productId);
+    updInv.run(line.quantity, now, `sku-${line.productId}`);
   }
   sqlite.prepare("UPDATE orders SET stock_deducted = 1 WHERE id = ?").run(order.id);
   order.stockDeducted = true;
@@ -493,11 +509,16 @@ export function deductOrderStock(order) {
 
 export function restoreOrderStock(order) {
   if (!order.stockDeducted) return;
+  const now = new Date().toISOString();
   const upd = sqlite.prepare(
     "UPDATE products SET stock_quantity = stock_quantity + ?, in_stock = 1 WHERE id = ?"
   );
+  const updInv = sqlite.prepare(
+    "UPDATE inventory SET qty_on_hand = qty_on_hand + ?, updated_at = ? WHERE sku_id = ? AND warehouse_id = 'wh-main'"
+  );
   for (const line of order.items) {
     upd.run(line.quantity, line.productId);
+    updInv.run(line.quantity, now, `sku-${line.productId}`);
   }
   sqlite.prepare("UPDATE orders SET stock_deducted = 0 WHERE id = ?").run(order.id);
   order.stockDeducted = false;
@@ -688,6 +709,7 @@ export function createOrderRecord(order, { saveShippingAddress, shippingValue, n
   });
 }
 
+
 export function recordRazorpayVerification(order, payment) {
   return withTransaction(() => {
     const now = new Date().toISOString();
@@ -722,6 +744,7 @@ export function recordRazorpayVerification(order, payment) {
   });
 }
 
+
 export function updateOrderStatusById(order, status) {
   return withTransaction(() => {
     const now = new Date().toISOString();
@@ -733,11 +756,13 @@ export function updateOrderStatusById(order, status) {
   });
 }
 
+
 export function verifyOrderPaymentById(order, action, paymentRecord) {
   return withTransaction(() => {
     const now = new Date().toISOString();
     if (action === "approve") {
-      const nextStatus = order.status === "Pending PO Approval" || order.status === "Awaiting Payment Verification" ? "Confirmed" : order.status;
+      const pendingStatuses = ["Pending PO Approval", "Awaiting Payment Verification", "Pending COD Verification", "Pending Payment"];
+      const nextStatus = pendingStatuses.includes(order.status) ? "Confirmed" : order.status;
       sqlite
         .prepare("UPDATE orders SET payment_status = 'paid', status = ?, updated_at = ? WHERE id = ?")
         .run(nextStatus, now, order.id);
@@ -771,4 +796,124 @@ export function verifyOrderPaymentById(order, action, paymentRecord) {
     }
     return findOrderById(order.id);
   });
+}
+
+export function findOrderByRazorpayOrderId(razorpayOrderId) {
+  if (!razorpayOrderId) return null;
+  const rows = sqlite.prepare("SELECT * FROM orders WHERE payment_method = 'razorpay'").all();
+  for (const r of rows) {
+    const meta = parseJson(r.payment_meta_json, {});
+    if (meta.razorpayOrderId === razorpayOrderId || meta.razorpay_order_id === razorpayOrderId) {
+      return hydrateOrder(r);
+    }
+  }
+  return null;
+}
+
+/* ---------- DB-backed OTPs, used tokens, login lockouts & webhook idempotency ---------- */
+export function cleanupExpiredSecurityRows() {
+  const now = Date.now();
+  sqlite.prepare("DELETE FROM otp_codes WHERE expires_at < ?").run(now);
+  sqlite.prepare("DELETE FROM used_tokens WHERE expires_at < ?").run(now);
+}
+
+export function getOtpRecord(email, purpose) {
+  const r = sqlite.prepare("SELECT * FROM otp_codes WHERE email = ? AND purpose = ?").get(email, purpose);
+  return r
+    ? {
+        email: r.email,
+        purpose: r.purpose,
+        hash: r.otp_hash,
+        expiresAt: Number(r.expires_at),
+        attempts: Number(r.attempts),
+        resendAt: Number(r.resend_at),
+      }
+    : null;
+}
+
+export function saveOtpRecord({ email, purpose, hash, expiresAt, attempts = 0, resendAt }) {
+  const nowIso = new Date().toISOString();
+  sqlite
+    .prepare(
+      `INSERT INTO otp_codes (email, purpose, otp_hash, expires_at, attempts, resend_at, created_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(email, purpose) DO UPDATE SET
+         otp_hash = excluded.otp_hash,
+         expires_at = excluded.expires_at,
+         attempts = excluded.attempts,
+         resend_at = excluded.resend_at,
+         created_at = excluded.created_at`
+    )
+    .run(email, purpose, hash, expiresAt, attempts, resendAt, nowIso);
+}
+
+export function incrementOtpAttempts(email, purpose) {
+  sqlite
+    .prepare("UPDATE otp_codes SET attempts = attempts + 1 WHERE email = ? AND purpose = ?")
+    .run(email, purpose);
+}
+
+export function deleteOtpRecord(email, purpose) {
+  sqlite.prepare("DELETE FROM otp_codes WHERE email = ? AND purpose = ?").run(email, purpose);
+}
+
+export function isTokenUsed(jti) {
+  if (!jti) return true;
+  return Boolean(sqlite.prepare("SELECT 1 FROM used_tokens WHERE jti = ?").get(jti));
+}
+
+export function markTokenUsed(jti, ttlMs = 20 * 60 * 1000) {
+  if (!jti) return;
+  sqlite
+    .prepare("INSERT OR IGNORE INTO used_tokens (jti, expires_at) VALUES (?, ?)")
+    .run(jti, Date.now() + ttlMs);
+}
+
+export function getLoginAttempt(email) {
+  const r = sqlite.prepare("SELECT * FROM login_attempts WHERE email = ?").get(email);
+  return r
+    ? {
+        email: r.email,
+        count: Number(r.fail_count),
+        lockedUntil: Number(r.locked_until),
+      }
+    : null;
+}
+
+export function recordLoginFailure(email, maxFails = 5, lockMs = 15 * 60 * 1000) {
+  const existing = getLoginAttempt(email);
+  let count = (existing?.count || 0) + 1;
+  let lockedUntil = existing?.lockedUntil || 0;
+  if (count >= maxFails) {
+    lockedUntil = Date.now() + lockMs;
+    count = 0;
+  }
+  sqlite
+    .prepare(
+      `INSERT INTO login_attempts (email, fail_count, locked_until, updated_at)
+       VALUES (?, ?, ?, ?)
+       ON CONFLICT(email) DO UPDATE SET
+         fail_count = excluded.fail_count,
+         locked_until = excluded.locked_until,
+         updated_at = excluded.updated_at`
+    )
+    .run(email, count, lockedUntil, new Date().toISOString());
+  return { count, lockedUntil };
+}
+
+export function clearLoginFailures(email) {
+  sqlite.prepare("DELETE FROM login_attempts WHERE email = ?").run(email);
+}
+
+export function hasWebhookEvent(eventId) {
+  if (!eventId) return false;
+  return Boolean(sqlite.prepare("SELECT 1 FROM webhook_events WHERE event_id = ?").get(eventId));
+}
+
+export function recordWebhookEvent({ eventId, provider, eventType, payload }) {
+  sqlite
+    .prepare(
+      "INSERT OR IGNORE INTO webhook_events (event_id, provider, event_type, payload_json, processed_at) VALUES (?, ?, ?, ?, ?)"
+    )
+    .run(eventId, provider, eventType, JSON.stringify(payload || {}), new Date().toISOString());
 }

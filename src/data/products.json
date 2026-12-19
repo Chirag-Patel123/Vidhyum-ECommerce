@@ -5,12 +5,9 @@
     "brand": "Schneider Electric",
     "category": "contactors",
     "price": 1250,
-    "originalPrice": 1566,
     "image": "/products/LC1D09BD_Image_1500.png",
     "images": [
-      "/products/LC1D09BD_Image_1500.png",
-      "/products/LC1D09_BACK_1500.png",
-      "/products/LC1D09_LEFT_1500-down.png"
+      "/products/LC1D09BD_Image_1500.png"
     ],
     "specs": {
       "current": "9A",
@@ -23,12 +20,13 @@
       "Motor Control"
     ],
     "inStock": true,
-    "stockQuantity": 137,
+    "stockQuantity": 5,
     "rating": 4.8,
     "reviewCount": 99,
     "sku": "VDH-CON-0001",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 1566
   },
   {
     "id": "prod-2",
@@ -65,7 +63,6 @@
     "brand": "ABB",
     "category": "contactors",
     "price": 1890,
-    "originalPrice": 2250,
     "image": "/products/prod-11.jpg",
     "images": [
       "/products/prod-11.jpg"
@@ -87,7 +84,8 @@
     "reviewCount": 51,
     "sku": "VDH-CON-0003",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 2250
   },
   {
     "id": "prod-12",
@@ -123,7 +121,6 @@
     "brand": "Schneider Electric",
     "category": "mcb",
     "price": 385,
-    "originalPrice": 466,
     "image": "/products/A9F74206_Image_1500.jpg",
     "images": [
       "/products/A9F74206_Image_1500.jpg",
@@ -147,7 +144,8 @@
     "reviewCount": 82,
     "sku": "VDH-MCB-0007",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 466
   },
   {
     "id": "prod-4",
@@ -185,7 +183,6 @@
     "brand": "Havells",
     "category": "mcb",
     "price": 1180,
-    "originalPrice": 1390,
     "image": "/products/prod-13.png",
     "images": [
       "/products/prod-13.png"
@@ -207,7 +204,8 @@
     "reviewCount": 64,
     "sku": "VDH-MCB-0009",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 1390
   },
   {
     "id": "prod-14",
@@ -304,7 +302,6 @@
     "brand": "ABB",
     "category": "mccb",
     "price": 6850,
-    "originalPrice": 7900,
     "image": "/products/prod-15.png",
     "images": [
       "/products/prod-15.png"
@@ -326,7 +323,8 @@
     "reviewCount": 42,
     "sku": "VDH-MCC-0015",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 7900
   },
   {
     "id": "prod-16",
@@ -377,8 +375,8 @@
     "applications": [
       "Panel Building"
     ],
-    "inStock": false,
-    "stockQuantity": 0,
+    "inStock": true,
+    "stockQuantity": 100,
     "rating": 4.9,
     "reviewCount": 80,
     "sku": "VDH-RCC-0017",
@@ -391,7 +389,6 @@
     "brand": "ABB",
     "category": "rccb",
     "price": 2790,
-    "originalPrice": 3200,
     "image": "/products/prod-17.png",
     "images": [
       "/products/prod-17.png"
@@ -413,7 +410,8 @@
     "reviewCount": 53,
     "sku": "VDH-RCC-0018",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 3200
   },
   {
     "id": "prod-18",
@@ -508,7 +506,6 @@
     "brand": "Eaton",
     "category": "circuit-breakers",
     "price": 12400,
-    "originalPrice": 14200,
     "image": "/products/prod-20.jpg",
     "images": [
       "/products/prod-20.jpg"
@@ -530,7 +527,8 @@
     "reviewCount": 19,
     "sku": "VDH-CIR-0021",
     "datasheetUrl": "#",
-    "isPopular": false
+    "isPopular": false,
+    "originalPrice": 14200
   },
   {
     "id": "prod-21",
@@ -596,7 +594,6 @@
     "brand": "Schneider Electric",
     "category": "overload-relays",
     "price": 980,
-    "originalPrice": 1166,
     "image": "/products/schneider-lrd08-tesys-lrd-thermal-overload-relays-500x500.webp",
     "images": [
       "/products/schneider-lrd08-tesys-lrd-thermal-overload-relays-500x500.webp"
@@ -617,7 +614,8 @@
     "reviewCount": 100,
     "sku": "VDH-OVE-0023",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 1166
   },
   {
     "id": "prod-23",
@@ -653,7 +651,6 @@
     "brand": "ABB",
     "category": "overload-relays",
     "price": 1520,
-    "originalPrice": 1750,
     "image": "/products/prod-24.jpg",
     "images": [
       "/products/prod-24.jpg"
@@ -674,7 +671,8 @@
     "reviewCount": 28,
     "sku": "VDH-OVE-0025",
     "datasheetUrl": "#",
-    "isPopular": false
+    "isPopular": false,
+    "originalPrice": 1750
   },
   {
     "id": "prod-25",
@@ -738,7 +736,6 @@
     "brand": "Schneider Electric",
     "category": "push-buttons",
     "price": 780,
-    "originalPrice": 920,
     "image": "/products/prod-26.jpg",
     "images": [
       "/products/prod-26.jpg"
@@ -760,7 +757,8 @@
     "reviewCount": 68,
     "sku": "VDH-PUS-0027",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 920
   },
   {
     "id": "prod-27",
@@ -841,7 +839,7 @@
       "Test Benches"
     ],
     "inStock": true,
-    "stockQuantity": 140,
+    "stockQuantity": 139,
     "rating": 4.5,
     "reviewCount": 39,
     "sku": "VDH-TOG-0030",
@@ -854,7 +852,6 @@
     "brand": "Eaton",
     "category": "toggle-switches",
     "price": 410,
-    "originalPrice": 490,
     "image": "/products/prod-30.jpg",
     "images": [
       "/products/prod-30.jpg"
@@ -870,12 +867,13 @@
       "Outdoor Enclosures"
     ],
     "inStock": true,
-    "stockQuantity": 75,
+    "stockQuantity": 74,
     "rating": 4.7,
     "reviewCount": 26,
     "sku": "VDH-TOG-0031",
     "datasheetUrl": "#",
-    "isPopular": false
+    "isPopular": false,
+    "originalPrice": 490
   },
   {
     "id": "prod-31",
@@ -939,7 +937,6 @@
     "brand": "L&T",
     "category": "rotary-switches",
     "price": 890,
-    "originalPrice": 1050,
     "image": "/products/prod-33.jpg",
     "images": [
       "/products/prod-33.jpg"
@@ -960,7 +957,8 @@
     "reviewCount": 57,
     "sku": "VDH-ROT-0034",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 1050
   },
   {
     "id": "prod-34",
@@ -1052,7 +1050,6 @@
     "brand": "Schneider Electric",
     "category": "foot-pedal-switches",
     "price": 3250,
-    "originalPrice": 3790,
     "image": "/products/prod-37.jpg",
     "images": [
       "/products/prod-37.jpg"
@@ -1074,7 +1071,8 @@
     "reviewCount": 47,
     "sku": "VDH-FOT-0038",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 3790
   },
   {
     "id": "prod-38",
@@ -1169,7 +1167,6 @@
     "brand": "Schneider Electric",
     "category": "limit-switches",
     "price": 760,
-    "originalPrice": 890,
     "image": "/products/prod-41.jpg",
     "images": [
       "/products/prod-41.jpg"
@@ -1190,7 +1187,8 @@
     "reviewCount": 52,
     "sku": "VDH-LIM-0042",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 890
   },
   {
     "id": "prod-42",
@@ -1282,7 +1280,6 @@
     "brand": "Schneider Electric",
     "category": "relay-modules",
     "price": 480,
-    "originalPrice": 580,
     "image": "/products/prod-45.png",
     "images": [
       "/products/prod-45.png"
@@ -1304,7 +1301,8 @@
     "reviewCount": 87,
     "sku": "VDH-REL-0046",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 580
   },
   {
     "id": "prod-46",
@@ -1341,7 +1339,6 @@
     "brand": "Siemens",
     "category": "relay-modules",
     "price": 3450,
-    "originalPrice": 3950,
     "image": "/products/prod-47.jpg",
     "images": [
       "/products/prod-47.jpg"
@@ -1363,7 +1360,8 @@
     "reviewCount": 36,
     "sku": "VDH-REL-0048",
     "datasheetUrl": "#",
-    "isPopular": true
+    "isPopular": true,
+    "originalPrice": 3950
   },
   {
     "id": "prod-48",

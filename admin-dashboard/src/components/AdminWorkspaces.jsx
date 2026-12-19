@@ -222,7 +222,7 @@ export function UsersRolesPanel({ onMutate }) {
 }
 
 /* ---------------- 2. Catalog & SKUs ---------------- */
-export function CatalogSkuPanel({ onMutate }) {
+export function CatalogSkuPanel({ onMutate, lowStockOnly = false, onToggleLowStock, onLowStockAlert }) {
   const [products, setProducts] = useState([]);
   const [search, setSearch] = useState("");
   const [editing, setEditing] = useState(null); // null | formObj
@@ -296,6 +296,9 @@ export function CatalogSkuPanel({ onMutate }) {
         await api("/products", { method: "POST", auth: true, body: payload });
         toast.success("New SKU added to shared catalog.");
       }
+      if (payload.stockQuantity <= 10) {
+        onLowStockAlert?.(payload.name, payload.stockQuantity);
+      }
       setEditing(null);
       load();
       onMutate?.();
@@ -318,6 +321,7 @@ export function CatalogSkuPanel({ onMutate }) {
   };
 
   const filtered = products.filter((p) => {
+    if (lowStockOnly && Number(p.stockQuantity || 0) > 10) return false;
     const q = search.trim().toLowerCase();
     if (!q) return true;
     return (
@@ -328,18 +332,33 @@ export function CatalogSkuPanel({ onMutate }) {
     );
   });
 
+  const lowStockTotal = products.filter((p) => Number(p.stockQuantity || 0) <= 10).length;
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E5EAEF] bg-white p-4 shadow-card">
-        <div className="relative w-full max-w-md">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5A6A85]" />
-          <input
-            type="text"
-            placeholder="Search SKUs by name, code, brand, category..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className={`${inputCls} pl-9`}
-          />
+        <div className="flex flex-wrap items-center gap-2.5 flex-1 min-w-[240px]">
+          <div className="relative w-full max-w-md">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#5A6A85]" />
+            <input
+              type="text"
+              placeholder="Search SKUs by name, code, brand, category..."
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className={`${inputCls} pl-9`}
+            />
+          </div>
+          <button
+            type="button"
+            onClick={() => onToggleLowStock?.(!lowStockOnly)}
+            className={`inline-flex h-10 items-center gap-1.5 rounded-lg border px-3 text-xs font-semibold transition ${
+              lowStockOnly
+                ? "border-[#FFAE1F] bg-[#FEF5E5] text-[#B45309]"
+                : "border-[#DFE5EF] bg-white text-[#5A6A85] hover:bg-[#FEF5E5] hover:text-[#B45309]"
+            }`}
+          >
+            {lowStockOnly ? `Low Stock Only (${lowStockTotal}) · Clear` : `Low Stock ≤ 10 (${lowStockTotal})`}
+          </button>
         </div>
         <button
           type="button"
@@ -350,44 +369,59 @@ export function CatalogSkuPanel({ onMutate }) {
         </button>
       </div>
 
-      <div className="divide-y divide-[#E5EAEF] rounded-xl border border-[#E5EAEF] bg-white shadow-card">
-        {filtered.map((p) => (
-          <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
-            <div className="flex min-w-0 items-center gap-3">
-              <img src={p.image} alt={p.name} className="h-11 w-11 rounded-lg border border-[#E5EAEF] object-cover" />
-              <div className="min-w-0">
-                <p className="truncate font-semibold text-[#2A3547]">{p.name}</p>
-                <p className="text-xs text-[#5A6A85]">
-                  <span className="font-mono">{p.sku}</span> · {p.brand} · {p.category}
-                </p>
+      {filtered.length === 0 ? (
+        <div className="rounded-xl border border-[#E5EAEF] bg-white p-8 text-center text-sm text-[#5A6A85] shadow-card">
+          {lowStockOnly ? "No low-stock SKUs (≤ 10 qty) right now." : "No products match your search."}
+        </div>
+      ) : (
+        <div className="divide-y divide-[#E5EAEF] rounded-xl border border-[#E5EAEF] bg-white shadow-card">
+          {filtered.map((p) => {
+            const qty = Number(p.stockQuantity || 0);
+            const stockClass =
+              qty <= 0
+                ? "text-[#FA896B] font-semibold"
+                : qty <= 10
+                ? "text-[#D97706] font-semibold"
+                : "text-[#13DEB9] font-medium";
+            return (
+              <div key={p.id} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3.5 text-sm">
+                <div className="flex min-w-0 items-center gap-3">
+                  <img src={p.image} alt={p.name} className="h-11 w-11 rounded-lg border border-[#E5EAEF] object-cover" />
+                  <div className="min-w-0">
+                    <p className="truncate font-semibold text-[#2A3547]">{p.name}</p>
+                    <p className="text-xs text-[#5A6A85]">
+                      <span className="font-mono">{p.sku}</span> · {p.brand} · {p.category}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center gap-3">
+                  <div className="text-right">
+                    <p className="font-bold text-[#2A3547]">₹{Number(p.price).toLocaleString("en-IN")}</p>
+                    <p className={`text-xs ${stockClass}`}>
+                      Stock: {qty}{qty <= 10 && qty > 0 ? " (Low)" : qty <= 0 ? " (Out)" : ""}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openEdit(p)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#DFE5EF] px-3 py-1.5 text-xs font-semibold text-[#2A3547] hover:bg-[#ECF2FF] hover:text-[#5D87FF]"
+                  >
+                    <Pencil className="h-3.5 w-3.5" /> Edit
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => remove(p.id)}
+                    className="rounded-lg p-1.5 text-[#FA896B] hover:bg-[#FDEDE8]"
+                    title="Delete product"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
               </div>
-            </div>
-            <div className="flex items-center gap-3">
-              <div className="text-right">
-                <p className="font-bold text-[#2A3547]">₹{Number(p.price).toLocaleString("en-IN")}</p>
-                <p className={`text-xs font-medium ${p.inStock ? "text-[#13DEB9]" : "text-[#FA896B]"}`}>
-                  Stock: {p.stockQuantity}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => openEdit(p)}
-                className="inline-flex items-center gap-1 rounded-lg border border-[#DFE5EF] px-3 py-1.5 text-xs font-semibold text-[#2A3547] hover:bg-[#ECF2FF] hover:text-[#5D87FF]"
-              >
-                <Pencil className="h-3.5 w-3.5" /> Edit
-              </button>
-              <button
-                type="button"
-                onClick={() => remove(p.id)}
-                className="rounded-lg p-1.5 text-[#FA896B] hover:bg-[#FDEDE8]"
-                title="Delete product"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
+            );
+          })}
+        </div>
+      )}
 
       {editing && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -543,6 +577,17 @@ export function OrdersFulfillmentPanel({ onMutate }) {
     }
   };
 
+  const verifyOrderPayment = async (orderId, action) => {
+    try {
+      await api(`/admin/orders/${orderId}/payment`, { method: "PATCH", auth: true, body: { action } });
+      toast.success(action === "approve" ? `Payment approved for ${orderId}.` : `Order ${orderId} rejected / cancelled.`);
+      load();
+      onMutate?.();
+    } catch (err) {
+      toast.error(err.message);
+    }
+  };
+
   return (
     <div className="rounded-xl border border-[#E5EAEF] bg-white p-6 shadow-card">
       <h2 className="mb-4 text-base font-semibold text-[#2A3547]">Order Fulfillment ({data.orders.length})</h2>
@@ -550,39 +595,68 @@ export function OrdersFulfillmentPanel({ onMutate }) {
         <p className="py-6 text-sm text-[#5A6A85]">No customer orders yet.</p>
       ) : (
         <div className="divide-y divide-[#E5EAEF]">
-          {data.orders.map((order) => (
-            <div key={order.id} className="flex flex-wrap items-center justify-between gap-4 py-4 text-sm">
-              <div>
-                <p className="font-mono font-semibold text-[#2A3547]">{order.id}</p>
-                <p className="text-xs text-[#5A6A85]">
-                  {order.userName} ({order.userEmail}) · {order.items.length} item(s) · ₹{order.total.toLocaleString("en-IN")}
-                </p>
-                <p className="text-xs text-[#5A6A85]">
-                  Ship to: {order.shipping.city}, {order.shipping.state} ({order.shipping.pinCode})
-                </p>
+          {data.orders.map((order) => {
+            const isRejected = ["Payment Rejected", "Cancelled"].includes(order.status);
+            const needsVerification =
+              !isRejected && ["cod_pending", "pending_verification", "po_pending"].includes(order.paymentStatus);
+            const payBadgeCls =
+              order.paymentStatus === "paid"
+                ? "bg-[#E6FFFA] text-[#0F9D85]"
+                : order.paymentStatus === "rejected"
+                ? "bg-[#FDEDE8] text-[#FA896B]"
+                : needsVerification
+                ? "bg-[#FEF5E5] text-[#B45309]"
+                : "bg-[#ECF2FF] text-[#5D87FF]";
+            return (
+              <div key={order.id} className="flex flex-wrap items-center justify-between gap-4 py-4 text-sm">
+                <div>
+                  <p className="font-mono font-semibold text-[#2A3547]">{order.id}</p>
+                  <p className="text-xs text-[#5A6A85]">
+                    {order.userName} ({order.userEmail}) · {order.items.length} item(s) · ₹{order.total.toLocaleString("en-IN")}
+                  </p>
+                  <p className="text-xs text-[#5A6A85]">
+                    Ship to: {order.shipping.city}, {order.shipping.state} ({order.shipping.pinCode})
+                  </p>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${payBadgeCls}`}>
+                    Pay: {order.paymentStatus}
+                  </span>
+                  {needsVerification && (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => verifyOrderPayment(order.id, "approve")}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#13DEB9] px-2.5 py-1.5 text-xs font-semibold text-white hover:opacity-90"
+                        title="Confirm customer has paid"
+                      >
+                        <CheckCircle2 className="h-3.5 w-3.5" /> Approve Paid
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => verifyOrderPayment(order.id, "reject")}
+                        className="inline-flex items-center gap-1 rounded-lg bg-[#FDEDE8] px-2.5 py-1.5 text-xs font-semibold text-[#FA896B] hover:bg-[#FA896B] hover:text-white"
+                        title="Reject / cancel unpaid order"
+                      >
+                        <XCircle className="h-3.5 w-3.5" /> Reject
+                      </button>
+                    </>
+                  )}
+                  <select
+                    className={selectCls}
+                    value={order.status}
+                    onChange={(e) => updateStatus(order.id, e.target.value)}
+                  >
+                    {(data.statuses || []).map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </select>
+                </div>
               </div>
-              <div className="flex items-center gap-3">
-                <span
-                  className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                    order.paymentStatus === "paid" ? "bg-[#E6FFFA] text-[#13DEB9]" : "bg-[#ECF2FF] text-[#5D87FF]"
-                  }`}
-                >
-                  Pay: {order.paymentStatus}
-                </span>
-                <select
-                  className={selectCls}
-                  value={order.status}
-                  onChange={(e) => updateStatus(order.id, e.target.value)}
-                >
-                  {(data.statuses || []).map((st) => (
-                    <option key={st} value={st}>
-                      {st}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
     </div>
@@ -593,7 +667,7 @@ export function OrdersFulfillmentPanel({ onMutate }) {
 export function FinanceVerificationPanel({ onMutate }) {
   const [data, setData] = useState({
     orders: [],
-    summary: { totalPaidRevenue: 0, pendingVerificationCount: 0, pendingPoCount: 0, capturedCount: 0 },
+    summary: { totalPaidRevenue: 0, pendingVerificationCount: 0, pendingPoCount: 0, pendingCodCount: 0, capturedCount: 0 },
   });
 
   const load = useCallback(async () => {
@@ -622,14 +696,15 @@ export function FinanceVerificationPanel({ onMutate }) {
 
   return (
     <div className="space-y-6">
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-5">
         {[
           { label: "Verified Paid Revenue", val: `₹${Number(data.summary.totalPaidRevenue || 0).toLocaleString("en-IN")}` },
           { label: "Captured Transactions", val: data.summary.capturedCount },
+          { label: "Pending COD Orders", val: data.summary.pendingCodCount || 0 },
           { label: "Pending Bank / UPI UTRs", val: data.summary.pendingVerificationCount },
           { label: "Pending Purchase Orders", val: data.summary.pendingPoCount },
         ].map((card) => (
-          <div key={card.label} className="rounded-xl border border-[#E5EAEF] bg-white p-5 shadow-card">
+          <div key={card.label} className="min-w-0 rounded-xl border border-[#E5EAEF] bg-white p-5 shadow-card">
             <p className="text-xs font-medium text-[#5A6A85]">{card.label}</p>
             <p className="mt-1.5 text-2xl font-bold text-[#2A3547]">{card.val}</p>
           </div>
@@ -637,19 +712,29 @@ export function FinanceVerificationPanel({ onMutate }) {
       </div>
 
       <div className="rounded-xl border border-[#E5EAEF] bg-white p-6 shadow-card">
-        <h3 className="mb-4 text-base font-semibold text-[#2A3547]">Payment & UTR Verification Queue</h3>
+        <h3 className="mb-4 text-base font-semibold text-[#2A3547]">Payment, COD & UTR Verification Queue</h3>
         {data.orders.length === 0 ? (
           <p className="text-sm text-[#5A6A85]">No orders recorded yet.</p>
         ) : (
           <div className="divide-y divide-[#E5EAEF]">
             {data.orders.map((order) => {
-              const needsApproval = ["Awaiting Payment Verification", "Pending PO Approval"].includes(order.status);
+              const isRejected = ["Payment Rejected", "Cancelled"].includes(order.status);
+              const needsApproval =
+                !isRejected && ["pending_verification", "po_pending", "cod_pending"].includes(order.paymentStatus);
+              const badgeCls =
+                order.paymentStatus === "paid"
+                  ? "bg-[#E6FFFA] text-[#0F9D85]"
+                  : order.paymentStatus === "rejected"
+                  ? "bg-[#FDEDE8] text-[#FA896B]"
+                  : needsApproval
+                  ? "bg-[#FEF5E5] text-[#B45309]"
+                  : "bg-[#ECF2FF] text-[#5D87FF]";
               return (
                 <div key={order.id} className="flex flex-wrap items-center justify-between gap-4 py-4 text-sm">
                   <div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span className="font-mono font-semibold text-[#2A3547]">{order.id}</span>
-                      <span className="rounded-full bg-[#ECF2FF] px-2.5 py-0.5 text-[11px] font-semibold text-[#5D87FF]">
+                      <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${badgeCls}`}>
                         {order.status}
                       </span>
                     </div>

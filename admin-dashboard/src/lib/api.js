@@ -1,4 +1,5 @@
 const TOKEN_KEY = "vidhyum_superadmin_token";
+const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
 export const BUYER_APP_URL = import.meta.env.VITE_BUYER_URL || "http://localhost:5173";
 
@@ -16,7 +17,7 @@ export async function api(path, { method = "GET", body, auth = false } = {}) {
   }
   let res;
   try {
-    res = await fetch(`/api${path}`, {
+    res = await fetch(`${API_BASE}${path}`, {
       method,
       headers,
       body: body !== undefined ? JSON.stringify(body) : undefined,

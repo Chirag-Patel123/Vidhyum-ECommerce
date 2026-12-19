@@ -1,6 +1,8 @@
 import "dotenv/config";
 import express from "express";
 import cors from "cors";
+import helmet from "helmet";
+import { rateLimit } from "express-rate-limit";
 import crypto from "crypto";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
@@ -9,23 +11,32 @@ import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
 import {
+  cleanupExpiredSecurityRows,
+  clearLoginFailures,
   countOtherSuperAdmins,
   countUsers,
   createOrderRecord,
   deleteAddressById,
   deleteInviteByEmail,
+  deleteOtpRecord,
   deleteProductById,
   deleteUserAndAddresses,
   findInviteByEmail,
   findOrderById,
   findOrderByIdAndUser,
+  findOrderByRazorpayOrderId,
   findUserByEmail,
   findUserById,
+  getLoginAttempt,
+  getOtpRecord,
   getProductById,
   getProductBySku,
+  hasWebhookEvent,
+  incrementOtpAttempts,
   insertAddress,
   insertProduct,
   insertUser,
+  isTokenUsed,
   listAddressesByUser,
   listAllOrders,
   listAllPayments,
@@ -33,7 +44,11 @@ import {
   listOrdersByUser,
   listProducts,
   listUsers,
+  markTokenUsed,
+  recordLoginFailure,
   recordRazorpayVerification,
+  recordWebhookEvent,
+  saveOtpRecord,
   updateAddressById,
   updateOrderStatusById,
   updateProductById,
@@ -44,6 +59,19 @@ import {
   upsertInvite,
   verifyOrderPaymentById,
 } from "./db.js";
+import {
+  createVendor,
+  getPublicPriceTiers,
+  getSkuMeta,
+  getUnitPriceForQuantity,
+  initSkuSchemaAndSeed,
+  listAdminSkus,
+  listVendors,
+  replaceSkuPriceTiers,
+  updateSkuProcurement,
+} from "./sku-db.js";
+
+initSkuSchemaAndSeed();
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -131,6 +159,7 @@ const hasPermission = (user, perm) => getPermissions(user?.role).includes(perm);
 
 const ORDER_STATUSES = [
   "Pending Payment",
+  "Pending COD Verification",
   "Awaiting Payment Verification",
   "Pending PO Approval",
   "Confirmed",
@@ -144,11 +173,11 @@ const ORDER_STATUSES = [
 
 const PAYMENT_METHODS = ["razorpay", "upi", "bank-transfer", "purchase-order", "cod"];
 const BANK_TRANSFER_DETAILS = {
-  beneficiary: "Vidhyum Industrial Electricals Pvt. Ltd.",
-  bankName: "HDFC Bank",
-  accountNumber: "50200048291034",
-  ifsc: "HDFC0000421",
-  branch: "Pune Industrial Estate",
+  beneficiary: process.env.BANK_BENEFICIARY || "Vidhyum Industrial Electricals Pvt. Ltd.",
+  bankName: process.env.BANK_NAME || "HDFC Bank",
+  accountNumber: process.env.BANK_ACCOUNT_NUMBER || "50200048291034",
+  ifsc: process.env.BANK_IFSC || "HDFC0000421",
+  branch: process.env.BANK_BRANCH || "Pune Industrial Estate",
 };
 
 let JWT_SECRET = process.env.JWT_SECRET;
@@ -157,10 +186,9 @@ if (!JWT_SECRET || JWT_SECRET === "change-me") {
   console.warn("[warn] JWT_SECRET not set: using a temporary one. Logins reset on restart.");
 }
 
-/* ---------- in-memory ephemeral auth state ---------- */
-const otps = new Map();
-const usedTokens = new Set();
-const loginFails = new Map();
+/* ---------- DB-backed security cleanup (every 15 min) ---------- */
+cleanupExpiredSecurityRows();
+setInterval(cleanupExpiredSecurityRows, 15 * 60 * 1000).unref?.();
 
 /* ---------- helpers ---------- */
 const normEmail = (v) => String(v || "").trim().toLowerCase();
@@ -442,6 +470,8 @@ const otpMail = (otp, purpose) => {
 
 /* ---------- app ---------- */
 const app = express();
+app.set("trust proxy", 1);
+app.use(helmet());
 app.use(
   cors({
     origin(origin, cb) {
@@ -457,7 +487,83 @@ app.use(
     },
   })
 );
+
+/* ---------- Razorpay webhook (raw body REQUIRED for HMAC signature verification) ---------- */
+app.post("/api/webhooks/razorpay", express.raw({ type: "application/json" }), (req, res) => {
+  const secret = (process.env.RAZORPAY_WEBHOOK_SECRET || "").trim();
+  if (!secret) {
+    return res.status(503).json({ message: "RAZORPAY_WEBHOOK_SECRET is not configured." });
+  }
+  const sig = String(req.headers["x-razorpay-signature"] || "");
+  const rawBody = req.body instanceof Buffer ? req.body : Buffer.from(JSON.stringify(req.body || {}));
+  const expected = crypto.createHmac("sha256", secret).update(rawBody).digest("hex");
+  if (sig.length !== expected.length || !crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expected))) {
+    return res.status(400).json({ message: "Invalid Razorpay webhook signature." });
+  }
+
+  let event;
+  try {
+    event = JSON.parse(rawBody.toString("utf8"));
+  } catch {
+    return res.status(400).json({ message: "Invalid webhook JSON payload." });
+  }
+
+  const eventId = String(req.headers["x-razorpay-event-id"] || event.event + ":" + (event.payload?.payment?.entity?.id || Date.now()));
+  if (hasWebhookEvent(eventId)) {
+    return res.json({ received: true, duplicate: true });
+  }
+
+  const eventType = event.event || "";
+  if (eventType === "payment.captured" || eventType === "order.paid") {
+    const payEntity = event.payload?.payment?.entity;
+    const rzpOrderId = payEntity?.order_id || event.payload?.order?.entity?.id;
+    const order = findOrderByRazorpayOrderId(rzpOrderId);
+    if (order && order.paymentStatus !== "paid") {
+      const paymentRecord = {
+        id: payEntity?.id || `RZP-${crypto.randomBytes(5).toString("hex").toUpperCase()}`,
+        orderId: order.id,
+        userId: order.userId,
+        method: "razorpay",
+        amount: order.total,
+        currency: payEntity?.currency || "INR",
+        status: "captured",
+        gatewayOrderId: rzpOrderId,
+        gatewayPaymentId: payEntity?.id || null,
+        meta: { webhookEventId: eventId, eventType, method: payEntity?.method || "razorpay" },
+        createdAt: new Date().toISOString(),
+      };
+      recordRazorpayVerification(
+        {
+          ...order,
+          paymentSummary: `Razorpay (${payEntity?.method || "online"}) · Webhook Confirmed`,
+          paymentMeta: { ...(order.paymentMeta || {}), razorpayPaymentId: payEntity?.id, webhookEventId: eventId },
+        },
+        paymentRecord
+      );
+    }
+  }
+
+  recordWebhookEvent({ eventId, provider: "razorpay", eventType, payload: { orderId: event.payload?.payment?.entity?.order_id || null } });
+  res.json({ received: true });
+});
+
 app.use(express.json());
+
+const apiLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 300,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many requests. Please slow down and try again." },
+});
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 30,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { message: "Too many authentication attempts. Please wait a few minutes." },
+});
+app.use("/api", apiLimiter);
 
 const wrap = (fn) => (req, res) =>
   Promise.resolve(fn(req, res)).catch((err) => {
@@ -479,6 +585,7 @@ app.get("/api/health", (req, res) => {
 /* ---------- auth: OTP send / verify / login / register / reset ---------- */
 app.post(
   "/api/auth/send-otp",
+  authLimiter,
   wrap(async (req, res) => {
     const email = normEmail(req.body.email);
     const purpose = req.body.purpose;
@@ -493,7 +600,7 @@ app.post(
       return res.status(409).json({ message: "This email is already associated with an account." });
 
     if (purpose === "login") {
-      const fail = loginFails.get(email);
+      const fail = getLoginAttempt(email);
       if (fail && fail.lockedUntil > Date.now()) {
         return res.status(429).json({ message: "Too many failed attempts. Try again in a few minutes." });
       }
@@ -508,19 +615,20 @@ app.post(
     const generic = { message: "If the email is eligible, a verification code has been sent.", deliveryMode: transporter ? "smtp" : "dev" };
     if (purpose === "reset" && !existing) return res.json(generic);
 
-    const key = `${purpose}:${email}`;
-    const prev = otps.get(key);
-    if (prev && Date.now() - prev.sentAt < OTP_RESEND_MS) {
-      const wait = Math.ceil((OTP_RESEND_MS - (Date.now() - prev.sentAt)) / 1000);
+    const prev = getOtpRecord(email, purpose);
+    if (prev && Date.now() < prev.resendAt) {
+      const wait = Math.ceil((prev.resendAt - Date.now()) / 1000);
       return res.status(429).json({ message: `Please wait ${wait}s before requesting another code.` });
     }
 
     const otp = crypto.randomInt(100000, 1000000).toString();
-    otps.set(key, {
+    saveOtpRecord({
+      email,
+      purpose,
       hash: bcrypt.hashSync(otp, 8),
       expiresAt: Date.now() + OTP_TTL_MS,
       attempts: 0,
-      sentAt: Date.now(),
+      resendAt: Date.now() + OTP_RESEND_MS,
     });
     const mailResult = await sendMail({ to: email, ...otpMail(otp, purpose) });
 
@@ -548,6 +656,7 @@ app.post(
 
 app.post(
   "/api/auth/verify-otp",
+  authLimiter,
   wrap(async (req, res) => {
     const email = normEmail(req.body.email);
     const purpose = req.body.purpose;
@@ -555,22 +664,21 @@ app.post(
     if (!["register", "reset", "login", "change_email"].includes(purpose))
       return res.status(400).json({ message: "Invalid request." });
 
-    const key = `${purpose}:${email}`;
-    const rec = otps.get(key);
+    const rec = getOtpRecord(email, purpose);
     if (!rec) return res.status(400).json({ message: "Code expired or not requested. Request a new one." });
     if (Date.now() > rec.expiresAt) {
-      otps.delete(key);
+      deleteOtpRecord(email, purpose);
       return res.status(400).json({ message: "Code expired. Request a new one." });
     }
     if (rec.attempts >= OTP_MAX_ATTEMPTS) {
-      otps.delete(key);
+      deleteOtpRecord(email, purpose);
       return res.status(429).json({ message: "Too many wrong attempts. Request a new code." });
     }
     if (!/^\d{6}$/.test(otp) || !bcrypt.compareSync(otp, rec.hash)) {
-      rec.attempts += 1;
+      incrementOtpAttempts(email, purpose);
       return res.status(400).json({ message: "Incorrect code. Please try again." });
     }
-    otps.delete(key);
+    deleteOtpRecord(email, purpose);
     const verificationToken = jwt.sign(
       { email, purpose, type: "otp-verified", jti: crypto.randomUUID() },
       JWT_SECRET,
@@ -583,7 +691,7 @@ app.post(
 function readVerification(token, purpose) {
   try {
     const p = jwt.verify(token, JWT_SECRET);
-    if (p.type !== "otp-verified" || p.purpose !== purpose || usedTokens.has(p.jti)) return null;
+    if (p.type !== "otp-verified" || p.purpose !== purpose || isTokenUsed(p.jti)) return null;
     return p;
   } catch {
     return null;
@@ -592,6 +700,7 @@ function readVerification(token, purpose) {
 
 app.post(
   "/api/auth/login-otp",
+  authLimiter,
   wrap(async (req, res) => {
     const { verificationToken } = req.body;
     const v = readVerification(verificationToken, "login");
@@ -600,8 +709,8 @@ app.post(
     const user = findUser(v.email);
     if (!user) return res.status(404).json({ message: "Account not found. Please sign up." });
 
-    usedTokens.add(v.jti);
-    loginFails.delete(v.email);
+    markTokenUsed(v.jti);
+    clearLoginFailures(v.email);
     res.json({ token: signSession(user), user: publicUser(user) });
   })
 );
@@ -639,38 +748,34 @@ app.post(
       createdAt: new Date().toISOString(),
     });
     deleteInviteByEmail(v.email);
-    usedTokens.add(v.jti);
+    markTokenUsed(v.jti);
     res.status(201).json({ token: signSession(user), user: publicUser(user) });
   })
 );
 
 app.post(
   "/api/auth/login",
+  authLimiter,
   wrap(async (req, res) => {
     const email = normEmail(req.body.email);
     const { password } = req.body;
-    const fail = loginFails.get(email);
+    const fail = getLoginAttempt(email);
     if (fail && fail.lockedUntil > Date.now())
       return res.status(429).json({ message: "Too many failed attempts. Try again in a few minutes." });
 
     const user = findUser(email);
     if (!user || !user.passwordHash || !bcrypt.compareSync(String(password || ""), user.passwordHash)) {
-      const f = fail || { count: 0, lockedUntil: 0 };
-      f.count += 1;
-      if (f.count >= 5) {
-        f.lockedUntil = Date.now() + 15 * 60 * 1000;
-        f.count = 0;
-      }
-      loginFails.set(email, f);
+      recordLoginFailure(email, 5, 15 * 60 * 1000);
       return res.status(401).json({ message: "Invalid email or password." });
     }
-    loginFails.delete(email);
+    clearLoginFailures(email);
     res.json({ token: signSession(user), user: publicUser(user) });
   })
 );
 
 app.post(
   "/api/auth/reset-password",
+  authLimiter,
   wrap(async (req, res) => {
     const { verificationToken, password, confirmPassword } = req.body;
     const v = readVerification(verificationToken, "reset");
@@ -680,8 +785,8 @@ app.post(
     const user = findUser(v.email);
     if (!user) return res.status(404).json({ message: "Account not found." });
     updateUserPasswordById(user.id, bcrypt.hashSync(password, 10));
-    usedTokens.add(v.jti);
-    loginFails.delete(v.email);
+    markTokenUsed(v.jti);
+    clearLoginFailures(v.email);
     res.json({ message: "Password updated. You can now sign in." });
   })
 );
@@ -737,7 +842,7 @@ app.patch("/api/account/email", requireAuth, (req, res) => {
     return res.status(409).json({ message: "This email is already used by another account." });
   }
   const updated = updateUserEmail(req.user.id, v.email);
-  usedTokens.add(v.jti);
+  markTokenUsed(v.jti);
   res.json({ token: signSession(updated), user: publicUser(updated), message: "Email address updated." });
 });
 
@@ -891,6 +996,65 @@ app.get("/api/rbac/roles", (req, res) => {
 /* ---------- products & SKU Manager endpoints ---------- */
 app.get("/api/products", (req, res) => {
   res.json({ products: listProducts() });
+});
+
+// Buyer-safe volume / tiered pricing endpoint (NO internal-only procurement/vendor data)
+app.get("/api/products/:id/tiers", (req, res) => {
+  const tiers = getPublicPriceTiers(req.params.id);
+  const qty = req.query.qty ? Number(req.query.qty) : null;
+  res.json({
+    tiers,
+    ...(qty && Number.isFinite(qty) && qty > 0
+      ? { qty, unitPrice: getUnitPriceForQuantity(req.params.id, qty) }
+      : {}),
+  });
+});
+
+// Internal-Only SKU Management endpoints (includes Points 24-28: purchase price, vendors, reorder point, training link)
+app.get("/api/admin/sku-meta", requireAuth, requirePermission("products:read", "products:write"), (req, res) => {
+  res.json(getSkuMeta());
+});
+
+app.get("/api/admin/skus", requireAuth, requirePermission("products:read", "products:write"), (req, res) => {
+  res.json({ skus: listAdminSkus() });
+});
+
+app.put(
+  "/api/admin/skus/:skuId/procurement",
+  requireAuth,
+  requirePermission("products:write", "inventory:write"),
+  (req, res) => {
+    const updated = updateSkuProcurement(req.params.skuId, req.body || {});
+    if (!updated) return res.status(404).json({ message: "SKU not found." });
+    res.json({ sku: updated, message: "SKU procurement & inventory updated." });
+  }
+);
+
+app.put(
+  "/api/admin/skus/:skuId/price-tiers",
+  requireAuth,
+  requirePermission("products:write"),
+  (req, res) => {
+    const tiers = Array.isArray(req.body?.tiers) ? req.body.tiers : null;
+    if (!tiers || tiers.length === 0) {
+      return res.status(400).json({ message: "Provide at least one price tier." });
+    }
+    const updated = replaceSkuPriceTiers(req.params.skuId, tiers);
+    if (!updated) return res.status(404).json({ message: "SKU not found." });
+    res.json({ tiers: updated, message: "Volume pricing tiers updated." });
+  }
+);
+
+app.get("/api/admin/vendors", requireAuth, requirePermission("products:write", "inventory:write"), (req, res) => {
+  res.json({ vendors: listVendors() });
+});
+
+app.post("/api/admin/vendors", requireAuth, requirePermission("products:write", "inventory:write"), (req, res) => {
+  if (!req.body?.name || !String(req.body.name).trim()) {
+    return res.status(400).json({ message: "Vendor name is required." });
+  }
+  const vendor = createVendor(req.body);
+  res.status(201).json({ vendor });
 });
 
 app.post(
@@ -1161,7 +1325,7 @@ app.post(
           message: `Cash on Delivery is available up to ₹${COD_MAX_AMOUNT.toLocaleString("en-IN")}. Please choose Razorpay, UPI, Bank Transfer, or Purchase Order.`,
         });
       }
-      status = "Confirmed";
+      status = "Pending COD Verification";
       paymentStatus = "cod_pending";
       paymentSummary = "Cash on Delivery (Pay on Delivery)";
     }
@@ -1367,12 +1531,14 @@ app.patch(
 app.get("/api/admin/finance", requireAuth, requirePermission("finance:read"), (req, res) => {
   const orders = listAllOrders();
   const payments = listAllPayments();
+  const isActiveOrder = (o) => !["Payment Rejected", "Cancelled"].includes(o.status);
   const summary = {
     totalPaidRevenue: orders
-      .filter((o) => o.paymentStatus === "paid")
-      .reduce((sum, o) => sum + o.total, 0),
-    pendingVerificationCount: orders.filter((o) => o.paymentStatus === "pending_verification").length,
-    pendingPoCount: orders.filter((o) => o.paymentStatus === "po_pending").length,
+      .filter((o) => isActiveOrder(o) && o.paymentStatus === "paid")
+      .reduce((sum, o) => sum + Number(o.total || 0), 0),
+    pendingVerificationCount: orders.filter((o) => isActiveOrder(o) && o.paymentStatus === "pending_verification").length,
+    pendingPoCount: orders.filter((o) => isActiveOrder(o) && o.paymentStatus === "po_pending").length,
+    pendingCodCount: orders.filter((o) => isActiveOrder(o) && o.paymentStatus === "cod_pending").length,
     capturedCount: payments.filter((p) => p.status === "captured").length,
   };
   res.json({ orders, payments, summary });
@@ -1495,31 +1661,34 @@ app.get("/api/admin/overview", requireAuth, requirePermission("roles:assign_admi
   const productsList = listProducts();
   const now = new Date();
   const isRejectedOrCancelled = (o) => ["Payment Rejected", "Cancelled"].includes(o.status);
-  const isPaidOrConfirmed = (o) =>
-    ["Confirmed", "Processing", "Packed", "In Transit", "Delivered"].includes(o.status) || o.paymentStatus === "paid";
+  const isVerifiedPaid = (o) => o.paymentStatus === "paid";
 
   const activeOrders = orders.filter((o) => !isRejectedOrCancelled(o));
   const totalRevenue = activeOrders.reduce((s, o) => s + Number(o.total || 0), 0);
-  const confirmedOrders = activeOrders.filter(isPaidOrConfirmed);
+  const confirmedOrders = activeOrders.filter(isVerifiedPaid);
   const confirmedRevenue = confirmedOrders.reduce((s, o) => s + Number(o.total || 0), 0);
-  const pendingOrders = activeOrders.filter((o) => !isPaidOrConfirmed(o));
+  const pendingOrders = activeOrders.filter((o) => !isVerifiedPaid(o));
   const pendingRevenue = Math.max(0, totalRevenue - confirmedRevenue);
-  const pendingVerifications = orders.filter((o) =>
-    ["Awaiting Payment Verification", "Pending PO Approval"].includes(o.status)
+  const pendingVerifications = activeOrders.filter((o) =>
+    ["pending_verification", "po_pending", "cod_pending"].includes(o.paymentStatus)
   ).length;
 
   const currentMonthOrders = activeOrders.filter((o) => {
     const d = new Date(o.createdAt);
     return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
   });
-  const monthlyEarnings = currentMonthOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const monthlyEarnings = currentMonthOrders
+    .filter(isVerifiedPaid)
+    .reduce((s, o) => s + Number(o.total || 0), 0);
 
   const prevMonthDate = new Date(now.getFullYear(), now.getMonth() - 1, 1);
   const prevMonthOrders = activeOrders.filter((o) => {
     const d = new Date(o.createdAt);
     return d.getMonth() === prevMonthDate.getMonth() && d.getFullYear() === prevMonthDate.getFullYear();
   });
-  const prevMonthEarnings = prevMonthOrders.reduce((s, o) => s + Number(o.total || 0), 0);
+  const prevMonthEarnings = prevMonthOrders
+    .filter(isVerifiedPaid)
+    .reduce((s, o) => s + Number(o.total || 0), 0);
   const monthlyGrowthPct =
     prevMonthEarnings > 0 ? Math.round(((monthlyEarnings - prevMonthEarnings) / prevMonthEarnings) * 100) : monthlyEarnings > 0 ? 100 : 0;
 
@@ -1536,7 +1705,7 @@ app.get("/api/admin/overview", requireAuth, requirePermission("roles:assign_admi
       return t >= d && t < nextD;
     });
     const rev = dayOrders.reduce((s, o) => s + Number(o.total || 0), 0);
-    const conf = dayOrders.filter(isPaidOrConfirmed).reduce((s, o) => s + Number(o.total || 0), 0);
+    const conf = dayOrders.filter(isVerifiedPaid).reduce((s, o) => s + Number(o.total || 0), 0);
     last8Days.push({ label: dayKey(d), revenue: rev, confirmed: conf, count: dayOrders.length });
   }
 
@@ -1551,18 +1720,18 @@ app.get("/api/admin/overview", requireAuth, requirePermission("roles:assign_admi
     last6Months.push({
       label: mDate.toLocaleDateString("en-IN", { month: "short" }),
       revenue: mOrders.reduce((s, o) => s + Number(o.total || 0), 0),
-      confirmed: mOrders.filter(isPaidOrConfirmed).reduce((s, o) => s + Number(o.total || 0), 0),
+      confirmed: mOrders.filter(isVerifiedPaid).reduce((s, o) => s + Number(o.total || 0), 0),
       count: mOrders.length,
     });
   }
 
   const paidSharePct = totalRevenue > 0 ? Math.round((confirmedRevenue / totalRevenue) * 100) : 0;
 
-  const statusTone = (status) => {
-    if (["Delivered", "Confirmed"].includes(status)) return "teal";
-    if (["Processing", "Packed", "In Transit"].includes(status)) return "blue";
-    if (["Awaiting Payment Verification", "Pending PO Approval"].includes(status)) return "amber";
-    if (["Payment Rejected", "Cancelled"].includes(status)) return "coral";
+  const statusTone = (o) => {
+    if (["Payment Rejected", "Cancelled"].includes(o.status)) return "coral";
+    if (["pending_verification", "po_pending", "cod_pending"].includes(o.paymentStatus)) return "amber";
+    if (o.paymentStatus === "paid" && ["Delivered", "Confirmed"].includes(o.status)) return "teal";
+    if (["Processing", "Packed", "In Transit"].includes(o.status)) return "blue";
     return "cyan";
   };
 
@@ -1570,22 +1739,26 @@ app.get("/api/admin/overview", requireAuth, requirePermission("roles:assign_admi
     id: o.id,
     time: new Date(o.createdAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" }),
     date: new Date(o.createdAt).toLocaleDateString("en-IN", { day: "2-digit", month: "short" }),
-    tone: statusTone(o.status),
+    tone: statusTone(o),
     title:
-      o.status === "Awaiting Payment Verification"
+      o.paymentStatus === "pending_verification"
         ? `UTR awaiting verification from ${o.userName}`
-        : o.status === "Pending PO Approval"
+        : o.paymentStatus === "po_pending"
         ? `Purchase order submitted by ${o.userName}`
+        : o.paymentStatus === "cod_pending" && !isRejectedOrCancelled(o)
+        ? `COD payment pending from ${o.userName}`
         : `${o.status} · ${o.userName}`,
     ref: o.id,
     amount: o.total,
     status: o.status,
+    paymentStatus: o.paymentStatus,
   }));
 
   const priorityFromOrder = (o) => {
     if (["Payment Rejected", "Cancelled"].includes(o.status)) return { label: "Critical", tone: "coral" };
-    if (["Awaiting Payment Verification", "Pending PO Approval"].includes(o.status)) return { label: "Pending", tone: "amber" };
-    if (["Confirmed", "Delivered"].includes(o.status)) return { label: "Verified", tone: "teal" };
+    if (o.paymentStatus === "cod_pending") return { label: "COD Pending", tone: "amber" };
+    if (["pending_verification", "po_pending"].includes(o.paymentStatus)) return { label: "Pending", tone: "amber" };
+    if (o.paymentStatus === "paid" && ["Confirmed", "Delivered"].includes(o.status)) return { label: "Verified", tone: "teal" };
     if (["Processing", "Packed", "In Transit"].includes(o.status)) return { label: "Fulfilling", tone: "cyan" };
     return { label: "New", tone: "blue" };
   };

@@ -40,7 +40,7 @@ const NAV_GROUPS = [
   },
 ];
 
-export function AdminShell({ activeSection, onSelectSection, summary, children }) {
+export function AdminShell({ activeSection, onSelectSection, onOpenLowStock, summary, children }) {
   const { user, logout } = useAuth();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -220,13 +220,18 @@ export function AdminShell({ activeSection, onSelectSection, summary, children }
                         onClick={() => selectItem("finance")}
                         className="flex w-full items-center justify-between rounded-lg bg-[#F5F7FA] px-3 py-2 text-left hover:bg-[#ECF2FF]"
                       >
-                        <span>Pending Payment / PO Approvals</span>
+                        <span>Pending Payment / PO / COD</span>
                         <span className="font-bold text-[#5D87FF]">{summary?.pendingVerifications || 0}</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => selectItem("catalog")}
-                        className="flex w-full items-center justify-between rounded-lg bg-[#F5F7FA] px-3 py-2 text-left hover:bg-[#ECF2FF]"
+                        onClick={() => {
+                          setSidebarOpen(false);
+                          setNotifOpen(false);
+                          if (onOpenLowStock) onOpenLowStock();
+                          else selectItem("catalog");
+                        }}
+                        className="flex w-full items-center justify-between rounded-lg bg-[#F5F7FA] px-3 py-2 text-left hover:bg-[#FEF5E5]"
                       >
                         <span>Low Stock SKUs (≤ 10 qty)</span>
                         <span className="font-bold text-[#FFAE1F]">{summary?.lowStockCount || 0}</span>

@@ -158,7 +158,7 @@ export function DashboardOverview({ overview, loading, onRefresh, onNavigate }) 
   const [timeframe, setTimeframe] = useState("days");
   const summary = overview?.summary || {};
   const series = timeframe === "months" ? overview?.salesOverview?.months || [] : overview?.salesOverview?.days || [];
-  const sparkValues = (overview?.salesOverview?.days || []).map((d) => d.revenue);
+  const sparkValues = (overview?.salesOverview?.days || []).map((d) => d.confirmed);
   const recentTx = overview?.recentTransactions || [];
   const performanceRows = overview?.productPerformance || [];
   const topProducts = overview?.topProducts || [];
@@ -214,12 +214,12 @@ export function DashboardOverview({ overview, loading, onRefresh, onNavigate }) 
                 <span className="font-semibold text-[#2A3547]">{summary.paidSharePct || 0}%</span>
                 <span className="text-[#5A6A85]">verified / confirmed</span>
               </div>
-              <div className="mt-4 flex items-center gap-4 text-xs text-[#5A6A85]">
+              <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-[#5A6A85]">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="h-2 w-2 rounded-full bg-[#5D87FF]" /> Verified ({inr(summary.confirmedRevenue)})
                 </span>
                 <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2 w-2 rounded-full bg-[#ECF2FF] ring-1 ring-[#5D87FF]/40" /> Pending
+                  <span className="h-2 w-2 rounded-full bg-[#ECF2FF] ring-1 ring-[#5D87FF]/40" /> Pending ({inr(summary.pendingRevenue)})
                 </span>
               </div>
             </div>
