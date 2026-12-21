@@ -43,6 +43,7 @@ pip install -r requirements.txt
 copy .env.example .env      # configure SECRET_KEY, FRAPPE_URL, FRAPPE_API_KEY, FRAPPE_API_SECRET
 python manage.py migrate
 python manage.py seed_rbac
+python manage.py seed_vidhyum_skus
 python manage.py runserver 0.0.0.0:8001
 
 # 2) Vidhyum Admin Console (http://localhost:5173)
