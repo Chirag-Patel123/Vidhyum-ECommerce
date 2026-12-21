@@ -17,7 +17,7 @@ export default function LoginPage() {
   const location = useLocation();
   const redirectFrom = location.state?.from;
 
-  const [mode, setMode] = useState("otp"); // "otp" | "password"
+  const [mode, setMode] = useState("password"); // "otp" | "password"
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");

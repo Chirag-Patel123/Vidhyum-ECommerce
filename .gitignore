@@ -16,13 +16,19 @@ dist-ssr
 !.env.example
 server/.env
 server/node_modules
+server/venv
+server/db.sqlite3
+server/*.sqlite3
 server/data/db.json
 server/data/*.db
 server/data/*.db-wal
 server/data/*.db-shm
 server/data/*.zip
 admin-dashboard/node_modules
+admin-dashboard/node_modules_old
 admin-dashboard/dist
+__pycache__/
+*.py[cod]
 
 # Editor directories and files
 .vscode/*

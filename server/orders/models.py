@@ -1,0 +1,261 @@
+"""Buyer addresses, orders, payments and invoices.
+
+Design rules:
+  * An order keeps a SNAPSHOT of the customer, address, product name and
+    price at purchase time. Later edits to the product or the user must
+    never change an old order or its invoice.
+  * Money is always `DecimalField` (never float), currency is INR.
+  * `user` on Order is SET_NULL, so deleting a user keeps the sales history.
+"""
+from __future__ import annotations
+
+import secrets
+
+from django.conf import settings
+from django.db import models
+from django.db.models import F, Q
+from django.utils import timezone
+
+from core.models import TimeStampedModel
+
+
+# --------------------------------------------------------------------------
+# Address book
+# --------------------------------------------------------------------------
+class Address(TimeStampedModel):
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="addresses")
+    label = models.CharField(max_length=50, default="Shipping")
+    first_name = models.CharField(max_length=100)
+    last_name = models.CharField(max_length=100)
+    company = models.CharField(max_length=200, blank=True, default="")
+    street = models.CharField("street address", max_length=255)
+    city = models.CharField(max_length=100)
+    state = models.CharField(max_length=100)
+    pin_code = models.CharField(max_length=6)
+    phone = models.CharField(max_length=20)
+    is_default = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-is_default", "-created_at"]
+        verbose_name_plural = "addresses"
+        constraints = [
+            # at most ONE default address per user
+            models.UniqueConstraint(
+                fields=["user"], condition=Q(is_default=True), name="one_default_address_per_user"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.first_name} {self.last_name}, {self.city} {self.pin_code}"
+
+    def as_snapshot(self) -> dict:
+        """Plain dict stored on an Order so the order never depends on this row."""
+        return {
+            "first_name": self.first_name,
+            "last_name": self.last_name,
+            "company": self.company,
+            "street": self.street,
+            "city": self.city,
+            "state": self.state,
+            "pin_code": self.pin_code,
+            "phone": self.phone,
+        }
+
+
+# --------------------------------------------------------------------------
+# Orders
+# --------------------------------------------------------------------------
+class Order(TimeStampedModel):
+    class Status(models.TextChoices):
+        PENDING_PAYMENT = "pending_payment", "Pending payment"
+        AWAITING_VERIFICATION = "awaiting_verification", "Awaiting payment verification"
+        PENDING_PO_APPROVAL = "pending_po_approval", "Pending PO approval"
+        CONFIRMED = "confirmed", "Confirmed"
+        PROCESSING = "processing", "Processing"
+        PACKED = "packed", "Packed"
+        IN_TRANSIT = "in_transit", "In transit"
+        DELIVERED = "delivered", "Delivered"
+        PAYMENT_REJECTED = "payment_rejected", "Payment rejected"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class PaymentMethod(models.TextChoices):
+        RAZORPAY = "razorpay", "Razorpay (card / UPI / netbanking)"
+        UPI = "upi", "UPI transfer"
+        BANK_TRANSFER = "bank_transfer", "Bank transfer (NEFT/RTGS/IMPS)"
+        PURCHASE_ORDER = "purchase_order", "Purchase order"
+        COD = "cod", "Cash on delivery"
+
+    class PaymentStatus(models.TextChoices):
+        PENDING = "pending", "Pending"
+        PENDING_VERIFICATION = "pending_verification", "Pending verification"
+        PO_PENDING = "po_pending", "PO pending"
+        COD_PENDING = "cod_pending", "COD pending"
+        PAID = "paid", "Paid"
+        REJECTED = "rejected", "Rejected"
+        REFUNDED = "refunded", "Refunded"
+
+    order_number = models.CharField(max_length=32, unique=True, editable=False)
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="orders"
+    )
+
+    # Customer snapshot
+    customer_name = models.CharField(max_length=255)
+    customer_email = models.EmailField()
+    customer_phone = models.CharField(max_length=30, blank=True, default="")
+
+    # Address snapshots (see Address.as_snapshot)
+    shipping_address = models.JSONField()
+    billing_address = models.JSONField()
+    billing_same_as_shipping = models.BooleanField(default=True)
+    gstin = models.CharField("buyer GSTIN", max_length=15, blank=True, default="")
+
+    # Money
+    subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    shipping_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    total = models.DecimalField(max_digits=12, decimal_places=2)
+
+    # Payment & fulfilment state
+    payment_method = models.CharField(max_length=20, choices=PaymentMethod.choices)
+    payment_status = models.CharField(
+        max_length=24, choices=PaymentStatus.choices, default=PaymentStatus.PENDING, db_index=True
+    )
+    payment_summary = models.CharField(max_length=255, blank=True, default="")
+    payment_meta = models.JSONField(default=dict, blank=True, help_text="PO number, UTR, Razorpay ids...")
+    status = models.CharField(max_length=24, choices=Status.choices, default=Status.PENDING_PAYMENT, db_index=True)
+    stock_deducted = models.BooleanField(default=False, help_text="True once stock was taken from inventory.")
+    estimated_delivery = models.CharField(max_length=60, default="3-5 Business Days")
+
+    class Meta:
+        ordering = ["-created_at"]
+        indexes = [models.Index(fields=["user", "-created_at"])]
+        constraints = [
+            models.CheckConstraint(
+                condition=Q(total=F("subtotal") + F("shipping_fee")), name="order_total_matches_parts"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.order_number
+
+    def save(self, *args, **kwargs):
+        if not self.order_number:
+            self.order_number = self.generate_number()
+        super().save(*args, **kwargs)
+
+    @staticmethod
+    def generate_number() -> str:
+        """Human-friendly id like VDH-MABC123-4F2A (time part + random part)."""
+        digits = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+        n, time_part = int(timezone.now().timestamp() * 1000), ""
+        while n:
+            n, rem = divmod(n, 36)
+            time_part = digits[rem] + time_part
+        return f"VDH-{time_part}-{secrets.token_hex(2).upper()}"
+
+
+class OrderItem(models.Model):
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="items")
+    product = models.ForeignKey(
+        "catalog.Product", null=True, blank=True, on_delete=models.SET_NULL, related_name="order_items"
+    )
+    # Product snapshot at purchase time
+    sku = models.CharField(max_length=64)
+    name = models.CharField(max_length=255)
+    brand_name = models.CharField(max_length=120, blank=True, default="")
+    image_url = models.CharField(max_length=500, blank=True, default="")
+    unit_price = models.DecimalField(max_digits=12, decimal_places=2)
+    quantity = models.PositiveIntegerField()
+    line_total = models.DecimalField(max_digits=12, decimal_places=2)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity__gte=1), name="order_item_quantity_min_1"),
+            models.CheckConstraint(
+                condition=Q(line_total=F("unit_price") * F("quantity")), name="order_item_line_total_matches"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.quantity} x {self.sku}"
+
+
+class OrderStatusHistory(models.Model):
+    """Who moved an order from one status to another, and when."""
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="status_history")
+    from_status = models.CharField(max_length=24, blank=True, default="")
+    to_status = models.CharField(max_length=24, choices=Order.Status.choices)
+    changed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    note = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["created_at", "id"]
+        verbose_name_plural = "order status history"
+
+    def __str__(self) -> str:
+        return f"{self.order.order_number}: {self.from_status or '-'} -> {self.to_status}"
+
+
+# --------------------------------------------------------------------------
+# Payments & invoices
+# --------------------------------------------------------------------------
+class Payment(TimeStampedModel):
+    """One payment attempt/record against an order."""
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        CAPTURED = "captured", "Captured"
+        FAILED = "failed", "Failed"
+        REJECTED = "rejected", "Rejected by accountant"
+        REFUNDED = "refunded", "Refunded"
+
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="payments")
+    method = models.CharField(max_length=20, choices=Order.PaymentMethod.choices)
+    amount = models.DecimalField(max_digits=12, decimal_places=2)
+    currency = models.CharField(max_length=3, default="INR")
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING, db_index=True)
+    gateway_order_id = models.CharField(max_length=64, blank=True, default="")
+    gateway_payment_id = models.CharField(max_length=64, blank=True, default="")
+    utr = models.CharField("UTR / reference", max_length=32, blank=True, default="")
+    meta = models.JSONField(default=dict, blank=True)
+    verified_at = models.DateTimeField(null=True, blank=True)
+    verified_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.CheckConstraint(condition=Q(amount__gt=0), name="payment_amount_positive"),
+            # the same Razorpay payment id must never be recorded twice
+            models.UniqueConstraint(
+                fields=["gateway_payment_id"],
+                condition=~Q(gateway_payment_id=""),
+                name="uniq_gateway_payment_id",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.order.order_number} {self.method} {self.amount} ({self.status})"
+
+
+class Invoice(TimeStampedModel):
+    """Tax invoice, created once an order is confirmed. One per order."""
+
+    order = models.OneToOneField(Order, on_delete=models.PROTECT, related_name="invoice")
+    invoice_number = models.CharField(max_length=40, unique=True)
+    issued_at = models.DateTimeField(default=timezone.now)
+    seller_snapshot = models.JSONField(
+        default=dict, help_text="Copy of CompanyProfile at issue time (name, GSTIN, address)."
+    )
+
+    class Meta:
+        ordering = ["-issued_at"]
+
+    def __str__(self) -> str:
+        return self.invoice_number

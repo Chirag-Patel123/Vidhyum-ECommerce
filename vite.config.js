@@ -12,8 +12,13 @@ export default defineConfig({
   server: {
     proxy: {
       "/api": {
-        target: globalThis.process?.env?.VITE_PROXY_TARGET || "http://localhost:5000",
+        target: globalThis.process?.env?.VITE_PROXY_TARGET || "http://localhost:8001",
         changeOrigin: true,
+      },
+      "/django-api": {
+        target: globalThis.process?.env?.VITE_DJANGO_TARGET || "http://localhost:8001",
+        changeOrigin: true,
+        rewrite: (p) => p.replace(/^\/django-api/, "/api/v1"),
       },
     },
   },

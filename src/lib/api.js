@@ -18,7 +18,7 @@ export async function api(path, { method = "GET", body, auth = false } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error("Cannot reach the server. Is the backend server running on port 5000?");
+    throw new Error("Cannot reach the server. Is the Django backend running on port 8001?");
   }
   const text = await res.text();
   let data = {};
@@ -29,7 +29,7 @@ export async function api(path, { method = "GET", body, auth = false } = {}) {
   }
   if (!res.ok) {
     if (res.status >= 502) {
-      throw new Error("Backend server is unreachable. Please ensure the API server is running on port 5000.");
+      throw new Error("Backend server is unreachable. Please ensure the Django API server is running on port 8001.");
     }
     const err = new Error(data.message || `Request failed (${res.status}).`);
     err.status = res.status;
