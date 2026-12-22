@@ -688,12 +688,25 @@ export default function OrdersFulfillmentPage() {
               {trackingOrder.shipment && (
                 <>
                   <LiveTrackingMap
-                    lat={trackingOrder.shipment.lastLat}
-                    lng={trackingOrder.shipment.lastLng}
+                    lat={trackingOrder.status === "delivered" || trackingOrder.shipment.deliveredAt ? null : trackingOrder.shipment.lastLat}
+                    lng={trackingOrder.status === "delivered" || trackingOrder.shipment.deliveredAt ? null : trackingOrder.shipment.lastLng}
                     locationLabel={trackingOrder.shipment.currentLocation}
                     destinationAddress={`${trackingOrder.shipping_address?.street || ""}, ${trackingOrder.shipping_address?.city || ""}, ${trackingOrder.shipping_address?.state || ""} ${trackingOrder.shipping_address?.pin_code || ""}`}
                     height={240}
+                    isDelivered={trackingOrder.status === "delivered" || Boolean(trackingOrder.shipment.deliveredAt)}
                   />
+                  {trackingOrder.shipment.deliveryRating && (
+                    <Box sx={{ p: 1.5, borderRadius: 1.5, bgcolor: "success.lighter", border: "1px solid", borderColor: "success.light" }}>
+                      <Typography variant="subtitle2" fontWeight={700}>
+                        Customer Delivery Feedback: {"★".repeat(trackingOrder.shipment.deliveryRating)}{"☆".repeat(5 - trackingOrder.shipment.deliveryRating)} ({trackingOrder.shipment.deliveryRating}/5)
+                      </Typography>
+                      {trackingOrder.shipment.deliveryFeedback && (
+                        <Typography variant="caption" color="text.secondary" display="block">
+                          “{trackingOrder.shipment.deliveryFeedback}”
+                        </Typography>
+                      )}
+                    </Box>
+                  )}
                   {(trackingOrder.shipment.events || []).length > 0 && (
                     <Box>
                       <Typography variant="subtitle2" fontWeight={700} mb={1}>

@@ -57,19 +57,31 @@ function loadRazorpayScript() {
   });
 }
 
+const CHECKOUT_DRAFT_KEY = "vidhyum-checkout-draft";
+
+function loadCheckoutDraft() {
+  try {
+    const raw = sessionStorage.getItem(CHECKOUT_DRAFT_KEY);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function CheckoutPage() {
   const { items, subtotal, clearCart } = useCart();
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const completedRef = useRef(false);
+  const draftRef = useRef(loadCheckoutDraft());
 
-  const [step, setStep] = useState(1);
-  const [shipping, setShipping] = useState(EMPTY_ADDRESS);
-  const [saveAddress, setSaveAddress] = useState(true);
+  const [step, setStep] = useState(() => draftRef.current?.step || 1);
+  const [shipping, setShipping] = useState(() => draftRef.current?.shipping || EMPTY_ADDRESS);
+  const [saveAddress, setSaveAddress] = useState(() => draftRef.current?.saveAddress ?? false);
   const [savedAddresses, setSavedAddresses] = useState([]);
-  const [sameAsShipping, setSameAsShipping] = useState(true);
-  const [billing, setBilling] = useState(EMPTY_ADDRESS);
-  const [gstin, setGstin] = useState("");
+  const [sameAsShipping, setSameAsShipping] = useState(() => draftRef.current?.sameAsShipping ?? true);
+  const [billing, setBilling] = useState(() => draftRef.current?.billing || EMPTY_ADDRESS);
+  const [gstin, setGstin] = useState(() => draftRef.current?.gstin || "");
   const [errors, setErrors] = useState({});
 
   const [paymentConfig, setPaymentConfig] = useState({
@@ -87,7 +99,7 @@ export default function CheckoutPage() {
     },
   });
 
-  const [paymentMethod, setPaymentMethod] = useState("bank-transfer");
+  const [paymentMethod, setPaymentMethod] = useState(() => draftRef.current?.paymentMethod || "bank-transfer");
   const [upiUtr, setUpiUtr] = useState("");
   const [bankTransfer, setBankTransfer] = useState({
     utr: "",
@@ -113,9 +125,22 @@ export default function CheckoutPage() {
   }, [items.length, navigate]);
 
   useEffect(() => {
+    if (completedRef.current) return;
+    try {
+      sessionStorage.setItem(
+        CHECKOUT_DRAFT_KEY,
+        JSON.stringify({ step, shipping, billing, sameAsShipping, gstin, saveAddress, paymentMethod })
+      );
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [step, shipping, billing, sameAsShipping, gstin, saveAddress, paymentMethod]);
+
+  useEffect(() => {
     api("/payments/config")
       .then((cfg) => {
         setPaymentConfig((prev) => ({ ...prev, ...cfg }));
+        if (draftRef.current?.paymentMethod) return;
         if (cfg.razorpayConfigured) setPaymentMethod("razorpay");
         else if (cfg.merchantUpiId) setPaymentMethod("upi");
         else if (total <= (cfg.codMaxAmount || 50000)) setPaymentMethod("cod");
@@ -136,6 +161,7 @@ export default function CheckoutPage() {
     api("/account/addresses", { auth: true })
       .then(({ addresses }) => {
         setSavedAddresses(addresses || []);
+        if (draftRef.current?.shipping?.address) return;
         const def = addresses?.find((a) => a.isDefault) || addresses?.[0];
         if (def) {
           setShipping({
@@ -157,6 +183,11 @@ export default function CheckoutPage() {
 
   const finalizeSuccess = (orderId) => {
     completedRef.current = true;
+    try {
+      sessionStorage.removeItem(CHECKOUT_DRAFT_KEY);
+    } catch {
+      // ignore
+    }
     clearCart();
     navigate(`/order-confirmation/${orderId}`);
   };

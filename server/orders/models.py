@@ -283,6 +283,9 @@ class Shipment(TimeStampedModel):
     estimated_delivery = models.CharField(max_length=80, blank=True, default="3-5 Business Days")
     delivered_at = models.DateTimeField(null=True, blank=True)
     rider_token = models.CharField(max_length=64, unique=True, editable=False)
+    delivery_rating = models.PositiveSmallIntegerField(null=True, blank=True)
+    delivery_feedback = models.TextField(blank=True, default="")
+    feedback_submitted_at = models.DateTimeField(null=True, blank=True)
 
     class Meta:
         ordering = ["-updated_at"]

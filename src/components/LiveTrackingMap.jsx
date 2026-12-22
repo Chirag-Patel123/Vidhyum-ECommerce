@@ -143,6 +143,7 @@ export function LiveTrackingMap({
   height = 260,
   allowDemoMove = false,
   onRiderMove = null,
+  isDelivered = false,
 }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
@@ -159,7 +160,7 @@ export function LiveTrackingMap({
   const [destCoords, setDestCoords] = useState(null);
   const [routeMeta, setRouteMeta] = useState(null);
 
-  const hasRider = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && lat != null && lng != null;
+  const hasRider = !isDelivered && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && lat != null && lng != null;
   const numLat = hasRider ? Number(lat) : null;
   const numLng = hasRider ? Number(lng) : null;
 
@@ -214,6 +215,13 @@ export function LiveTrackingMap({
       riderMarkerRef.current.bindPopup(
         `<strong>Delivery Partner</strong>${allowDemoMove ? " (drag to move)" : ""}${locationLabel ? `<br/>${locationLabel}` : ""}<br/><span style="font-family:monospace;font-size:11px;">${numLat.toFixed(5)}, ${numLng.toFixed(5)}</span>`
       );
+    } else if (riderMarkerRef.current) {
+      riderMarkerRef.current.remove();
+      riderMarkerRef.current = null;
+      if (routeLineRef.current) {
+        routeLineRef.current.remove();
+        routeLineRef.current = null;
+      }
     }
 
     if (resolvedDest) {
@@ -314,7 +322,11 @@ export function LiveTrackingMap({
       <div ref={containerRef} style={{ height, width: "100%", zIndex: 0 }} />
       <div className="flex flex-wrap items-center justify-between gap-2 border-t bg-muted/30 px-3 py-2 text-xs">
         <div className="flex flex-wrap items-center gap-2 text-muted-foreground">
-          {hasRider ? (
+          {isDelivered ? (
+            <span className="inline-flex items-center gap-1.5 font-semibold text-emerald-700">
+              Delivered · Live GPS stopped
+            </span>
+          ) : hasRider ? (
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
               <span className="font-medium text-foreground">Vehicle live</span>

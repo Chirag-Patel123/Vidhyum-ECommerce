@@ -257,7 +257,7 @@ export default function RiderDeliveryPage() {
   const codPending = order.isCod && order.paymentStatus === "cod_pending";
   const isPaid = order.paymentStatus === "paid";
   const isRejected = order.paymentStatus === "rejected" || order.status === "Payment Rejected";
-  const isFinished = ["Delivered", "Cancelled", "Payment Rejected"].includes(order.status);
+  const isFinished = ["Delivered", "Cancelled", "Payment Rejected"].includes(order.status) || order.statusCode === "delivered";
   const destinationStr = `${order.shipping?.address || ""}, ${order.shipping?.city || ""}, ${order.shipping?.state || ""} ${order.shipping?.pinCode || ""}`.trim();
 
   return (
@@ -336,25 +336,28 @@ export default function RiderDeliveryPage() {
             </p>
           )}
           <LiveTrackingMap
-            lat={coords.lat}
-            lng={coords.lng}
+            lat={isFinished ? null : coords.lat}
+            lng={isFinished ? null : coords.lng}
             locationLabel={location || shipment.currentLocation}
             destinationAddress={destinationStr}
             height={280}
-            allowDemoMove
+            allowDemoMove={!isFinished}
             onRiderMove={moveVehicleDemo}
+            isDelivered={isFinished}
           />
-          <form onSubmit={handleDemoSearch} className="flex gap-2 rounded-lg border border-dashed bg-muted/20 p-2.5">
-            <Input
-              value={demoQuery}
-              onChange={(e) => setDemoQuery(e.target.value)}
-              placeholder="Demo: type any area/road (or drag/click map)…"
-              className="h-8 text-xs"
-            />
-            <Button type="submit" size="sm" variant="secondary" className="h-8 shrink-0 text-xs" disabled={searchingDemo}>
-              <Search className="mr-1 h-3.5 w-3.5" /> {searchingDemo ? "Finding…" : "Move"}
-            </Button>
-          </form>
+          {!isFinished && (
+            <form onSubmit={handleDemoSearch} className="flex gap-2 rounded-lg border border-dashed bg-muted/20 p-2.5">
+              <Input
+                value={demoQuery}
+                onChange={(e) => setDemoQuery(e.target.value)}
+                placeholder="Demo: type any area/road (or drag/click map)…"
+                className="h-8 text-xs"
+              />
+              <Button type="submit" size="sm" variant="secondary" className="h-8 shrink-0 text-xs" disabled={searchingDemo}>
+                <Search className="mr-1 h-3.5 w-3.5" /> {searchingDemo ? "Finding…" : "Move"}
+              </Button>
+            </form>
+          )}
         </div>
 
         {/* COD Collection Card */}

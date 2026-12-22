@@ -67,6 +67,9 @@ def serialize_shipment(shipment: Shipment | None) -> dict[str, Any] | None:
         "estimatedDelivery": shipment.estimated_delivery,
         "deliveredAt": shipment.delivered_at.isoformat() if shipment.delivered_at else None,
         "riderToken": shipment.rider_token,
+        "deliveryRating": shipment.delivery_rating,
+        "deliveryFeedback": shipment.delivery_feedback,
+        "feedbackSubmittedAt": shipment.feedback_submitted_at.isoformat() if shipment.feedback_submitted_at else None,
         "updatedAt": shipment.updated_at.isoformat(),
         "events": events,
     }
@@ -133,10 +136,15 @@ def add_shipment_event(
         shipment.current_location = clean_loc
     if tracking_url:
         shipment.tracking_url = tracking_url
-    if lat is not None:
-        shipment.last_lat = float(lat)
-    if lng is not None:
-        shipment.last_lng = float(lng)
+    if is_delivered or already_delivered:
+        # Stop live GPS coordinates immediately once the parcel is delivered
+        shipment.last_lat = None
+        shipment.last_lng = None
+    else:
+        if lat is not None:
+            shipment.last_lat = float(lat)
+        if lng is not None:
+            shipment.last_lng = float(lng)
     if is_delivered and not shipment.delivered_at:
         shipment.delivered_at = evt_dt
     shipment.save()
@@ -165,10 +173,13 @@ def mark_shipment_delivered_from_order(order: Order) -> Shipment | None:
     shipment = Shipment.objects.filter(order=order).first()
     if not shipment:
         return None
-    if order.status == Order.Status.DELIVERED and "delivered" not in (shipment.current_status or "").lower():
+    if order.status == Order.Status.DELIVERED:
         shipment.current_status = "Delivered"
         shipment.delivered_at = shipment.delivered_at or timezone.now()
-        shipment.save(update_fields=["current_status", "delivered_at", "updated_at"])
+        # Clear live GPS pin once delivered
+        shipment.last_lat = None
+        shipment.last_lng = None
+        shipment.save(update_fields=["current_status", "delivered_at", "last_lat", "last_lng", "updated_at"])
     return shipment
 
 
