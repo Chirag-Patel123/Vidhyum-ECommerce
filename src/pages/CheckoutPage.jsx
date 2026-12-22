@@ -271,8 +271,7 @@ export default function CheckoutPage() {
           method: "POST",
           auth: true,
           body: {
-            items: items.map(({ product, quantity }) => ({ productId: product.id, quantity })),
-            shipping,
+            items: items.map(({ product, quantity }) => ({ productId: product.sku || product.id, quantity })),            shipping,
             billing: { ...(sameAsShipping ? shipping : billing), sameAsShipping, gstin: gstin.trim() },
             paymentMethod,
             paymentDetails,

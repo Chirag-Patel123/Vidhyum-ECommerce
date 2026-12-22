@@ -545,7 +545,8 @@ class ShopOrdersView(APIView):
                 order=order,
                 method=payment_method,
                 amount=total,
-                reference=str(payment_details.get("utr") or payment_details.get("poNumber") or ""),
+                utr=str(payment_details.get("utr") or "").strip()[:32],
+                meta={k: v for k, v in payment_details.items() if k != "utr"},
                 status=Payment.Status.PENDING,
             )
 
