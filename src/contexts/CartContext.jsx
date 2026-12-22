@@ -1,5 +1,6 @@
 import React, { createContext, useContext, useState, useCallback, useEffect } from "react";
 import { toast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 
 const CartContext = createContext(undefined);
 
@@ -16,41 +17,75 @@ function readStorage(key, fallback) {
 }
 
 export function CartProvider({ children }) {
-  const [items, setItems] = useState(() => readStorage(CART_KEY, []));
-  const [wishlist, setWishlist] = useState(() => readStorage(WISHLIST_KEY, []));
+  const { user } = useAuth();
+  const scope = user?.id || user?.email || "guest";
+  const cartKey = `${CART_KEY}-${scope}`;
+  const wishlistKey = `${WISHLIST_KEY}-${scope}`;
+
+  const [items, setItems] = useState(() => readStorage(cartKey, []));
+  const [wishlist, setWishlist] = useState(() => readStorage(wishlistKey, []));
   const [recentlyViewed, setRecentlyViewed] = useState([]);
   const [compareList, setCompareList] = useState([]);
 
+  // Reload cart & wishlist whenever the logged-in account changes
   useEffect(() => {
-    try {
-      localStorage.setItem(CART_KEY, JSON.stringify(items));
-    } catch {
-      // ignore storage quota errors
-    }
-  }, [items]);
+    setItems(readStorage(cartKey, []));
+    setWishlist(readStorage(wishlistKey, []));
+  }, [cartKey, wishlistKey]);
 
   useEffect(() => {
     try {
-      localStorage.setItem(WISHLIST_KEY, JSON.stringify(wishlist));
+      localStorage.setItem(cartKey, JSON.stringify(items));
     } catch {
       // ignore storage quota errors
     }
-  }, [wishlist]);
+  }, [cartKey, items]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(wishlistKey, JSON.stringify(wishlist));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [wishlistKey, wishlist]);
+
+  const requireAuth = useCallback((actionLabel) => {
+    if (user) return true;
+    toast({
+      title: "Sign in required",
+      description: `Please sign in to ${actionLabel}.`,
+      variant: "destructive",
+    });
+    window.location.href = "/login";
+    return false;
+  }, [user]);
 
   const addItem = useCallback((product, quantity = 1) => {
+    if (!requireAuth("add items to your cart")) return;
+    const maxStock = typeof product.stockQuantity === "number" ? product.stockQuantity : Infinity;
     setItems((prev) => {
       const existing = prev.find((i) => i.product.id === product.id);
+      const nextQty = (existing ? existing.quantity : 0) + quantity;
+      if (nextQty > maxStock) {
+        toast({
+          title: "Stock limit reached",
+          description: `Only ${maxStock} unit(s) of ${product.name} available in stock.`,
+          variant: "destructive",
+        });
+        return prev;
+      }
+      toast({ title: "Added to cart", description: `${product.name} added to your cart.` });
       if (existing) {
         return prev.map((i) =>
-          i.product.id === product.id ? { ...i, quantity: i.quantity + quantity } : i
+          i.product.id === product.id ? { ...i, quantity: nextQty } : i
         );
       }
       return [...prev, { product, quantity }];
     });
-    toast({ title: "Added to cart", description: `${product.name} added to your cart.` });
-  }, []);
+  }, [requireAuth]);
 
   const addMultipleItems = useCallback((entries) => {
+    if (!requireAuth("add items to your cart")) return;
     setItems((prev) => {
       const next = [...prev];
       for (const { product, quantity } of entries) {
@@ -63,7 +98,7 @@ export function CartProvider({ children }) {
       }
       return next;
     });
-  }, []);
+  }, [requireAuth]);
 
   const removeItem = useCallback((productId) => {
     setItems((prev) => prev.filter((i) => i.product.id !== productId));
@@ -72,20 +107,33 @@ export function CartProvider({ children }) {
   const updateQuantity = useCallback((productId, quantity) => {
     if (quantity < 1) return;
     setItems((prev) =>
-      prev.map((i) => (i.product.id === productId ? { ...i, quantity } : i))
+      prev.map((i) => {
+        if (i.product.id !== productId) return i;
+        const maxStock = typeof i.product.stockQuantity === "number" ? i.product.stockQuantity : Infinity;
+        if (quantity > maxStock) {
+          toast({
+            title: "Stock limit reached",
+            description: `Only ${maxStock} unit(s) of ${i.product.name} available in stock.`,
+            variant: "destructive",
+          });
+          return { ...i, quantity: maxStock };
+        }
+        return { ...i, quantity };
+      })
     );
   }, []);
 
   const clearCart = useCallback(() => setItems([]), []);
 
-  const totalItems = items.reduce((sum, i) => sum + i.quantity, 0);
+  const totalItems = items.length;
   const subtotal = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
 
   const toggleWishlist = useCallback((productId) => {
+    if (!requireAuth("save items to your wishlist")) return;
     setWishlist((prev) =>
       prev.includes(productId) ? prev.filter((id) => id !== productId) : [...prev, productId]
     );
-  }, []);
+  }, [requireAuth]);
 
   const addToRecentlyViewed = useCallback((product) => {
     setRecentlyViewed((prev) => {

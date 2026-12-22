@@ -17,9 +17,11 @@ export function ProductCard({ product }) {
         <button onClick={() => toggleWishlist(product.id)} className={`rounded-full p-1.5 shadow-sm ${isWishlisted ? "bg-destructive text-destructive-foreground" : "bg-card"}`}>
           <Heart className="h-4 w-4" fill={isWishlisted ? "currentColor" : "none"} />
         </button>
+        {/* Compare button hidden until /compare page is implemented
         <button onClick={() => toggleCompare(product.id)} className={`rounded-full p-1.5 shadow-sm ${isComparing ? "bg-accent text-accent-foreground" : "bg-card"}`}>
           <GitCompare className="h-3.5 w-3.5" />
         </button>
+        */}
       </div>
 
       {product.originalPrice && (
