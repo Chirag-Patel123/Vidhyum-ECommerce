@@ -35,6 +35,7 @@ import {
   IconRefresh,
   IconSearch,
   IconTrash,
+  IconUpload,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
@@ -76,6 +77,7 @@ export default function CatalogProductsPage() {
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [syncingFrappe, setSyncingFrappe] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
@@ -204,6 +206,25 @@ export default function CatalogProductsPage() {
       await loadAll();
     } catch (err) {
       setToast({ open: true, message: getApiErrorMessage(err, "Could not update product status."), severity: "error" });
+    }
+  };
+
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setUploadingImage(true);
+    setSaveError("");
+    try {
+      const res = await catalogApi.uploadImage(file);
+      if (res?.url) {
+        setForm((prev) => ({ ...prev, image_url: res.url }));
+        setToast({ open: true, message: "Image uploaded successfully.", severity: "success" });
+      }
+    } catch (err) {
+      setSaveError(getApiErrorMessage(err, "Image upload failed."));
+    } finally {
+      setUploadingImage(false);
+      e.target.value = "";
     }
   };
 
@@ -462,7 +483,38 @@ export default function CatalogProductsPage() {
                 <TextField label="Reorder Level" type="number" required fullWidth size="small" inputProps={{ min: 0 }} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
                 <TextField label="Unit" fullWidth size="small" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
               </Stack>
-              <TextField label="Image URL (e.g. /products/image.png)" fullWidth size="small" value={form.image_url} onChange={(e) => setForm({ ...form, image_url: e.target.value })} />
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }}>
+                <TextField
+                  label="Image URL (e.g. /products/image.png)"
+                  fullWidth
+                  size="small"
+                  value={form.image_url}
+                  onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+                />
+                <Button
+                  component="label"
+                  variant="outlined"
+                  startIcon={<IconUpload size={16} />}
+                  disabled={uploadingImage}
+                  sx={{ whiteSpace: "nowrap", textTransform: "none", fontWeight: 600 }}
+                >
+                  {uploadingImage ? "Uploading..." : "Upload Image"}
+                  <input
+                    type="file"
+                    hidden
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handleImageUpload}
+                  />
+                </Button>
+                {form.image_url && (
+                  <Avatar
+                    variant="rounded"
+                    src={form.image_url}
+                    alt="Preview"
+                    sx={{ width: 42, height: 42, border: "1px solid #E5EAEF", flexShrink: 0 }}
+                  />
+                )}
+              </Stack>
               <TextField label="Description" multiline rows={2} fullWidth size="small" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
             </Stack>
           </DialogContent>

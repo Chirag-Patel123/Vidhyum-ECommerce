@@ -23,7 +23,7 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { IconDownload, IconFileInvoice, IconRefresh, IconSearch } from "@tabler/icons-react";
+import { IconDownload, IconFileInvoice, IconPrinter, IconRefresh, IconSearch } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getApiErrorMessage } from "@/shared/api/client";
@@ -45,6 +45,104 @@ const ORDER_STATUSES = [
 ];
 
 const formatLabel = (val) => String(val || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+
+const printTaxInvoice = (order) => {
+  if (!order) return;
+  const addr = order.shipping_address || {};
+  const invNo = order.invoice?.invoice_number || `INV-${order.order_number.replace("VDH-", "")}`;
+  const issuedDate = new Date(order.invoice?.issued_at || order.created_at).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const rowsHtml = (order.items || [])
+    .map(
+      (it) => `
+        <tr>
+          <td>${it.sku || ""}</td>
+          <td>${it.name || ""}</td>
+          <td style="text-align:right">₹${Number(it.unit_price).toLocaleString("en-IN")}</td>
+          <td style="text-align:right">${it.quantity}</td>
+          <td style="text-align:right"><strong>₹${Number(it.line_total).toLocaleString("en-IN")}</strong></td>
+        </tr>`
+    )
+    .join("");
+
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Tax Invoice ${invNo}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #1f2937; margin: 32px; }
+    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #5D87FF; padding-bottom: 16px; margin-bottom: 24px; }
+    .brand { font-size: 22px; font-weight: 700; color: #2B3A6B; }
+    .muted { color: #6b7280; font-size: 13px; }
+    .meta { display: flex; justify-content: space-between; margin-bottom: 24px; gap: 24px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    th, td { border: 1px solid #e5e7eb; padding: 10px; font-size: 13px; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; }
+    .totals { text-align: right; font-size: 14px; line-height: 1.8; }
+    .grand { font-size: 18px; font-weight: 700; color: #2B3A6B; border-top: 2px solid #e5e7eb; padding-top: 8px; margin-top: 6px; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="brand">Vidhyum Electrosystems Pvt. Ltd.</div>
+      <div class="muted">Industrial Electricals &amp; Switchgear</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:18px;font-weight:700">TAX INVOICE</div>
+      <div class="muted">Invoice #: <strong>${invNo}</strong></div>
+      <div class="muted">Order #: <strong>${order.order_number}</strong></div>
+      <div class="muted">Date: ${issuedDate}</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div>
+      <div style="font-weight:700;margin-bottom:4px">Billed / Shipped To</div>
+      <div>${order.customer_name || ""}</div>
+      <div class="muted">${order.customer_email || ""}</div>
+      <div class="muted">${addr.street || ""}, ${addr.city || ""}, ${addr.state || ""} ${addr.pin_code || ""}</div>
+      ${order.gstin ? `<div class="muted">GSTIN: ${order.gstin}</div>` : ""}
+    </div>
+    <div style="text-align:right">
+      <div style="font-weight:700;margin-bottom:4px">Payment &amp; Status</div>
+      <div class="muted">Method: ${formatLabel(order.payment_method)}</div>
+      <div class="muted">Payment: ${formatLabel(order.payment_status)}</div>
+      <div class="muted">Order Status: ${formatLabel(order.status)}</div>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>SKU</th>
+        <th>Product</th>
+        <th style="text-align:right">Unit Price</th>
+        <th style="text-align:right">Qty</th>
+        <th style="text-align:right">Line Total</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="totals">
+    <div>Subtotal: ₹${Number(order.subtotal).toLocaleString("en-IN")}</div>
+    <div>Shipping: ₹${Number(order.shipping_fee).toLocaleString("en-IN")}</div>
+    <div class="grand">Grand Total: ₹${Number(order.total).toLocaleString("en-IN")}</div>
+  </div>
+  <p class="muted" style="margin-top:32px;text-align:center">This is a computer-generated invoice from Vidhyum Electrosystems.</p>
+  <script>window.onload = function() { window.print(); }</script>
+</body>
+</html>`;
+
+  const win = window.open("", "_blank", "width=860,height=720");
+  if (!win) return;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+};
 
 export default function OrdersFulfillmentPage() {
   const { hasPermission } = useAuth();
@@ -311,13 +409,65 @@ export default function OrdersFulfillmentPage() {
                 <>
                   <Divider />
                   <Box>
-                    <Typography variant="subtitle2" fontWeight={700} mb={1}>Status Timeline</Typography>
-                    <Stack spacing={0.5}>
-                      {selectedOrder.status_history.map((h) => (
-                        <Typography key={h.id} variant="caption" color="text.secondary">
-                          {new Date(h.created_at).toLocaleString()} — <strong>{formatLabel(h.to_status)}</strong> ({h.changed_by_email}) {h.note ? `· ${h.note}` : ""}
-                        </Typography>
-                      ))}
+                    <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
+                      Status Timeline
+                    </Typography>
+                    <Stack spacing={0}>
+                      {selectedOrder.status_history.map((h, idx) => {
+                        const isLast = idx === selectedOrder.status_history.length - 1;
+                        const dotColors = ["#5D87FF", "#49BEFF", "#13DEB9", "#FFAE1F", "#FA896B"];
+                        const dotColor = dotColors[idx % dotColors.length];
+                        return (
+                          <Stack key={h.id} direction="row" spacing={1.75} alignItems="stretch">
+                            <Box sx={{ width: 118, flexShrink: 0, pt: 0.25 }}>
+                              <Typography variant="caption" color="text.secondary" fontWeight={500}>
+                                {new Date(h.created_at).toLocaleDateString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                })}{" "}
+                                ·{" "}
+                                {new Date(h.created_at).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </Typography>
+                            </Box>
+                            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                              <Box
+                                sx={{
+                                  width: 11,
+                                  height: 11,
+                                  borderRadius: "50%",
+                                  border: `2.5px solid ${dotColor}`,
+                                  bgcolor: "#fff",
+                                  mt: 0.45,
+                                  flexShrink: 0,
+                                }}
+                              />
+                              {!isLast && (
+                                <Box
+                                  sx={{
+                                    width: "2px",
+                                    flexGrow: 1,
+                                    bgcolor: "#E5EAEF",
+                                    minHeight: 20,
+                                    my: 0.4,
+                                  }}
+                                />
+                              )}
+                            </Box>
+                            <Box sx={{ pb: isLast ? 0 : 1.5 }}>
+                              <Typography variant="subtitle2" fontWeight={600} lineHeight={1.25}>
+                                {formatLabel(h.to_status)}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary" display="block">
+                                {h.changed_by_email || "System"}
+                                {h.note ? ` · ${h.note}` : ""}
+                              </Typography>
+                            </Box>
+                          </Stack>
+                        );
+                      })}
                     </Stack>
                   </Box>
                 </>
@@ -325,8 +475,18 @@ export default function OrdersFulfillmentPage() {
             </Stack>
           )}
         </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setSelectedOrder(null)}>Close</Button>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button
+            variant="outlined"
+            startIcon={<IconPrinter size={16} />}
+            onClick={() => printTaxInvoice(selectedOrder)}
+            sx={{ textTransform: "none", fontWeight: 600 }}
+          >
+            Print / Download Invoice
+          </Button>
+          <Button variant="contained" onClick={() => setSelectedOrder(null)}>
+            Close
+          </Button>
         </DialogActions>
       </Dialog>
 

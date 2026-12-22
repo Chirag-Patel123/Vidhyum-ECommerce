@@ -284,7 +284,16 @@ class UserViewSet(viewsets.ModelViewSet):
 
     filterset_class = UserFilter
     search_fields = ["full_name", "email", "department", "phone"]
-    ordering_fields = ["created_at", "updated_at", "full_name", "email", "last_login", "id"]
+    ordering_fields = [
+        "created_at",
+        "updated_at",
+        "full_name",
+        "email",
+        "department",
+        "role__name",
+        "last_login",
+        "id",
+    ]
     ordering = ["-created_at", "-id"]
 
     def get_queryset(self):

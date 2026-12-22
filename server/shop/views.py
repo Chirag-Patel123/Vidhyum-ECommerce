@@ -7,6 +7,7 @@ and ONE database (`db.sqlite3`).
 from __future__ import annotations
 
 from decimal import Decimal
+import threading
 import uuid
 
 from django.contrib.auth import authenticate, get_user_model
@@ -48,6 +49,31 @@ PAYMENT_METHOD_MAP = {
     "purchase_order": Order.PaymentMethod.PURCHASE_ORDER,
     "razorpay": Order.PaymentMethod.RAZORPAY,
 }
+
+
+_LEGACY_SKU_MAP: dict[str, str] | None = None
+
+
+def _resolve_legacy_sku(legacy_id: str) -> str | None:
+    """Map legacy storefront IDs (e.g. 'prod-11') to Django Product SKUs."""
+    global _LEGACY_SKU_MAP
+    if _LEGACY_SKU_MAP is None:
+        _LEGACY_SKU_MAP = {}
+        try:
+            import json
+            from pathlib import Path
+            from django.conf import settings
+
+            p = Path(settings.BASE_DIR).parent / "src" / "data" / "products.json"
+            if p.exists():
+                for row in json.loads(p.read_text(encoding="utf-8")):
+                    rid = str(row.get("id") or "").strip()
+                    sku = str(row.get("sku") or "").strip().upper()
+                    if rid and sku:
+                        _LEGACY_SKU_MAP[rid] = sku
+        except Exception:
+            pass
+    return _LEGACY_SKU_MAP.get(legacy_id)
 
 
 def _public_user(user) -> dict:
@@ -473,12 +499,19 @@ class ShopOrdersView(APIView):
             resolved_items = []
             for item in raw_items:
                 pid = str(item.get("productId") or "").strip()
+                item_sku = str(item.get("sku") or "").strip().upper()
                 qty = max(1, int(item.get("quantity") or 1))
                 prod = None
                 if pid.isdigit():
                     prod = Product.objects.filter(pk=int(pid)).prefetch_related("images").first()
+                if not prod and item_sku:
+                    prod = Product.objects.filter(sku__iexact=item_sku).prefetch_related("images").first()
                 if not prod:
                     prod = Product.objects.filter(Q(sku__iexact=pid) | Q(slug=pid)).prefetch_related("images").first()
+                if not prod:
+                    mapped_sku = _resolve_legacy_sku(pid)
+                    if mapped_sku:
+                        prod = Product.objects.filter(sku__iexact=mapped_sku).prefetch_related("images").first()
                 if not prod:
                     return Response({"message": f"Product not found: {pid}"}, status=status.HTTP_400_BAD_REQUEST)
 
@@ -545,7 +578,7 @@ class ShopOrdersView(APIView):
                 order=order,
                 method=payment_method,
                 amount=total,
-                reference=str(payment_details.get("utr") or payment_details.get("poNumber") or ""),
+                utr=str(payment_details.get("utr") or payment_details.get("poNumber") or "")[:32],
                 status=Payment.Status.PENDING,
             )
 
@@ -570,6 +603,19 @@ class ShopOrdersView(APIView):
                     pin_code=ship_snap["pin_code"],
                     phone=ship_snap["phone"],
                 )
+
+        # Best-effort background sync to Frappe Sales Order (never blocks checkout)
+        def _sync_to_frappe(order_id: int) -> None:
+            try:
+                from accounts.frappe_client import create_frappe_sales_order
+
+                saved_order = Order.objects.prefetch_related("items").filter(pk=order_id).first()
+                if saved_order:
+                    create_frappe_sales_order(saved_order)
+            except Exception:
+                pass
+
+        threading.Thread(target=_sync_to_frappe, args=(order.id,), daemon=True).start()
 
         return Response({"order": _serialize_order(order)}, status=status.HTTP_201_CREATED)
 
