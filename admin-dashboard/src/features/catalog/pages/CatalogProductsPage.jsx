@@ -56,6 +56,7 @@ const EMPTY_FORM = {
   reorder_level: "10",
   image_url: "",
   description: "",
+  specsText: "",
   is_active: true,
 };
 
@@ -148,6 +149,9 @@ export default function CatalogProductsPage() {
       reorder_level: String(p.reorder_level ?? 10),
       image_url: p.primary_image_url || "",
       description: p.description || "",
+      specsText: p.specs && typeof p.specs === "object"
+        ? Object.entries(p.specs).map(([k, v]) => `${k}: ${v}`).join("\n")
+        : "",
       is_active: Boolean(p.is_active),
     });
     setDialogOpen(true);
@@ -158,6 +162,17 @@ export default function CatalogProductsPage() {
     setSaving(true);
     setSaveError("");
     try {
+      const parsedSpecs = {};
+      String(form.specsText || "")
+        .split("\n")
+        .forEach((line) => {
+          const idx = line.indexOf(":");
+          if (idx > 0) {
+            const k = line.slice(0, idx).trim();
+            const v = line.slice(idx + 1).trim();
+            if (k) parsedSpecs[k] = v;
+          }
+        });
       const payload = {
         sku: form.sku.trim().toUpperCase(),
         name: form.name.trim(),
@@ -167,6 +182,7 @@ export default function CatalogProductsPage() {
         original_price: form.original_price ? Number(form.original_price) : null,
         unit: form.unit || "Nos",
         description: form.description || "",
+        specs: parsedSpecs,
         image_url: form.image_url || "",
         is_active: Boolean(form.is_active),
         set_reorder_level: Number(form.reorder_level || 0),
@@ -516,6 +532,16 @@ export default function CatalogProductsPage() {
                 )}
               </Stack>
               <TextField label="Description" multiline rows={2} fullWidth size="small" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <TextField
+                label="Technical Specifications (one per line, Key: Value)"
+                placeholder={"Current Rating: 20A\nPoles: 2P\nCurve: C-Curve\nBreaking Capacity: 10kA"}
+                multiline
+                rows={4}
+                fullWidth
+                size="small"
+                value={form.specsText}
+                onChange={(e) => setForm({ ...form, specsText: e.target.value })}
+              />
             </Stack>
           </DialogContent>
           <DialogActions sx={{ px: 3, pb: 2 }}>

@@ -21,6 +21,7 @@ const UnifiedSkusPage = lazy(() => import("@/features/workspaces/pages/UnifiedSk
 const MaterialsPage = lazy(() => import("@/features/workspaces/pages/MaterialsPage"));
 const UnifiedOrdersPage = lazy(() => import("@/features/workspaces/pages/UnifiedOrdersPage"));
 const FinancePage = lazy(() => import("@/features/finance/pages/FinancePage"));
+const QuotesPage = lazy(() => import("@/features/quotes/pages/QuotesPage"));
 
 function LazyPage({ children }) {
   return (
@@ -154,6 +155,14 @@ export default function Router() {
               }
             />
           </Route>
+          <Route
+            path="/quotes"
+            element={
+              <LazyPage>
+                <QuotesPage />
+              </LazyPage>
+            }
+          />
         </Route>
       </Route>
 

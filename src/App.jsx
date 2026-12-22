@@ -21,11 +21,14 @@ import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
 import ForgotPasswordPage from "./pages/ForgotPasswordPage";
 import ScrollToTop from "@/components/ScrollToTop";
+import { useLiveProducts } from "@/data/products";
 import './index.css'
 
 const queryClient = new QueryClient();
 
-const App = () => (
+const App = () => {
+  useLiveProducts();
+  return (
   <QueryClientProvider client={queryClient}>
     <AuthProvider>
       <CartProvider>
@@ -58,6 +61,7 @@ const App = () => (
       </CartProvider>
     </AuthProvider>
   </QueryClientProvider>
-);
+  );
+};
 
 export default App;

@@ -105,7 +105,46 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         old_status = order.status
         with transaction.atomic():
             order.status = new_status
-            order.save(update_fields=["status", "updated_at"])
+            update_fields = ["status", "updated_at"]
+
+            if new_status in {
+                Order.Status.CONFIRMED,
+                Order.Status.PROCESSING,
+                Order.Status.PACKED,
+                Order.Status.IN_TRANSIT,
+                Order.Status.DELIVERED,
+            }:
+                if order.payment_status != Order.PaymentStatus.PAID:
+                    order.payment_status = Order.PaymentStatus.PAID
+                    update_fields.append("payment_status")
+                Payment.objects.filter(order=order, status=Payment.Status.PENDING).update(
+                    status=Payment.Status.CAPTURED,
+                    verified_at=timezone.now(),
+                    verified_by=request.user,
+                    updated_at=timezone.now(),
+                )
+            elif new_status == Order.Status.PAYMENT_REJECTED:
+                if order.payment_status != Order.PaymentStatus.REJECTED:
+                    order.payment_status = Order.PaymentStatus.REJECTED
+                    update_fields.append("payment_status")
+                Payment.objects.filter(order=order, status=Payment.Status.PENDING).update(
+                    status=Payment.Status.REJECTED,
+                    verified_at=timezone.now(),
+                    verified_by=request.user,
+                    updated_at=timezone.now(),
+                )
+            elif new_status == Order.Status.AWAITING_VERIFICATION:
+                if order.payment_status != Order.PaymentStatus.PENDING_VERIFICATION:
+                    order.payment_status = Order.PaymentStatus.PENDING_VERIFICATION
+                    update_fields.append("payment_status")
+                Payment.objects.filter(order=order).update(
+                    status=Payment.Status.PENDING,
+                    verified_at=None,
+                    verified_by=None,
+                    updated_at=timezone.now(),
+                )
+
+            order.save(update_fields=update_fields)
             OrderStatusHistory.objects.create(
                 order=order,
                 from_status=old_status,
@@ -163,6 +202,36 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                 args=(order.order_number, target_frappe_status),
                 daemon=True,
             ).start()
+        if new_status in {
+            Order.Status.CONFIRMED,
+            Order.Status.PROCESSING,
+            Order.Status.PACKED,
+            Order.Status.IN_TRANSIT,
+            Order.Status.DELIVERED,
+        }:
+            import threading
+
+            def _sync_shiprocket(order_pk: int) -> None:
+                try:
+                    o = Order.objects.filter(pk=order_pk).first()
+                    if not o:
+                        return
+                    s, _ = Shipment.objects.get_or_create(order=o, defaults={"provider": "shiprocket"})
+                    if s.shiprocket_order_id:
+                        return
+                    sr_res = create_shiprocket_order(o)
+                    s.provider = "shiprocket"
+                    s.shiprocket_order_id = sr_res["shiprocket_order_id"]
+                    s.shiprocket_shipment_id = sr_res["shiprocket_shipment_id"]
+                    if sr_res.get("awb_number"):
+                        s.awb_number = sr_res["awb_number"]
+                    if sr_res.get("courier_name"):
+                        s.courier_name = sr_res["courier_name"]
+                    s.save()
+                except Exception:
+                    pass
+
+            threading.Thread(target=_sync_shiprocket, args=(order.pk,), daemon=True).start()
         order = self.get_queryset().get(pk=order.pk)
         return Response(self.get_serializer(order).data, status=status.HTTP_200_OK)
 

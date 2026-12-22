@@ -4,7 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductFilters } from "@/components/product/ProductFilters";
-import { products, searchProducts } from "@/data/products";
+import { products, searchProducts, useLiveProducts } from "@/data/products";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { SlidersHorizontal, Grid3X3, List, X } from "lucide-react";
@@ -12,6 +12,7 @@ import { SlidersHorizontal, Grid3X3, List, X } from "lucide-react";
 const ITEMS_PER_PAGE = 12;
 
 export default function ProductCatalog() {
+  const liveVersion = useLiveProducts();
   const [searchParams] = useSearchParams();
   const searchQuery = searchParams.get("search") || "";
   const initialSort = searchParams.get("sort") || "popular";
@@ -39,7 +40,7 @@ export default function ProductCatalog() {
     }
 
     return result;
-  }, [filters, sort, searchQuery]);
+  }, [filters, sort, searchQuery, liveVersion]);
 
   const totalPages = Math.ceil(filtered.length / ITEMS_PER_PAGE);
   const paginated = filtered.slice((page - 1) * ITEMS_PER_PAGE, page * ITEMS_PER_PAGE);

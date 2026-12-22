@@ -982,3 +982,138 @@ def update_frappe_sales_order_status(order_number: str, target_status: str) -> t
         detail = _extract_frappe_error(exc)
         logger.warning("Frappe Sales Order status update failed (%s): %s", order_number, detail)
         return None, detail
+
+
+def create_frappe_rfq(quote_obj) -> tuple[dict | None, str | None]:
+    """Create an ERPNext Request for Quotation (RFQ) for a QuoteRequest.
+
+    Uses 'Vidhyum' as the Supplier (creating it if missing) and resolves/creates
+    the Item from the quote's product SKU or typed part number.
+    """
+    config = _get_frappe_config()
+    if not config:
+        return None, "Frappe integration is not configured."
+
+    frappe_url, api_key, api_secret = config
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+
+    from datetime import date
+
+    today_str = date.today().isoformat()
+    schedule_date = (
+        quote_obj.required_by.isoformat()
+        if hasattr(quote_obj.required_by, "isoformat")
+        else str(quote_obj.required_by)
+    ) if quote_obj.required_by else today_str
+
+    try:
+        # 1. Company
+        companies = _fetch_frappe_resource("Company", fields=["name"], limit=1)
+        company_name = companies[0]["name"] if companies else "Scad Technologies"
+
+        # 2. Ensure Supplier "Vidhyum" exists
+        supplier_name = "Vidhyum"
+        sup_check = requests.get(
+            f"{frappe_url}/api/resource/Supplier/{quote(supplier_name, safe='')}",
+            headers=headers,
+            timeout=10,
+        )
+        if sup_check.status_code == 404:
+            sgs = _fetch_frappe_resource("Supplier Group", fields=["name"], filters=[["is_group", "=", 0]], limit=1)
+            supplier_group = sgs[0]["name"] if sgs else "Local"
+            sup_create = requests.post(
+                f"{frappe_url}/api/resource/Supplier",
+                headers=headers,
+                json={
+                    "supplier_name": supplier_name,
+                    "supplier_group": supplier_group,
+                    "supplier_type": "Company",
+                },
+                timeout=15,
+            )
+            sup_create.raise_for_status()
+
+        # 3. Ensure Item exists
+        raw_code = (
+            quote_obj.product.sku
+            if quote_obj.product_id and quote_obj.product.sku
+            else quote_obj.part_number
+        ).strip()
+        item_code = raw_code[:140]
+        item_name = (
+            quote_obj.product.name
+            if quote_obj.product_id and quote_obj.product.name
+            else quote_obj.part_number
+        ).strip()[:140]
+
+        item_check = requests.get(
+            f"{frappe_url}/api/resource/Item/{quote(item_code, safe='')}",
+            headers=headers,
+            timeout=10,
+        )
+        if item_check.status_code == 404:
+            igs = _fetch_frappe_resource("Item Group", fields=["name"], filters=[["is_group", "=", 0]], limit=1)
+            item_group = igs[0]["name"] if igs else "Products"
+            item_create = requests.post(
+                f"{frappe_url}/api/resource/Item",
+                headers=headers,
+                json={
+                    "item_code": item_code,
+                    "item_name": item_name,
+                    "item_group": item_group,
+                    "stock_uom": "Nos",
+                    "is_stock_item": 0,
+                },
+                timeout=15,
+            )
+            item_create.raise_for_status()
+
+        # 4. Create Request for Quotation
+        msg_lines = [
+            f"Storefront RFQ #{quote_obj.pk}",
+            f"Customer: {quote_obj.name}",
+            f"Company: {quote_obj.company}",
+            f"Email: {quote_obj.email}",
+            f"Phone: {quote_obj.phone}",
+        ]
+        if quote_obj.specifications:
+            msg_lines.append(f"Specifications: {quote_obj.specifications}")
+
+        payload = {
+            "company": company_name,
+            "transaction_date": today_str,
+            "message_for_supplier": "\n".join(msg_lines),
+            "suppliers": [
+                {
+                    "supplier": supplier_name,
+                    "email_id": quote_obj.email or "",
+                }
+            ],
+            "items": [
+                {
+                    "item_code": item_code,
+                    "qty": quote_obj.quantity,
+                    "uom": "Nos",
+                    "conversion_factor": 1,
+                    "schedule_date": schedule_date,
+                }
+            ],
+        }
+        resp = requests.post(
+            f"{frappe_url}/api/resource/Request for Quotation",
+            headers=headers,
+            json=payload,
+            timeout=15,
+        )
+        resp.raise_for_status()
+        data = resp.json().get("data", {})
+        logger.info("Created Frappe RFQ %s for QuoteRequest #%s", data.get("name"), quote_obj.pk)
+        return data, None
+    except requests.exceptions.RequestException as exc:
+        detail = _extract_frappe_error(exc)
+        logger.warning("Frappe RFQ creation failed for QuoteRequest #%s: %s", quote_obj.pk, detail)
+        return None, detail

@@ -185,8 +185,33 @@ export default function ProductDetail() {
 
           {/* Datasheet */}
           <div>
-            <Button variant="outline" asChild>
-              <a href={product.datasheetUrl}><Download className="mr-2 h-4 w-4" /> Download Datasheet (PDF)</a>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (product.datasheetUrl && product.datasheetUrl !== "#") {
+                  window.open(product.datasheetUrl, "_blank", "noopener,noreferrer");
+                  return;
+                }
+                const specRows = Object.entries(product.specs || {})
+                  .map(([k, v]) => `<tr><th style="text-align:left;padding:8px 12px;border:1px solid #e2e8f0;background:#f8fafc;width:38%">${k}</th><td style="padding:8px 12px;border:1px solid #e2e8f0">${v}</td></tr>`)
+                  .join("");
+                const w = window.open("", "_blank", "width=820,height=900");
+                if (!w) return;
+                w.document.write(`<!doctype html><html><head><title>${product.sku} Datasheet</title></head><body style="font-family:Arial,sans-serif;padding:32px;color:#0f172a;max-width:760px;margin:0 auto">
+                  <div style="display:flex;justify-content:space-between;align-items:flex-start;border-bottom:2px solid #0f172a;padding-bottom:14px;margin-bottom:20px">
+                    <div><h1 style="margin:0;font-size:22px">${product.name}</h1><p style="margin:6px 0 0;color:#475569;font-size:13px">SKU: <strong>${product.sku}</strong> · Brand: <strong>${product.brand}</strong></p></div>
+                    <div style="text-align:right"><div style="font-weight:700;font-size:16px">Vidhyum</div><div style="font-size:12px;color:#64748b">Product Datasheet</div></div>
+                  </div>
+                  <p style="font-size:14px;line-height:1.6;margin:0 0 18px">${product.description || ""}</p>
+                  <p style="font-size:16px;margin:0 0 22px"><strong>Price:</strong> ₹${Number(product.price || 0).toLocaleString("en-IN")}${product.originalPrice ? ` <span style="color:#94a3b8;text-decoration:line-through;font-size:13px">₹${Number(product.originalPrice).toLocaleString("en-IN")}</span>` : ""}</p>
+                  <h2 style="font-size:16px;margin:0 0 10px">Technical Specifications</h2>
+                  <table style="width:100%;border-collapse:collapse;font-size:13px">${specRows || `<tr><td style="padding:10px;border:1px solid #e2e8f0;color:#64748b">No specifications listed.</td></tr>`}</table>
+                  <script>setTimeout(()=>window.print(),300);</script>
+                </body></html>`);
+                w.document.close();
+              }}
+            >
+              <Download className="mr-2 h-4 w-4" /> Download Datasheet (PDF)
             </Button>
           </div>
 
