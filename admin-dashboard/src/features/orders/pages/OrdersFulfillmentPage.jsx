@@ -23,13 +23,16 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { IconDownload, IconFileInvoice, IconPrinter, IconRefresh, IconSearch } from "@tabler/icons-react";
+import { IconDownload, IconExternalLink, IconFileInvoice, IconPrinter, IconRefresh, IconSearch, IconTruck } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getApiErrorMessage } from "@/shared/api/client";
 import DashboardCard from "@/shared/components/DashboardCard";
+import { LiveTrackingMap } from "@/shared/components/LiveTrackingMap";
 import { exportToCsv } from "@/shared/utils/exportCsv";
 import { ordersApi } from "../api/orders.api";
+
+const STOREFRONT_URL = (import.meta.env.VITE_BUYER_URL || "http://localhost:5174").replace(/\/$/, "");
 
 const ORDER_STATUSES = [
   "pending_payment",
@@ -155,24 +158,81 @@ export default function OrdersFulfillmentPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [updatingId, setUpdatingId] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [trackingOrder, setTrackingOrder] = useState(null);
+  const [logisticsCfg, setLogisticsCfg] = useState({ shiprocket_configured: false, ship24_configured: false, shiprocket_test_mode: true });
+  const [shipForm, setShipForm] = useState({ provider: "shiprocket", courierName: "Shiprocket Courier", awbNumber: "", currentLocation: "Dispatch Warehouse" });
+  const [busyTrack, setBusyTrack] = useState(false);
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
 
-  const loadOrders = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const loadOrders = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    if (!silent) setError("");
     try {
-      const data = await ordersApi.listOrders();
-      setOrders(data || []);
+      const [data, cfg] = await Promise.all([
+        ordersApi.listOrders(),
+        ordersApi.getLogisticsStatus().catch(() => ({})),
+      ]);
+      const list = data || [];
+      setOrders(list);
+      if (cfg) setLogisticsCfg((prev) => ({ ...prev, ...cfg }));
+      setTrackingOrder((prev) => (prev ? list.find((o) => o.id === prev.id) || prev : null));
     } catch (err) {
-      setError(getApiErrorMessage(err, "Could not load orders."));
+      if (!silent) setError(getApiErrorMessage(err, "Could not load orders."));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
+
+  // Auto-poll every 3s while tracking modal is open so rider vehicle & COD status stay live
+  useEffect(() => {
+    if (!trackingOrder) return undefined;
+    const id = setInterval(() => loadOrders({ silent: true }), 3000);
+    return () => clearInterval(id);
+  }, [trackingOrder, loadOrders]);
+
+  const openTrackingModal = (order) => {
+    setTrackingOrder(order);
+    const shp = order.shipment;
+    setShipForm({
+      provider: shp?.provider || "shiprocket",
+      courierName: shp?.courierName || (shp?.provider === "ship24" ? "Ship24 Tracked Courier" : "Shiprocket Courier"),
+      awbNumber: shp?.awbNumber || "",
+      currentLocation: shp?.currentLocation || "Dispatch Warehouse",
+    });
+  };
+
+  const handleSaveShipment = async (e, { createShiprocketOrder = false } = {}) => {
+    if (e) e.preventDefault();
+    if (!trackingOrder) return;
+    setBusyTrack(true);
+    try {
+      const res = await ordersApi.saveShipment(trackingOrder.id, { ...shipForm, createShiprocketOrder });
+      setToast({ open: true, message: res.message || "Shipment saved.", severity: "success" });
+      await loadOrders({ silent: true });
+    } catch (err) {
+      setToast({ open: true, message: getApiErrorMessage(err, "Could not save shipment."), severity: "error" });
+    } finally {
+      setBusyTrack(false);
+    }
+  };
+
+  const handleSyncTracking = async () => {
+    if (!trackingOrder) return;
+    setBusyTrack(true);
+    try {
+      const res = await ordersApi.syncTracking(trackingOrder.id);
+      setToast({ open: true, message: res.message || "Tracking synced.", severity: "success" });
+      await loadOrders({ silent: true });
+    } catch (err) {
+      setToast({ open: true, message: getApiErrorMessage(err, "Tracking sync failed."), severity: "error" });
+    } finally {
+      setBusyTrack(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -336,11 +396,24 @@ export default function OrdersFulfillmentPage() {
                         )}
                       </TableCell>
                       <TableCell align="right">
-                        <Tooltip title="View order & invoice">
-                          <Button size="small" startIcon={<IconFileInvoice size={15} />} onClick={() => setSelectedOrder(o)}>
-                            {o.invoice?.invoice_number ? "Invoice" : "View"}
-                          </Button>
-                        </Tooltip>
+                        <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                          <Tooltip title="Shiprocket / Ship24 Tracking & Rider View">
+                            <Button
+                              size="small"
+                              variant={o.shipment ? "contained" : "outlined"}
+                              color={o.shipment ? "primary" : "info"}
+                              startIcon={<IconTruck size={15} />}
+                              onClick={() => openTrackingModal(o)}
+                            >
+                              {o.shipment ? "Track" : "Ship"}
+                            </Button>
+                          </Tooltip>
+                          <Tooltip title="View order & invoice">
+                            <Button size="small" startIcon={<IconFileInvoice size={15} />} onClick={() => setSelectedOrder(o)}>
+                              {o.invoice?.invoice_number ? "Invoice" : "View"}
+                            </Button>
+                          </Tooltip>
+                        </Stack>
                       </TableCell>
                     </TableRow>
                   ))
@@ -487,6 +560,143 @@ export default function OrdersFulfillmentPage() {
           <Button variant="contained" onClick={() => setSelectedOrder(null)}>
             Close
           </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(trackingOrder)} onClose={() => setTrackingOrder(null)} fullWidth maxWidth="md">
+        <DialogTitle>
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Box>
+              <Typography variant="h6" fontWeight={700}>
+                Shipping &amp; Tracking · {trackingOrder?.order_number}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Shiprocket: {logisticsCfg.shiprocket_configured ? (logisticsCfg.shiprocket_test_mode ? "Configured (Test Mode)" : "Live") : "Not set in server/.env"} · Ship24: {logisticsCfg.ship24_configured ? "Configured" : "Not set in server/.env"}
+              </Typography>
+            </Box>
+            {trackingOrder?.shipment?.riderToken && (
+              <Button
+                component="a"
+                href={`${STOREFRONT_URL}/rider/${trackingOrder.shipment.riderToken}`}
+                target="_blank"
+                rel="noreferrer"
+                size="small"
+                variant="contained"
+                color="success"
+                startIcon={<IconExternalLink size={15} />}
+              >
+                Open Rider View
+              </Button>
+            )}
+          </Stack>
+        </DialogTitle>
+        <DialogContent dividers>
+          {trackingOrder && (
+            <Stack spacing={2.5}>
+              <Box component="form" onSubmit={handleSaveShipment}>
+                <Stack spacing={2}>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                    <Select
+                      size="small"
+                      value={shipForm.provider}
+                      onChange={(e) =>
+                        setShipForm((f) => ({
+                          ...f,
+                          provider: e.target.value,
+                          courierName: e.target.value === "ship24" ? "Ship24 Tracked Courier" : "Shiprocket Courier",
+                        }))
+                      }
+                      sx={{ minWidth: 180 }}
+                    >
+                      <MenuItem value="shiprocket">Shiprocket (Parcel + Track)</MenuItem>
+                      <MenuItem value="ship24">Ship24 (Live Tracking)</MenuItem>
+                    </Select>
+                    <TextField
+                      size="small"
+                      fullWidth
+                      label="Courier Partner"
+                      value={shipForm.courierName}
+                      onChange={(e) => setShipForm((f) => ({ ...f, courierName: e.target.value }))}
+                    />
+                    <TextField
+                      size="small"
+                      fullWidth
+                      label="AWB / Tracking Number"
+                      value={shipForm.awbNumber}
+                      onChange={(e) => setShipForm((f) => ({ ...f, awbNumber: e.target.value }))}
+                      placeholder="Enter AWB or auto-create via Shiprocket"
+                    />
+                  </Stack>
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    <Button type="submit" variant="contained" size="small" disabled={busyTrack || !canManage}>
+                      {busyTrack ? "Saving…" : "Save Shipment & AWB"}
+                    </Button>
+                    {shipForm.provider === "shiprocket" && (
+                      <Button
+                        type="button"
+                        variant="outlined"
+                        color="primary"
+                        size="small"
+                        disabled={busyTrack || !canManage}
+                        onClick={() => handleSaveShipment(null, { createShiprocketOrder: true })}
+                      >
+                        Create Shiprocket Order
+                      </Button>
+                    )}
+                    {trackingOrder.shipment && (
+                      <Button
+                        type="button"
+                        variant="outlined"
+                        size="small"
+                        startIcon={<IconRefresh size={15} />}
+                        disabled={busyTrack || !canManage}
+                        onClick={handleSyncTracking}
+                      >
+                        Sync Live Tracking
+                      </Button>
+                    )}
+                  </Stack>
+                </Stack>
+              </Box>
+
+              {trackingOrder.shipment && (
+                <>
+                  <LiveTrackingMap
+                    lat={trackingOrder.shipment.lastLat}
+                    lng={trackingOrder.shipment.lastLng}
+                    locationLabel={trackingOrder.shipment.currentLocation}
+                    destinationAddress={`${trackingOrder.shipping_address?.street || ""}, ${trackingOrder.shipping_address?.city || ""}, ${trackingOrder.shipping_address?.state || ""} ${trackingOrder.shipping_address?.pin_code || ""}`}
+                    height={240}
+                  />
+                  {(trackingOrder.shipment.events || []).length > 0 && (
+                    <Box>
+                      <Typography variant="subtitle2" fontWeight={700} mb={1}>
+                        Tracking Timeline ({trackingOrder.shipment.provider.toUpperCase()})
+                      </Typography>
+                      <Stack spacing={0.75}>
+                        {trackingOrder.shipment.events.map((ev) => (
+                          <Box key={ev.id} sx={{ p: 1.25, borderRadius: 1.5, bgcolor: "action.hover" }}>
+                            <Typography variant="body2" fontWeight={600}>
+                              {ev.status}{ev.location ? ` · ${ev.location}` : ""}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              {ev.description}
+                            </Typography>
+                            <Typography variant="caption" color="text.disabled">
+                              {new Date(ev.eventTime).toLocaleString("en-IN")} · via {ev.source}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Stack>
+                    </Box>
+                  )}
+                </>
+              )}
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setTrackingOrder(null)}>Close</Button>
         </DialogActions>
       </Dialog>
 

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from rest_framework import serializers
 
+from .logistics import serialize_shipment
 from .models import Invoice, Order, OrderItem, OrderStatusHistory, Payment
 
 
@@ -70,6 +71,7 @@ class OrderSerializer(serializers.ModelSerializer):
     status_history = OrderStatusHistorySerializer(many=True, read_only=True)
     payments = PaymentSerializer(many=True, read_only=True)
     invoice = InvoiceSerializer(read_only=True)
+    shipment = serializers.SerializerMethodField()
     item_count = serializers.SerializerMethodField()
 
     class Meta:
@@ -100,12 +102,17 @@ class OrderSerializer(serializers.ModelSerializer):
             "status_history",
             "payments",
             "invoice",
+            "shipment",
             "created_at",
             "updated_at",
         ]
 
     def get_item_count(self, obj: Order) -> int:
         return sum(i.quantity for i in obj.items.all())
+
+    def get_shipment(self, obj: Order):
+        shp = getattr(obj, "shipment", None)
+        return serialize_shipment(shp) if shp else None
 
 
 class OrderStatusUpdateSerializer(serializers.Serializer):

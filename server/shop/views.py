@@ -6,9 +6,14 @@ and ONE database (`db.sqlite3`).
 """
 from __future__ import annotations
 
-from decimal import Decimal
+import hashlib
+import hmac
+import os
 import threading
 import uuid
+from decimal import Decimal
+
+import requests
 
 from django.contrib.auth import authenticate, get_user_model
 from django.db import transaction
@@ -24,7 +29,8 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from catalog.models import Product
 from core.models import CompanyProfile
 from inventory.models import StockLevel, StockMovement, Warehouse
-from orders.models import Address, Invoice, Order, OrderItem, OrderStatusHistory, Payment
+from orders.logistics import add_shipment_event, get_logistics_config, serialize_shipment
+from orders.models import Address, Invoice, Order, OrderItem, OrderStatusHistory, Payment, Shipment
 from rbac.models import Role
 
 User = get_user_model()
@@ -343,19 +349,27 @@ class ShopPaymentsConfigView(APIView):
 
     def get(self, request):
         profile = CompanyProfile.load()
+        key_id = (os.getenv("RAZORPAY_KEY_ID") or "").strip()
+        key_secret = (os.getenv("RAZORPAY_KEY_SECRET") or "").strip()
+        configured = bool(key_id and key_secret)
+        mode = ("live" if key_id.startswith("rzp_live_") else "test") if configured else "unconfigured"
+        upi_id = (os.getenv("MERCHANT_UPI_ID") or "").strip()
+        merchant_name = (os.getenv("MERCHANT_NAME") or profile.name or "Vidhyum Industrial Electricals").strip()
         return Response(
             {
-                "razorpayConfigured": False,
-                "razorpayKeyId": "",
-                "merchantName": profile.name or "Vidhyum Electrosystems",
-                "merchantUpiId": "vidhyum@upi",
+                "razorpayConfigured": configured,
+                "razorpayMode": mode,
+                "razorpayKeyId": key_id if configured else "",
+                "merchantName": merchant_name,
+                "merchantUpiId": upi_id,
                 "codMaxAmount": 50000,
                 "bankDetails": {
                     "accountName": profile.name or "Vidhyum Electrosystems Pvt Ltd",
-                    "bankName": "HDFC Bank",
-                    "accountNumber": "50200012345678",
-                    "ifsc": "HDFC0001234",
-                    "branch": "Mumbai Industrial Branch",
+                    "beneficiary": profile.name or "Vidhyum Electrosystems Pvt Ltd",
+                    "bankName": os.getenv("BANK_NAME") or "HDFC Bank",
+                    "accountNumber": os.getenv("BANK_ACCOUNT_NUMBER") or "50200012345678",
+                    "ifsc": os.getenv("BANK_IFSC") or "HDFC0001234",
+                    "branch": os.getenv("BANK_BRANCH") or "Mumbai Industrial Branch",
                 },
             }
         )
@@ -574,11 +588,47 @@ class ShopOrdersView(APIView):
                             created_by=request.user,
                         )
 
+            payment_session = None
+            rzp_order_id = ""
+            if payment_method == Order.PaymentMethod.RAZORPAY:
+                key_id = (os.getenv("RAZORPAY_KEY_ID") or "").strip()
+                key_secret = (os.getenv("RAZORPAY_KEY_SECRET") or "").strip()
+                if not key_id or not key_secret:
+                    return Response(
+                        {"message": "Razorpay API keys are not configured in server/.env."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                amount_paise = int(total * 100)
+                rzp_resp = requests.post(
+                    "https://api.razorpay.com/v1/orders",
+                    auth=(key_id, key_secret),
+                    json={
+                        "amount": amount_paise,
+                        "currency": "INR",
+                        "receipt": order.order_number,
+                    },
+                    timeout=15,
+                )
+                rzp_data = rzp_resp.json() if rzp_resp.content else {}
+                if not rzp_resp.ok or not rzp_data.get("id"):
+                    err_desc = (rzp_data.get("error") or {}).get("description") or "Could not create Razorpay order."
+                    return Response({"message": err_desc}, status=status.HTTP_400_BAD_REQUEST)
+                rzp_order_id = rzp_data["id"]
+                order.payment_meta = {**(order.payment_meta or {}), "razorpayOrderId": rzp_order_id}
+                order.save(update_fields=["payment_meta", "updated_at"])
+                payment_session = {
+                    "keyId": key_id,
+                    "amount": amount_paise,
+                    "currency": "INR",
+                    "razorpayOrderId": rzp_order_id,
+                }
+
             Payment.objects.create(
                 order=order,
                 method=payment_method,
                 amount=total,
                 utr=str(payment_details.get("utr") or payment_details.get("poNumber") or "")[:32],
+                gateway_order_id=rzp_order_id,
                 status=Payment.Status.PENDING,
             )
 
@@ -617,7 +667,68 @@ class ShopOrdersView(APIView):
 
         threading.Thread(target=_sync_to_frappe, args=(order.id,), daemon=True).start()
 
-        return Response({"order": _serialize_order(order)}, status=status.HTTP_201_CREATED)
+        body = {"order": _serialize_order(order)}
+        if payment_session:
+            body["paymentSession"] = payment_session
+        return Response(body, status=status.HTTP_201_CREATED)
+
+
+class ShopOrderPayView(APIView):
+    """Verify Razorpay Checkout HMAC-SHA256 signature and confirm the order."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, order_id: str):
+        order = _find_order_for_user(request.user, order_id)
+        if not order:
+            return Response({"message": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        key_secret = (os.getenv("RAZORPAY_KEY_SECRET") or "").strip()
+        if not key_secret:
+            return Response({"message": "RAZORPAY_KEY_SECRET is not configured in server/.env."}, status=status.HTTP_400_BAD_REQUEST)
+
+        rzp_order_id = str(request.data.get("razorpay_order_id") or "").strip()
+        rzp_payment_id = str(request.data.get("razorpay_payment_id") or "").strip()
+        rzp_signature = str(request.data.get("razorpay_signature") or "").strip()
+        if not (rzp_order_id and rzp_payment_id and rzp_signature):
+            return Response({"message": "Missing Razorpay payment verification fields."}, status=status.HTTP_400_BAD_REQUEST)
+
+        expected = hmac.new(
+            key_secret.encode("utf-8"),
+            f"{rzp_order_id}|{rzp_payment_id}".encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(expected, rzp_signature):
+            return Response({"message": "Invalid Razorpay payment signature."}, status=status.HTTP_400_BAD_REQUEST)
+
+        with transaction.atomic():
+            old_status = order.status
+            order.payment_status = Order.PaymentStatus.PAID
+            order.status = Order.Status.CONFIRMED
+            order.payment_meta = {
+                **(order.payment_meta or {}),
+                "razorpayOrderId": rzp_order_id,
+                "razorpayPaymentId": rzp_payment_id,
+            }
+            order.save(update_fields=["payment_status", "status", "payment_meta", "updated_at"])
+
+            pay = Payment.objects.filter(order=order).first()
+            if pay:
+                pay.status = Payment.Status.CAPTURED
+                pay.gateway_order_id = rzp_order_id
+                pay.gateway_payment_id = rzp_payment_id
+                pay.verified_at = timezone.now()
+                pay.save(update_fields=["status", "gateway_order_id", "gateway_payment_id", "verified_at", "updated_at"])
+
+            OrderStatusHistory.objects.create(
+                order=order,
+                from_status=old_status,
+                to_status=Order.Status.CONFIRMED,
+                changed_by=request.user,
+                note=f"Razorpay payment verified ({rzp_payment_id})",
+            )
+
+        return Response({"order": _serialize_order(order)}, status=status.HTTP_200_OK)
 
 
 class ShopOrderDetailView(APIView):
@@ -657,5 +768,171 @@ class ShopOrderInvoiceView(APIView):
                     ),
                     "order": _serialize_order(order),
                 }
+            }
+        )
+
+
+class ShopOrderTrackingView(APIView):
+    """Buyer-safe live shipment & rider GPS tracking endpoint."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request, order_id: str):
+        order = _find_order_for_user(request.user, order_id)
+        if not order:
+            return Response({"message": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
+        shipment = Shipment.objects.prefetch_related("events").filter(order=order).first()
+        return Response(
+            {
+                "orderId": order.order_number,
+                "orderStatus": order.status,
+                "delivered": order.status == Order.Status.DELIVERED or Boolean(shipment and shipment.delivered_at),
+                "shipment": serialize_shipment(shipment),
+                "config": get_logistics_config(),
+            }
+        )
+
+
+def Boolean(v) -> bool:
+    return bool(v)
+
+
+class RiderDetailView(APIView):
+    """Token-authenticated Delivery Partner Portal data."""
+
+    authentication_classes = []
+    permission_classes = []
+
+    def get(self, request, token: str):
+        shipment = Shipment.objects.select_related("order").prefetch_related("events", "order__items").filter(rider_token=token).first()
+        if not shipment:
+            return Response({"message": "Invalid or expired rider delivery link."}, status=status.HTTP_404_NOT_FOUND)
+        order = shipment.order
+        ship = order.shipping_address or {}
+        return Response(
+            {
+                "shipment": serialize_shipment(shipment),
+                "order": {
+                    "id": order.order_number,
+                    "status": order.status.replace("_", " ").title(),
+                    "statusCode": order.status,
+                    "paymentMethod": order.payment_method.upper(),
+                    "paymentStatus": order.payment_status,
+                    "paymentSummary": order.payment_summary,
+                    "total": float(order.total),
+                    "isCod": order.payment_method == Order.PaymentMethod.COD or order.payment_status == Order.PaymentStatus.COD_PENDING,
+                    "customerName": f"{ship.get('first_name') or order.customer_name} {ship.get('last_name') or ''}".strip(),
+                    "phone": ship.get("phone") or order.customer_phone or "",
+                    "shipping": {
+                        "address": ship.get("street") or "",
+                        "city": ship.get("city") or "",
+                        "state": ship.get("state") or "",
+                        "pinCode": ship.get("pin_code") or "",
+                    },
+                    "items": [
+                        {"name": it.name, "quantity": it.quantity, "lineTotal": float(it.line_total)}
+                        for it in order.items.all()
+                    ],
+                },
+            }
+        )
+
+
+class RiderLocationView(APIView):
+    """Lightweight live GPS ping endpoint (auto GPS or demo drag/click/search)."""
+
+    authentication_classes = []
+    permission_classes = []
+
+    def post(self, request, token: str):
+        shipment = Shipment.objects.filter(rider_token=token).first()
+        if not shipment:
+            return Response({"message": "Invalid or expired rider delivery link."}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            lat = float(request.data.get("lat"))
+            lng = float(request.data.get("lng"))
+        except (TypeError, ValueError):
+            return Response({"message": "Valid GPS lat and lng coordinates are required."}, status=status.HTTP_400_BAD_REQUEST)
+        if not (-90 <= lat <= 90 and -180 <= lng <= 180):
+            return Response({"message": "GPS coordinates out of range."}, status=status.HTTP_400_BAD_REQUEST)
+
+        loc = str(request.data.get("location") or "").strip()
+        shipment.last_lat = lat
+        shipment.last_lng = lng
+        if loc:
+            shipment.current_location = loc
+        shipment.save(update_fields=["last_lat", "last_lng", "current_location", "updated_at"])
+        return Response({"ok": True, "lat": lat, "lng": lng, "currentLocation": shipment.current_location})
+
+
+class RiderUpdateView(APIView):
+    """Instant one-tap delivery status update + always-visible COD Paid / Not Paid toggle."""
+
+    authentication_classes = []
+    permission_classes = []
+
+    def post(self, request, token: str):
+        shipment = Shipment.objects.select_related("order").filter(rider_token=token).first()
+        if not shipment:
+            return Response({"message": "Invalid or expired rider delivery link."}, status=status.HTTP_404_NOT_FOUND)
+        order = shipment.order
+
+        raw_status = str(request.data.get("status") or shipment.current_status or "In Transit").strip()
+        location = str(request.data.get("location") or shipment.current_location or "").strip()
+        note = str(request.data.get("note") or "").strip()
+        cod_decision = request.data.get("codDecision")  # "paid" | "not_paid" | None
+        lat = request.data.get("lat")
+        lng = request.data.get("lng")
+
+        event_desc = note or f"Updated by rider ({shipment.courier_name}): {raw_status}"
+        is_cod = order.payment_method == Order.PaymentMethod.COD or order.payment_status == Order.PaymentStatus.COD_PENDING
+
+        if is_cod and cod_decision == "paid":
+            order.payment_status = Order.PaymentStatus.PAID
+            order.save(update_fields=["payment_status", "updated_at"])
+            pay = Payment.objects.filter(order=order).first()
+            if pay:
+                pay.status = Payment.Status.CAPTURED
+                pay.verified_at = timezone.now()
+                pay.save(update_fields=["status", "verified_at", "updated_at"])
+            event_desc = f"COD Paid · {note}" if note else f"COD payment of ₹{float(order.total):,.0f} collected by rider ({shipment.courier_name})"
+        elif is_cod and cod_decision == "not_paid":
+            order.payment_status = Order.PaymentStatus.REJECTED
+            order.save(update_fields=["payment_status", "updated_at"])
+            pay = Payment.objects.filter(order=order).first()
+            if pay:
+                pay.status = Payment.Status.REJECTED
+                pay.save(update_fields=["status", "updated_at"])
+            event_desc = f"COD Not Paid / Refused · {note}" if note else "Customer did not pay / refused COD delivery"
+
+        add_shipment_event(
+            shipment,
+            status="Exception" if cod_decision == "not_paid" else raw_status,
+            location=location,
+            description=event_desc,
+            lat=float(lat) if lat is not None else None,
+            lng=float(lng) if lng is not None else None,
+            source="rider",
+        )
+        order.refresh_from_db()
+        shipment.refresh_from_db()
+        return Response(
+            {
+                "message": (
+                    "COD marked as Paid and delivery updated."
+                    if cod_decision == "paid"
+                    else "Order marked as Not Paid / Refused."
+                    if cod_decision == "not_paid"
+                    else f"Delivery status updated to {raw_status}."
+                ),
+                "shipment": serialize_shipment(shipment),
+                "order": {
+                    "id": order.order_number,
+                    "status": order.status.replace("_", " ").title(),
+                    "statusCode": order.status,
+                    "paymentStatus": order.payment_status,
+                    "total": float(order.total),
+                    "isCod": is_cod,
+                },
             }
         )

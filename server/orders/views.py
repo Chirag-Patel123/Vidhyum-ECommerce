@@ -18,7 +18,15 @@ from rbac.audit import log_audit_event
 from rbac.models import AuditLog
 from rbac.permissions import HasPermission
 
-from .models import Invoice, Order, OrderItem, OrderStatusHistory, Payment
+from .logistics import (
+    add_shipment_event,
+    create_shiprocket_order,
+    get_logistics_config,
+    mark_shipment_delivered_from_order,
+    serialize_shipment,
+    sync_shipment_tracking,
+)
+from .models import Invoice, Order, OrderItem, OrderStatusHistory, Payment, Shipment, ShipmentEvent
 from .serializers import (
     InvoiceSerializer,
     OrderSerializer,
@@ -56,8 +64,8 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         qs = (
-            Order.objects.select_related("user", "invoice")
-            .prefetch_related("items", "status_history__changed_by", "payments__verified_by")
+            Order.objects.select_related("user", "invoice", "shipment")
+            .prefetch_related("items", "status_history__changed_by", "payments__verified_by", "shipment__events")
             .all()
         )
         user = self.request.user
@@ -112,6 +120,8 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                 Order.Status.DELIVERED,
             }:
                 _ensure_invoice(order)
+            if new_status == Order.Status.DELIVERED:
+                mark_shipment_delivered_from_order(order)
 
         log_audit_event(
             actor=request.user,
@@ -398,3 +408,171 @@ class SalesAnalyticsView(APIView):
             },
             status=status.HTTP_200_OK,
         )
+
+
+class LogisticsStatusView(APIView):
+    """Returns Shiprocket / Ship24 configuration status (no secrets exposed)."""
+
+    permission_classes = [HasPermission("orders.view")]
+
+    def get(self, request):
+        return Response(get_logistics_config(), status=status.HTTP_200_OK)
+
+
+class OrderShipmentView(APIView):
+    """Assign Shiprocket or Ship24 shipment/AWB to an order (optionally creating a Shiprocket order)."""
+
+    permission_classes = [HasPermission("orders.manage")]
+
+    def post(self, request, pk: int):
+        order = Order.objects.prefetch_related("items").filter(pk=pk).first()
+        if not order:
+            return Response({"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        provider = str(request.data.get("provider") or "shiprocket").strip().lower()
+        if provider not in {Shipment.Provider.SHIPROCKET, Shipment.Provider.SHIP24}:
+            return Response(
+                {"detail": "Provider must be 'shiprocket' or 'ship24'."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        courier_name = str(request.data.get("courierName") or ("Shiprocket Courier" if provider == "shiprocket" else "Ship24 Tracked Courier")).strip()
+        awb_number = str(request.data.get("awbNumber") or "").strip().upper()
+        tracking_url = str(request.data.get("trackingUrl") or "").strip()
+        current_location = str(request.data.get("currentLocation") or "Dispatch Warehouse").strip()
+        create_in_sr = bool(request.data.get("createShiprocketOrder"))
+
+        sr_order_id = ""
+        sr_shipment_id = ""
+        if provider == Shipment.Provider.SHIPROCKET and create_in_sr:
+            try:
+                sr_res = create_shiprocket_order(order)
+                sr_order_id = sr_res.get("shiprocket_order_id", "")
+                sr_shipment_id = sr_res.get("shiprocket_shipment_id", "")
+                awb_number = sr_res.get("awb_number") or awb_number
+                courier_name = sr_res.get("courier_name") or courier_name
+            except Exception as exc:
+                return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not awb_number and not sr_order_id:
+            return Response(
+                {"detail": "Enter an AWB / tracking number, or click Create Shiprocket Order once credentials are set in server/.env."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        shipment, created = Shipment.objects.get_or_create(
+            order=order,
+            defaults={
+                "provider": provider,
+                "courier_name": courier_name,
+                "awb_number": awb_number,
+                "shiprocket_order_id": sr_order_id,
+                "shiprocket_shipment_id": sr_shipment_id,
+                "tracking_url": tracking_url,
+                "current_status": "Label Created",
+                "current_location": current_location,
+                "estimated_delivery": order.estimated_delivery,
+            },
+        )
+        if not created:
+            shipment.provider = provider
+            shipment.courier_name = courier_name
+            if awb_number:
+                shipment.awb_number = awb_number
+            if sr_order_id:
+                shipment.shiprocket_order_id = sr_order_id
+            if sr_shipment_id:
+                shipment.shiprocket_shipment_id = sr_shipment_id
+            if tracking_url:
+                shipment.tracking_url = tracking_url
+            if current_location:
+                shipment.current_location = current_location
+            shipment.save()
+        else:
+            ShipmentEvent.objects.create(
+                shipment=shipment,
+                status="Label Created",
+                location=current_location,
+                description=f"Shipment assigned via {provider.upper()} ({courier_name}" + (f" · AWB: {awb_number}" if awb_number else "") + ")",
+                event_time=timezone.now(),
+                source=provider,
+            )
+
+        return Response(
+            {
+                "shipment": serialize_shipment(shipment),
+                "message": f"Shipment saved via {provider.upper()}" + (f" (AWB: {shipment.awb_number})." if shipment.awb_number else "."),
+            },
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class OrderTrackingSyncView(APIView):
+    """Fetch latest live courier events from Shiprocket or Ship24."""
+
+    permission_classes = [HasPermission("orders.manage")]
+
+    def post(self, request, pk: int):
+        order = Order.objects.filter(pk=pk).first()
+        if not order:
+            return Response({"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
+        shipment = Shipment.objects.filter(order=order).first()
+        if not shipment:
+            return Response({"detail": "Assign a Shiprocket or Ship24 shipment first."}, status=status.HTTP_404_NOT_FOUND)
+        try:
+            result = sync_shipment_tracking(shipment)
+        except Exception as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        for evt in reversed(result.get("events") or []):
+            add_shipment_event(
+                shipment,
+                status=evt.get("status") or "In Transit",
+                location=evt.get("location") or "",
+                description=evt.get("description") or evt.get("status") or "Carrier update",
+                event_time=evt.get("event_time"),
+                source=result["provider"],
+                tracking_url=result.get("tracking_url") or "",
+                actor=request.user,
+            )
+        shipment.refresh_from_db()
+        return Response(
+            {
+                "shipment": serialize_shipment(shipment),
+                "synced": len(result.get("events") or []),
+                "message": f"Synced {len(result.get('events') or [])} event(s) from {result['provider'].upper()}.",
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
+class LogisticsWebhookView(APIView):
+    """Inbound carrier webhook for Shiprocket / Ship24 updates."""
+
+    authentication_classes = []
+    permission_classes = []
+
+    def post(self, request):
+        import os
+
+        secret = (os.getenv("LOGISTICS_WEBHOOK_SECRET") or "").strip()
+        if not secret:
+            return Response({"detail": "LOGISTICS_WEBHOOK_SECRET is not configured."}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        provided = str(request.headers.get("x-logistics-secret") or request.query_params.get("secret") or "")
+        if provided != secret:
+            return Response({"detail": "Invalid logistics webhook secret."}, status=status.HTTP_401_UNAUTHORIZED)
+
+        awb = str(request.data.get("awb") or request.data.get("awbNumber") or request.data.get("trackingNumber") or "").strip()
+        shipment = Shipment.objects.select_related("order").filter(awb_number__iexact=awb).first()
+        if not shipment:
+            return Response({"detail": f"Shipment AWB {awb} not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        add_shipment_event(
+            shipment,
+            status=str(request.data.get("current_status") or request.data.get("status") or "In Transit"),
+            location=str(request.data.get("location") or ""),
+            description=str(request.data.get("description") or request.data.get("current_status") or "Carrier webhook update"),
+            event_time=request.data.get("eventTime") or request.data.get("current_timestamp"),
+            source="webhook",
+        )
+        return Response({"received": True, "shipment": serialize_shipment(shipment)}, status=status.HTTP_200_OK)
