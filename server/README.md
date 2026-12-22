@@ -7,7 +7,7 @@ and gives it to the React app through an API.
 orders all live in a single PostgreSQL database. Frappe is used only for sending
 OTP emails, calendar, issues and to-dos.
 
-- API: `http://localhost:8000/api/v1/`
+- API: `http://localhost:8080/api/v1/`
 - Admin panel (to look at your data): `http://localhost:8000/admin/`
 
 ---

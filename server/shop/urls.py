@@ -3,6 +3,8 @@ from __future__ import annotations
 from django.urls import path
 
 from .views import (
+    AdminQuoteDetailView,
+    AdminQuotesView,
     RiderDetailView,
     RiderLocationView,
     RiderUpdateView,
@@ -21,6 +23,7 @@ from .views import (
     ShopProductTiersView,
     ShopProductsView,
     ShopProfileView,
+    ShopQuotesView,
     ShopRegisterView,
 )
 
@@ -41,6 +44,9 @@ urlpatterns = [
     path("orders/<str:order_id>/invoice", ShopOrderInvoiceView.as_view(), name="shop-order-invoice"),
     path("orders/<str:order_id>/tracking", ShopOrderTrackingView.as_view(), name="shop-order-tracking"),
     path("orders/<str:order_id>/feedback", ShopOrderFeedbackView.as_view(), name="shop-order-feedback"),
+    path("quotes", ShopQuotesView.as_view(), name="shop-quotes"),
+    path("admin/quotes", AdminQuotesView.as_view(), name="admin-quotes"),
+    path("admin/quotes/<int:pk>", AdminQuoteDetailView.as_view(), name="admin-quote-detail"),
     path("rider/<str:token>", RiderDetailView.as_view(), name="rider-detail"),
     path("rider/<str:token>/location", RiderLocationView.as_view(), name="rider-location"),
     path("rider/<str:token>/update", RiderUpdateView.as_view(), name="rider-update"),

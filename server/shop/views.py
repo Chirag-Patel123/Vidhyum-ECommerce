@@ -31,7 +31,10 @@ from core.models import CompanyProfile
 from inventory.models import StockLevel, StockMovement, Warehouse
 from orders.logistics import add_shipment_event, get_logistics_config, serialize_shipment
 from orders.models import Address, Invoice, Order, OrderItem, OrderStatusHistory, Payment, Shipment
+from orders.views import _ensure_invoice
 from rbac.models import Role
+
+from .models import QuoteRequest
 
 User = get_user_model()
 
@@ -477,6 +480,9 @@ class ShopOrdersView(APIView):
         elif payment_method == Order.PaymentMethod.PURCHASE_ORDER:
             order_status = Order.Status.PENDING_PO_APPROVAL
             payment_status = Order.PaymentStatus.PO_PENDING
+        elif payment_method == Order.PaymentMethod.RAZORPAY:
+            order_status = Order.Status.PENDING_PAYMENT
+            payment_status = Order.PaymentStatus.PENDING_VERIFICATION
         else:
             order_status = Order.Status.AWAITING_VERIFICATION
             payment_status = Order.PaymentStatus.PENDING_VERIFICATION
@@ -736,6 +742,7 @@ class ShopOrderPayView(APIView):
                 changed_by=request.user,
                 note=f"Razorpay payment verified ({rzp_payment_id})",
             )
+            _ensure_invoice(order)
 
         return Response({"order": _serialize_order(order)}, status=status.HTTP_200_OK)
 
@@ -982,3 +989,189 @@ class RiderUpdateView(APIView):
                 },
             }
         )
+
+
+def _serialize_quote(q: QuoteRequest) -> dict:
+    return {
+        "id": q.id,
+        "name": q.name,
+        "company": q.company,
+        "email": q.email,
+        "phone": q.phone,
+        "part_number": q.part_number,
+        "product_sku": q.product.sku if q.product_id else "",
+        "product_name": q.product.name if q.product_id else "",
+        "quantity": q.quantity,
+        "required_by": (
+            q.required_by.isoformat()
+            if hasattr(q.required_by, "isoformat")
+            else str(q.required_by)
+        ) if q.required_by else None,
+        "specifications": q.specifications,
+        "attachment_url": q.attachment_url,
+        "status": q.status,
+        "internal_notes": q.internal_notes,
+        "created_at": q.created_at.isoformat() if q.created_at else None,
+        "updated_at": q.updated_at.isoformat() if q.updated_at else None,
+    }
+
+
+def _push_quote_to_frappe(quote_id: int) -> tuple[dict | None, str | None]:
+    q = QuoteRequest.objects.select_related("product").filter(pk=quote_id).first()
+    if not q:
+        return None, "Quote not found."
+    try:
+        from accounts.frappe_client import create_frappe_rfq
+
+        return create_frappe_rfq(q)
+    except Exception as exc:
+        return None, str(exc)
+
+
+class ShopQuotesView(APIView):
+    """Public endpoint for buyers/guests to submit a Request for Quotation (RFQ),
+    and for logged-in buyers to view their past quote requests."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        if not request.user or not request.user.is_authenticated:
+            return Response({"quotes": []})
+        qs = QuoteRequest.objects.select_related("product").filter(
+            Q(user=request.user) | Q(email__iexact=request.user.email)
+        )
+        return Response({"quotes": [_serialize_quote(q) for q in qs[:50]]})
+
+    def post(self, request):
+        data = request.data or {}
+        name = str(data.get("name") or "").strip()
+        company = str(data.get("company") or "").strip()
+        email = str(data.get("email") or "").strip()
+        phone = str(data.get("phone") or "").strip()
+        part_number = str(data.get("partNumber") or data.get("part_number") or "").strip()
+        try:
+            quantity = int(data.get("quantity") or 0)
+        except (TypeError, ValueError):
+            quantity = 0
+
+        if not (name and company and email and phone and part_number and quantity >= 1):
+            return Response(
+                {"message": "Please fill in all required fields with a valid quantity."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        required_by = str(data.get("requiredBy") or data.get("required_by") or "").strip() or None
+        specifications = str(data.get("specifications") or "").strip()
+        product = Product.objects.filter(sku__iexact=part_number).first()
+
+        quote = QuoteRequest.objects.create(
+            user=request.user if request.user and request.user.is_authenticated else None,
+            name=name,
+            company=company,
+            email=email,
+            phone=phone,
+            product=product,
+            part_number=part_number,
+            quantity=quantity,
+            required_by=required_by,
+            specifications=specifications,
+        )
+
+        # Async push to Frappe desk as an Issue
+        threading.Thread(target=_push_quote_to_frappe, args=(quote.pk,), daemon=True).start()
+
+        return Response(
+            {"quote": _serialize_quote(quote), "message": "Quote request submitted."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class AdminQuotesView(APIView):
+    """Staff/Admin list of buyer Quote Requests (RFQs)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        qs = QuoteRequest.objects.select_related("product", "user", "assigned_to").all()
+        st = (request.query_params.get("status") or "").strip()
+        if st:
+            qs = qs.filter(status=st)
+        return Response({"quotes": [_serialize_quote(q) for q in qs[:200]]})
+
+
+class AdminQuoteDetailView(APIView):
+    """Staff/Admin update status/notes or sync a Quote Request to Frappe."""
+
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, pk: int):
+        quote = QuoteRequest.objects.select_related("product").filter(pk=pk).first()
+        if not quote:
+            return Response({"message": "Quote request not found."}, status=status.HTTP_404_NOT_FOUND)
+        fields = ["updated_at"]
+        decision = str(request.data.get("decision") or "").strip().lower()
+        reason = str(request.data.get("reason") or "").strip()
+
+        if decision == "approve":
+            quote.status = QuoteRequest.Status.QUOTED
+            fields.append("status")
+            note = f"Approved: {reason}" if reason else "Approved"
+            quote.internal_notes = f"{quote.internal_notes}\n{note}".strip() if quote.internal_notes else note
+            fields.append("internal_notes")
+            quote.save(update_fields=fields)
+
+            def _add_calendar_event(q_id: int) -> None:
+                try:
+                    from datetime import date
+                    from accounts.frappe_client import create_frappe_event
+
+                    q = QuoteRequest.objects.filter(pk=q_id).first()
+                    if not q:
+                        return
+                    ev_date = (
+                        q.required_by.isoformat()
+                        if hasattr(q.required_by, "isoformat")
+                        else str(q.required_by)
+                    ) if q.required_by else date.today().isoformat()
+                    desc_parts = [f"Company: {q.company}", f"Item: {q.part_number} x {q.quantity}"]
+                    if reason:
+                        desc_parts.append(f"Note: {reason}")
+                    elif q.specifications:
+                        desc_parts.append(f"Specs: {q.specifications}")
+                    create_frappe_event(
+                        subject=f"RFQ #{q.pk} Accepted: {q.part_number} x {q.quantity}",
+                        starts_on=f"{ev_date} 09:00:00",
+                        ends_on=f"{ev_date} 10:00:00",
+                        description="\n".join(desc_parts),
+                    )
+                except Exception:
+                    pass
+
+            threading.Thread(target=_add_calendar_event, args=(quote.pk,), daemon=True).start()
+            return Response({"quote": _serialize_quote(quote), "message": "Quote approved and added to calendar."})
+
+        if decision == "reject":
+            quote.status = QuoteRequest.Status.CLOSED
+            fields.append("status")
+            note = f"Rejected: {reason}" if reason else "Rejected"
+            quote.internal_notes = f"{quote.internal_notes}\n{note}".strip() if quote.internal_notes else note
+            fields.append("internal_notes")
+            quote.save(update_fields=fields)
+            return Response({"quote": _serialize_quote(quote), "message": "Quote rejected."})
+
+        if "status" in request.data:
+            new_st = str(request.data.get("status") or "").strip()
+            if new_st in {c[0] for c in QuoteRequest.Status.choices}:
+                quote.status = new_st
+                fields.append("status")
+        if "internal_notes" in request.data:
+            quote.internal_notes = str(request.data.get("internal_notes") or "")
+            fields.append("internal_notes")
+        quote.save(update_fields=fields)
+        return Response({"quote": _serialize_quote(quote)})
+
+    def post(self, request, pk: int):
+        res, err = _push_quote_to_frappe(pk)
+        if err:
+            return Response({"message": f"Frappe sync failed: {err}"}, status=status.HTTP_502_BAD_GATEWAY)
+        return Response({"message": "Quote synced to Frappe Issue.", "frappe": res})

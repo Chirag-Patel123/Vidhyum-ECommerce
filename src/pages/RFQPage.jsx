@@ -1,20 +1,97 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Header } from "../components/layout/Header";
 import { Footer } from "../components/layout/Footer";
 import { Button } from "../components/ui/button";
 import { Input } from "../components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
 import { FileText, Upload } from "lucide-react";
+import { api, tokenStore } from "@/lib/api";
+
+const initialForm = {
+  name: "",
+  company: "",
+  email: "",
+  phone: "",
+  partNumber: "",
+  quantity: "",
+  requiredBy: "",
+  specifications: "",
+};
+
+const STATUS_LABEL = {
+  new: "New",
+  in_progress: "In Progress",
+  quoted: "Quote Sent",
+  closed: "Closed",
+};
+
+const STATUS_VARIANT = {
+  new: "secondary",
+  in_progress: "default",
+  quoted: "default",
+  closed: "outline",
+};
 
 export default function RFQPage() {
+  const [form, setForm] = useState(initialForm);
+  const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [history, setHistory] = useState([]);
+  const [loadingHistory, setLoadingHistory] = useState(false);
 
-  const handleSubmit = (e) => {
+  const loadHistory = useCallback(async () => {
+    if (!tokenStore.get()) return;
+    setLoadingHistory(true);
+    try {
+      const data = await api("/quotes", { auth: true });
+      setHistory(data.quotes || []);
+    } catch {
+      setHistory([]);
+    } finally {
+      setLoadingHistory(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadHistory();
+  }, [loadHistory]);
+
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    setSubmitted(true);
-    toast({ title: "Quote Request Submitted", description: "Our team will get back to you within 24 hours." });
+    setSubmitting(true);
+    try {
+      await api("/quotes", {
+        method: "POST",
+        body: {
+          name: form.name,
+          company: form.company,
+          email: form.email,
+          phone: form.phone,
+          partNumber: form.partNumber,
+          quantity: Number(form.quantity),
+          requiredBy: form.requiredBy || null,
+          specifications: form.specifications,
+        },
+        auth: true,
+      });
+      setSubmitted(true);
+      setForm(initialForm);
+      loadHistory();
+      toast({ title: "Quote Request Submitted", description: "Our team will get back to you within 24 hours." });
+    } catch (err) {
+      toast({
+        title: "Submission Failed",
+        description: err.message || "Could not submit your quote request. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   if (submitted) {
@@ -42,17 +119,17 @@ export default function RFQPage() {
 
           <form onSubmit={handleSubmit} className="space-y-6 rounded-lg border bg-card p-6">
             <div className="grid gap-4 md:grid-cols-2">
-              <div><Label>Name *</Label><Input required placeholder="Your name" /></div>
-              <div><Label>Company Name *</Label><Input required placeholder="Company name" /></div>
-              <div><Label>Email *</Label><Input required type="email" placeholder="Email address" /></div>
-              <div><Label>Phone *</Label><Input required placeholder="Phone number" /></div>
+              <div><Label>Name *</Label><Input required value={form.name} onChange={set("name")} placeholder="Your name" /></div>
+              <div><Label>Company Name *</Label><Input required value={form.company} onChange={set("company")} placeholder="Company name" /></div>
+              <div><Label>Email *</Label><Input required type="email" value={form.email} onChange={set("email")} placeholder="Email address" /></div>
+              <div><Label>Phone *</Label><Input required value={form.phone} onChange={set("phone")} placeholder="Phone number" /></div>
             </div>
-            <div><Label>Product Name / Part Number *</Label><Input required placeholder="e.g., LC1D09, 3RT2015" /></div>
+            <div><Label>Product Name / Part Number *</Label><Input required value={form.partNumber} onChange={set("partNumber")} placeholder="e.g., LC1D09, 3RT2015" /></div>
             <div className="grid gap-4 md:grid-cols-2">
-              <div><Label>Quantity *</Label><Input required type="number" min={1} placeholder="Required quantity" /></div>
-              <div><Label>Required Delivery Date</Label><Input type="date" /></div>
+              <div><Label>Quantity *</Label><Input required type="number" min={1} value={form.quantity} onChange={set("quantity")} placeholder="Required quantity" /></div>
+              <div><Label>Required Delivery Date</Label><Input type="date" value={form.requiredBy} onChange={set("requiredBy")} /></div>
             </div>
-            <div><Label>Specifications / Additional Details</Label><Textarea placeholder="Any specific requirements, voltage, current rating, etc." rows={4} /></div>
+            <div><Label>Specifications / Additional Details</Label><Textarea value={form.specifications} onChange={set("specifications")} placeholder="Any specific requirements, voltage, current rating, etc." rows={4} /></div>
             <div>
               <Label>Upload Datasheet or Specification File</Label>
               <div className="mt-2 flex items-center justify-center rounded-lg border-2 border-dashed p-8">
@@ -63,8 +140,41 @@ export default function RFQPage() {
                 </div>
               </div>
             </div>
-            <Button type="submit" size="lg" className="w-full">Submit Quote Request</Button>
+            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
+              {submitting ? "Submitting..." : "Submit Quote Request"}
+            </Button>
           </form>
+
+          {tokenStore.get() && (
+            <div className="mt-10">
+              <h2 className="mb-4 text-xl font-bold">My Quote Requests</h2>
+              {loadingHistory ? (
+                <p className="text-sm text-muted-foreground">Loading your past quotes...</p>
+              ) : history.length === 0 ? (
+                <p className="text-sm text-muted-foreground">You haven't submitted any quote requests yet.</p>
+              ) : (
+                <div className="space-y-3">
+                  {history.map((q) => (
+                    <div key={q.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+                      <div>
+                        <p className="font-semibold">
+                          RFQ #{q.id} · {q.part_number}
+                        </p>
+                        <p className="text-sm text-muted-foreground">
+                          Qty: {q.quantity}
+                          {q.required_by ? ` · Required by ${q.required_by}` : ""}
+                          {q.created_at ? ` · Submitted ${new Date(q.created_at).toLocaleDateString("en-IN")}` : ""}
+                        </p>
+                      </div>
+                      <Badge variant={STATUS_VARIANT[q.status] || "secondary"}>
+                        {STATUS_LABEL[q.status] || q.status}
+                      </Badge>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
         </div>
       </div>
       <Footer />

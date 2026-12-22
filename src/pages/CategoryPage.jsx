@@ -5,16 +5,17 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductFilters } from "@/components/product/ProductFilters";
-import { getProductsByCategory, categories } from "@/data/products";
+import { getProductsByCategory, categories, useLiveProducts } from "@/data/products";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 
 const ITEMS_PER_PAGE = 12;
 
 export default function CategoryPage() {
+  const liveVersion = useLiveProducts();
   const { slug } = useParams();
   const category = categories.find((c) => c.slug === slug);
-  const allProducts = useMemo(() => getProductsByCategory(slug || ""), [slug]);
+  const allProducts = useMemo(() => getProductsByCategory(slug || ""), [slug, liveVersion]);
   const maxPrice = Math.max(...allProducts.map((p) => p.price), 1);
 
   const defaultFilters = useMemo(

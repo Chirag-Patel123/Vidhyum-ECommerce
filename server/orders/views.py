@@ -105,7 +105,46 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
         old_status = order.status
         with transaction.atomic():
             order.status = new_status
-            order.save(update_fields=["status", "updated_at"])
+            update_fields = ["status", "updated_at"]
+
+            if new_status in {
+                Order.Status.CONFIRMED,
+                Order.Status.PROCESSING,
+                Order.Status.PACKED,
+                Order.Status.IN_TRANSIT,
+                Order.Status.DELIVERED,
+            }:
+                if order.payment_status != Order.PaymentStatus.PAID:
+                    order.payment_status = Order.PaymentStatus.PAID
+                    update_fields.append("payment_status")
+                Payment.objects.filter(order=order, status=Payment.Status.PENDING).update(
+                    status=Payment.Status.CAPTURED,
+                    verified_at=timezone.now(),
+                    verified_by=request.user,
+                    updated_at=timezone.now(),
+                )
+            elif new_status == Order.Status.PAYMENT_REJECTED:
+                if order.payment_status != Order.PaymentStatus.REJECTED:
+                    order.payment_status = Order.PaymentStatus.REJECTED
+                    update_fields.append("payment_status")
+                Payment.objects.filter(order=order, status=Payment.Status.PENDING).update(
+                    status=Payment.Status.REJECTED,
+                    verified_at=timezone.now(),
+                    verified_by=request.user,
+                    updated_at=timezone.now(),
+                )
+            elif new_status == Order.Status.AWAITING_VERIFICATION:
+                if order.payment_status != Order.PaymentStatus.PENDING_VERIFICATION:
+                    order.payment_status = Order.PaymentStatus.PENDING_VERIFICATION
+                    update_fields.append("payment_status")
+                Payment.objects.filter(order=order).update(
+                    status=Payment.Status.PENDING,
+                    verified_at=None,
+                    verified_by=None,
+                    updated_at=timezone.now(),
+                )
+
+            order.save(update_fields=update_fields)
             OrderStatusHistory.objects.create(
                 order=order,
                 from_status=old_status,
@@ -139,8 +178,60 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                 category=InAppNotification.CATEGORY_SYSTEM,
                 title=f"Order {order.order_number} Updated",
                 message=f"Your order status changed to {new_status.replace('_', ' ').title()}.",
-                link="/vidhyum-orders",
+                link="/orders",
             )
+        frappe_status_map = {
+            Order.Status.DELIVERED: "Closed",
+            Order.Status.CANCELLED: "Closed",
+            Order.Status.PAYMENT_REJECTED: "On Hold",
+        }
+        target_frappe_status = frappe_status_map.get(new_status)
+        if target_frappe_status:
+            import threading
+
+            def _update_frappe_status(order_num: str, target_st: str) -> None:
+                try:
+                    from accounts.frappe_client import update_frappe_sales_order_status
+
+                    update_frappe_sales_order_status(order_num, target_st)
+                except Exception:
+                    pass
+
+            threading.Thread(
+                target=_update_frappe_status,
+                args=(order.order_number, target_frappe_status),
+                daemon=True,
+            ).start()
+        if new_status in {
+            Order.Status.CONFIRMED,
+            Order.Status.PROCESSING,
+            Order.Status.PACKED,
+            Order.Status.IN_TRANSIT,
+            Order.Status.DELIVERED,
+        }:
+            import threading
+
+            def _sync_shiprocket(order_pk: int) -> None:
+                try:
+                    o = Order.objects.filter(pk=order_pk).first()
+                    if not o:
+                        return
+                    s, _ = Shipment.objects.get_or_create(order=o, defaults={"provider": "shiprocket"})
+                    if s.shiprocket_order_id:
+                        return
+                    sr_res = create_shiprocket_order(o)
+                    s.provider = "shiprocket"
+                    s.shiprocket_order_id = sr_res["shiprocket_order_id"]
+                    s.shiprocket_shipment_id = sr_res["shiprocket_shipment_id"]
+                    if sr_res.get("awb_number"):
+                        s.awb_number = sr_res["awb_number"]
+                    if sr_res.get("courier_name"):
+                        s.courier_name = sr_res["courier_name"]
+                    s.save()
+                except Exception:
+                    pass
+
+            threading.Thread(target=_sync_shiprocket, args=(order.pk,), daemon=True).start()
         order = self.get_queryset().get(pk=order.pk)
         return Response(self.get_serializer(order).data, status=status.HTTP_200_OK)
 
@@ -235,8 +326,9 @@ class PaymentVerifyView(APIView):
                     Order.Status.AWAITING_VERIFICATION,
                     Order.Status.PENDING_PO_APPROVAL,
                     Order.Status.PAYMENT_REJECTED,
+                    Order.Status.CONFIRMED,
                 }:
-                    order.status = Order.Status.CONFIRMED
+                    order.status = Order.Status.IN_TRANSIT
                 _ensure_invoice(order)
                 audit_action = AuditLog.ACTION_PAYMENT_VERIFIED
             else:
@@ -271,8 +363,30 @@ class PaymentVerifyView(APIView):
                 category=InAppNotification.CATEGORY_SYSTEM,
                 title=f"Payment {'Approved' if decision == 'approve' else 'Rejected'}",
                 message=f"Payment for order {order.order_number} (₹{payment.amount}) was {decision}d.",
-                link="/vidhyum-orders",
+                link="/orders",
             )
+        import threading
+
+        if decision == "approve":
+            def _submit_in_frappe(order_num: str) -> None:
+                try:
+                    from accounts.frappe_client import submit_frappe_sales_order
+
+                    submit_frappe_sales_order(order_num)
+                except Exception:
+                    pass
+
+            threading.Thread(target=_submit_in_frappe, args=(order.order_number,), daemon=True).start()
+        else:
+            def _hold_in_frappe(order_num: str) -> None:
+                try:
+                    from accounts.frappe_client import update_frappe_sales_order_status
+
+                    update_frappe_sales_order_status(order_num, "On Hold")
+                except Exception:
+                    pass
+
+            threading.Thread(target=_hold_in_frappe, args=(order.order_number,), daemon=True).start()
         payment.refresh_from_db()
         return Response(PaymentSerializer(payment).data, status=status.HTTP_200_OK)
 

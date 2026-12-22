@@ -3,6 +3,7 @@ import {
   IconBuildingWarehouse,
   IconCalendar,
   IconCurrencyRupee,
+  IconFileDescription,
   IconHistory,
   IconLayoutDashboard,
   IconPackages,
@@ -69,6 +70,13 @@ const Menuitems = [
     icon: IconCurrencyRupee,
     href: "/finance",
     permission: "finance.view",
+  },
+  {
+    id: "quotes",
+    title: "Quotes / RFQ",
+    icon: IconFileDescription,
+    href: "/quotes",
+    permission: null,
   },
   {
     navlabel: true,
