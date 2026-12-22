@@ -252,6 +252,37 @@ def create_shiprocket_order(order: Order, pickup_location: str | None = None) ->
     }
 
 
+def assign_shiprocket_awb(shipment: Shipment, courier_id: int | None = None) -> dict[str, Any]:
+    """Step 2 in Shiprocket: assign a courier & auto-generate a real AWB/tracking number.
+    Requires Domestic KYC + wallet balance in Shiprocket.
+    """
+    if not shipment.shiprocket_shipment_id:
+        raise RuntimeError("Create the Shiprocket order first so a shipment_id exists.")
+    token = get_shiprocket_token()
+    payload: dict[str, Any] = {"shipment_id": int(shipment.shiprocket_shipment_id)}
+    if courier_id:
+        payload["courier_id"] = int(courier_id)
+    resp = requests.post(
+        "https://apiv2.shiprocket.in/v1/external/courier/assign/awb",
+        headers={"Authorization": f"Bearer {token}", "Content-Type": "application/json"},
+        json=payload,
+        timeout=20,
+    )
+    data = resp.json() if resp.content else {}
+    awb_data = ((data.get("response") or {}).get("data") or {})
+    if not resp.ok or data.get("awb_assign_status") == 0 or not awb_data.get("awb_code"):
+        err_msg = (
+            (data.get("response") or {}).get("data", {}).get("awb_assign_error")
+            if isinstance((data.get("response") or {}).get("data"), dict)
+            else None
+        ) or data.get("message") or f"Shiprocket AWB assign failed (HTTP {resp.status_code}). Complete KYC & wallet balance if required."
+        raise RuntimeError(err_msg)
+    return {
+        "awb_number": str(awb_data.get("awb_code") or "").strip().upper(),
+        "courier_name": str(awb_data.get("courier_name") or shipment.courier_name).strip(),
+    }
+
+
 def fetch_shiprocket_tracking(awb_number: str) -> dict[str, Any]:
     if not awb_number:
         raise RuntimeError("AWB number is required to sync Shiprocket tracking.")

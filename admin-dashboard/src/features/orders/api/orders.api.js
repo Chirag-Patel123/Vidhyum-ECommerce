@@ -37,6 +37,10 @@ export const ordersApi = {
     const { data } = await apiClient.post(`/orders/${orderId}/shipment/`, payload);
     return data;
   },
+  async assignAwb(orderId, courierId = null) {
+    const { data } = await apiClient.post(`/orders/${orderId}/tracking/assign-awb/`, courierId ? { courierId } : {});
+    return data;
+  },
   async syncTracking(orderId) {
     const { data } = await apiClient.post(`/orders/${orderId}/tracking/sync/`);
     return data;

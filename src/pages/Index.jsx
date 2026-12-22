@@ -39,7 +39,7 @@ const Index = () => {
           </Button>
         </Link>
         <Link to="/rfq">
-          <Button size="lg" variant="outline" className="border-primary text-primary hover:bg-primary/10">
+          <Button size="lg" variant="outline" className="border-primary text-primary hover:bg-primary hover:text-primary-foreground">
             Request Custom Quote
           </Button>
         </Link>

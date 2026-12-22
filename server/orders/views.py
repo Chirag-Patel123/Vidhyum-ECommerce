@@ -20,6 +20,7 @@ from rbac.permissions import HasPermission
 
 from .logistics import (
     add_shipment_event,
+    assign_shiprocket_awb,
     create_shiprocket_order,
     get_logistics_config,
     mark_shipment_delivered_from_order,
@@ -504,6 +505,45 @@ class OrderShipmentView(APIView):
                 "message": f"Shipment saved via {provider.upper()}" + (f" (AWB: {shipment.awb_number})." if shipment.awb_number else "."),
             },
             status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
+
+
+class OrderAssignAwbView(APIView):
+    """Step 2: Ask Shiprocket to assign a courier and auto-generate an AWB number."""
+
+    permission_classes = [HasPermission("orders.manage")]
+
+    def post(self, request, pk: int):
+        order = Order.objects.filter(pk=pk).first()
+        if not order:
+            return Response({"detail": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
+        shipment = Shipment.objects.filter(order=order).first()
+        if not shipment or shipment.provider != Shipment.Provider.SHIPROCKET:
+            return Response({"detail": "Create a Shiprocket order first."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            courier_id = request.data.get("courierId")
+            res = assign_shiprocket_awb(shipment, courier_id=int(courier_id) if courier_id else None)
+        except Exception as exc:
+            return Response({"detail": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+
+        shipment.awb_number = res["awb_number"]
+        shipment.courier_name = res["courier_name"]
+        shipment.save(update_fields=["awb_number", "courier_name", "updated_at"])
+        add_shipment_event(
+            shipment,
+            status="AWB Assigned",
+            location=shipment.current_location or "Dispatch Warehouse",
+            description=f"AWB {shipment.awb_number} auto-generated via Shiprocket ({shipment.courier_name})",
+            source="shiprocket",
+            actor=request.user,
+        )
+        shipment.refresh_from_db()
+        return Response(
+            {
+                "shipment": serialize_shipment(shipment),
+                "message": f"AWB assigned: {shipment.awb_number} ({shipment.courier_name}).",
+            },
+            status=status.HTTP_200_OK,
         )
 
 

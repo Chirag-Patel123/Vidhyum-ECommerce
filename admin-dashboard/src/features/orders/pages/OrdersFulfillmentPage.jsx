@@ -220,6 +220,20 @@ export default function OrdersFulfillmentPage() {
     }
   };
 
+  const handleAssignAwb = async () => {
+    if (!trackingOrder) return;
+    setBusyTrack(true);
+    try {
+      const res = await ordersApi.assignAwb(trackingOrder.id);
+      setToast({ open: true, message: res.message || "AWB assigned.", severity: "success" });
+      await loadOrders({ silent: true });
+    } catch (err) {
+      setToast({ open: true, message: getApiErrorMessage(err, "AWB assign failed."), severity: "error" });
+    } finally {
+      setBusyTrack(false);
+    }
+  };
+
   const handleSyncTracking = async () => {
     if (!trackingOrder) return;
     setBusyTrack(true);
@@ -641,6 +655,18 @@ export default function OrdersFulfillmentPage() {
                         onClick={() => handleSaveShipment(null, { createShiprocketOrder: true })}
                       >
                         Create Shiprocket Order
+                      </Button>
+                    )}
+                    {trackingOrder.shipment?.shiprocketShipmentId && !trackingOrder.shipment?.awbNumber && (
+                      <Button
+                        type="button"
+                        variant="contained"
+                        color="secondary"
+                        size="small"
+                        disabled={busyTrack || !canManage}
+                        onClick={handleAssignAwb}
+                      >
+                        Assign AWB (Shiprocket)
                       </Button>
                     )}
                     {trackingOrder.shipment && (
