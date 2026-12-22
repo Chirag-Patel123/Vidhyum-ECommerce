@@ -633,7 +633,8 @@ class ShopOrdersView(APIView):
                 order=order,
                 method=payment_method,
                 amount=total,
-                reference=str(payment_details.get("utr") or payment_details.get("poNumber") or ""),
+                utr=str(payment_details.get("utr") or payment_details.get("poNumber") or "")[:32],
+                gateway_order_id=rzp_order_id,
                 status=Payment.Status.PENDING,
             )
 

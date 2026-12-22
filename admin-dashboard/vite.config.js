@@ -4,7 +4,7 @@ import react from "@vitejs/plugin-react";
 
 
 // Django API. Change this one line if the backend runs on another port.
-const API_TARGET = "http://localhost:8000";
+const API_TARGET = "http://localhost:8001";
 
 const apiProxy = {
   "/api": { target: API_TARGET, changeOrigin: true },
