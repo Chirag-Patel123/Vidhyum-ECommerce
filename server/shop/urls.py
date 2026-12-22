@@ -11,6 +11,7 @@ from .views import (
     ShopAddressDetailView,
     ShopAddressesView,
     ShopHealthView,
+    ShopLoginOtpView,
     ShopLoginView,
     ShopMeView,
     ShopOrderDetailView,
@@ -24,11 +25,16 @@ from .views import (
     ShopProfileView,
     ShopQuotesView,
     ShopRegisterView,
+    ShopSendOtpView,
+    ShopVerifyOtpView,
 )
 
 urlpatterns = [
     path("health", ShopHealthView.as_view(), name="shop-health"),
     path("auth/login", ShopLoginView.as_view(), name="shop-login"),
+    path("auth/send-otp", ShopSendOtpView.as_view(), name="shop-send-otp"),
+    path("auth/verify-otp", ShopVerifyOtpView.as_view(), name="shop-verify-otp"),
+    path("auth/login-otp", ShopLoginOtpView.as_view(), name="shop-login-otp"),
     path("auth/register", ShopRegisterView.as_view(), name="shop-register"),
     path("auth/me", ShopMeView.as_view(), name="shop-me"),
     path("account/profile", ShopProfileView.as_view(), name="shop-profile"),

@@ -257,9 +257,22 @@ class ShopRegisterView(APIView):
     def post(self, request):
         email = (request.data.get("email") or "").strip().lower()
         password = request.data.get("password") or ""
+        email = (request.data.get("email") or "").strip().lower()
+        password = request.data.get("password") or ""
         name = (request.data.get("name") or request.data.get("fullName") or "").strip()
         phone = (request.data.get("phone") or "").strip()
-        if not email or not password:
+        verification_token = str(request.data.get("verificationToken") or "").strip()
+
+        if verification_token and not email:
+            from django.core import signing
+
+            try:
+                payload = signing.loads(verification_token, salt="vidhyum-shop-otp", max_age=600)
+                email = str(payload.get("email") or "").strip().lower()
+            except Exception:
+                return Response({"message": "Invalid or expired verification token."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if not email or (not password and not verification_token):
             return Response({"message": "Email and password are required."}, status=status.HTTP_400_BAD_REQUEST)
         if User.objects.filter(email__iexact=email).exists():
             return Response({"message": "An account with this email already exists."}, status=status.HTTP_409_CONFLICT)
@@ -579,7 +592,18 @@ class ShopOrdersView(APIView):
                     sl, _ = StockLevel.objects.select_for_update().get_or_create(
                         product=prod, warehouse=warehouse, defaults={"quantity": 0, "reorder_level": 10}
                     )
-                    deduct = min(sl.quantity, qty)
+                    available = sl.quantity - sl.reserved_quantity
+                    if qty > available:
+                        transaction.set_rollback(True)
+                        return Response(
+                            {
+                                "message": (
+                                    f"Only {max(0, available)} unit(s) of {prod.name} ({prod.sku}) available in stock."
+                                )
+                            },
+                            status=status.HTTP_400_BAD_REQUEST,
+                        )
+                    deduct = qty
                     if deduct > 0:
                         sl.quantity -= deduct
                         sl.save(update_fields=["quantity", "updated_at"])
@@ -593,6 +617,24 @@ class ShopOrdersView(APIView):
                             note="Storefront order",
                             created_by=request.user,
                         )
+                        available = sl.quantity - sl.reserved_quantity
+                        if available <= sl.reorder_level:
+                            try:
+                                from accounts.models import InAppNotification
+                                from accounts.notifications import create_notification_for_roles
+
+                                create_notification_for_roles(
+                                    ["superadmin", "admin", "warehouse-manager"],
+                                    category=InAppNotification.CATEGORY_SYSTEM,
+                                    title=f"Low Stock Alert: {prod.sku}",
+                                    message=(
+                                        f"{prod.name} ({prod.sku}) in {warehouse.code} is at "
+                                        f"{available} available unit(s) (reorder level: {sl.reorder_level})."
+                                    ),
+                                    link="/inventory",
+                                )
+                            except Exception:
+                                pass
 
             payment_session = None
             rzp_order_id = ""
@@ -1129,3 +1171,95 @@ class AdminQuoteDetailView(APIView):
         if err:
             return Response({"message": f"Frappe sync failed: {err}"}, status=status.HTTP_502_BAD_GATEWAY)
         return Response({"message": "Quote synced to Frappe Issue.", "frappe": res})
+
+
+class ShopSendOtpView(APIView):
+    """Send a 6-digit email OTP for buyer login/signup via Frappe email."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        from accounts.models import EmailOTP
+        from accounts.otp_service import generate_and_send_otp
+
+        email = str(request.data.get("email") or "").strip().lower()
+        purpose_raw = str(request.data.get("purpose") or "login").strip().lower()
+        if not email:
+            return Response({"message": "Email is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        purpose = (
+            EmailOTP.PURPOSE_REGISTER
+            if purpose_raw in {"register", "signup"}
+            else EmailOTP.PURPOSE_FORGOT_PASSWORD
+            if purpose_raw in {"reset", "forgot_password", "forgot-password"}
+            else EmailOTP.PURPOSE_LOGIN
+        )
+        otp, sent, err = generate_and_send_otp(email=email, purpose=purpose)
+        if not sent:
+            return Response(
+                {"message": err or "Could not send OTP email. Check Frappe email configuration."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+        return Response({"message": f"OTP sent to {email}.", "expiresInSeconds": 600})
+
+
+class ShopVerifyOtpView(APIView):
+    """Verify a 6-digit email OTP and return a signed verificationToken."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        from django.core import signing
+        from accounts.models import EmailOTP
+        from accounts.otp_service import get_valid_otp
+
+        email = str(request.data.get("email") or "").strip().lower()
+        code = str(request.data.get("code") or request.data.get("otp") or "").strip()
+        purpose_raw = str(request.data.get("purpose") or "login").strip().lower()
+        if not (email and code):
+            return Response({"message": "Email and OTP code are required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        purpose = (
+            EmailOTP.PURPOSE_REGISTER
+            if purpose_raw in {"register", "signup"}
+            else EmailOTP.PURPOSE_FORGOT_PASSWORD
+            if purpose_raw in {"reset", "forgot_password", "forgot-password"}
+            else EmailOTP.PURPOSE_LOGIN
+        )
+        otp = get_valid_otp(email=email, purpose=purpose, code=code)
+        if not otp:
+            return Response({"message": "Invalid or expired OTP code."}, status=status.HTTP_400_BAD_REQUEST)
+
+        otp.is_used = True
+        otp.save(update_fields=["is_used"])
+        token = signing.dumps({"email": email, "purpose": purpose}, salt="vidhyum-shop-otp")
+        return Response({"verificationToken": token, "email": email})
+
+
+class ShopLoginOtpView(APIView):
+    """Sign in a buyer using a verified OTP verificationToken."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        from django.core import signing
+
+        token = str(request.data.get("verificationToken") or "").strip()
+        if not token:
+            return Response({"message": "verificationToken is required."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            payload = signing.loads(token, salt="vidhyum-shop-otp", max_age=600)
+        except Exception:
+            return Response({"message": "Invalid or expired verification token."}, status=status.HTTP_400_BAD_REQUEST)
+
+        email = str(payload.get("email") or "").strip().lower()
+        user = User.objects.filter(email__iexact=email).first()
+        if not user:
+            return Response({"message": "No account found for this email. Please sign up first."}, status=status.HTTP_404_NOT_FOUND)
+        if not user.is_active:
+            return Response({"message": "This account is disabled."}, status=status.HTTP_403_FORBIDDEN)
+
+        user.last_login = timezone.now()
+        user.save(update_fields=["last_login"])
+        refresh = RefreshToken.for_user(user)
+        return Response({"token": str(refresh.access_token), "user": _public_user(user)})

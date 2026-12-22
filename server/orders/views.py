@@ -37,6 +37,45 @@ from .serializers import (
 )
 
 
+def _restore_order_stock(order: Order, actor=None, note: str = "Order rejected/cancelled") -> None:
+    """Restore deducted stock once per order when rejected or cancelled."""
+    from inventory.models import StockLevel, StockMovement, Warehouse
+
+    deductions = StockMovement.objects.filter(
+        reference=order.order_number,
+        movement_type=StockMovement.Type.ORDER_DEDUCTION,
+    )
+    if not deductions.exists():
+        return
+    already_restored = StockMovement.objects.filter(
+        reference=order.order_number,
+        note__startswith="Stock rollback:",
+    ).exists()
+    if already_restored:
+        return
+    for mv in deductions:
+        qty_to_restore = abs(int(mv.quantity_change))
+        if qty_to_restore <= 0:
+            continue
+        sl, _ = StockLevel.objects.select_for_update().get_or_create(
+            product=mv.product,
+            warehouse=mv.warehouse,
+            defaults={"quantity": 0, "reorder_level": 10},
+        )
+        sl.quantity += qty_to_restore
+        sl.save(update_fields=["quantity", "updated_at"])
+        StockMovement.objects.create(
+            product=mv.product,
+            warehouse=mv.warehouse,
+            movement_type=StockMovement.Type.ADJUSTMENT_IN,
+            quantity_change=qty_to_restore,
+            balance_after=sl.quantity,
+            reference=order.order_number,
+            note=f"Stock rollback: {note}",
+            created_by=actor,
+        )
+
+
 def _ensure_invoice(order: Order) -> Invoice:
     existing = Invoice.objects.filter(order=order).first()
     if existing:
@@ -162,6 +201,8 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                 _ensure_invoice(order)
             if new_status == Order.Status.DELIVERED:
                 mark_shipment_delivered_from_order(order)
+            elif new_status in {Order.Status.PAYMENT_REJECTED, Order.Status.CANCELLED}:
+                _restore_order_stock(order, actor=request.user, note=f"Status changed to {new_status}")
 
         log_audit_event(
             actor=request.user,
@@ -335,6 +376,7 @@ class PaymentVerifyView(APIView):
                 payment.status = Payment.Status.REJECTED
                 order.payment_status = Order.PaymentStatus.REJECTED
                 order.status = Order.Status.PAYMENT_REJECTED
+                _restore_order_stock(order, actor=request.user, note=note or "Payment rejected")
                 audit_action = AuditLog.ACTION_PAYMENT_REJECTED
 
             payment.save(update_fields=["status", "verified_at", "verified_by", "updated_at"])
