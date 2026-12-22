@@ -13,6 +13,26 @@ export const catalogApi = {
     const { data } = await apiClient.get("/catalog/brands/");
     return data;
   },
+  async getAttributes() {
+    const { data } = await apiClient.get("/catalog/attributes/");
+    return data;
+  },
+  async createAttribute(name) {
+    const { data } = await apiClient.post("/catalog/attributes/", { name });
+    return data;
+  },
+  async createAttributeValue(attribute, value) {
+    const { data } = await apiClient.post("/catalog/attribute-values/", { attribute, value });
+    return data;
+  },
+  async getFamilies() {
+    const { data } = await apiClient.get("/catalog/families/");
+    return data;
+  },
+  async createFamily(name) {
+    const { data } = await apiClient.post("/catalog/families/", { name });
+    return data;
+  },
   async listProducts(params = {}) {
     const { data } = await apiClient.get("/catalog/products/", { params });
     return data;

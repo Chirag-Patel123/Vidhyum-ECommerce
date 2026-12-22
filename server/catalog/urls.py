@@ -4,6 +4,9 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .views import (
+    AttributeValueViewSet,
+    AttributeViewSet,
+    ProductFamilyViewSet,
     BrandViewSet,
     CatalogSummaryView,
     CatalogSyncFrappeView,
@@ -16,6 +19,9 @@ from .views import (
 router = DefaultRouter()
 router.register("categories", CategoryViewSet, basename="catalog-category")
 router.register("brands", BrandViewSet, basename="catalog-brand")
+router.register("attributes", AttributeViewSet, basename="catalog-attribute")
+router.register("attribute-values", AttributeValueViewSet, basename="catalog-attribute-value")
+router.register("families", ProductFamilyViewSet, basename="catalog-family")
 router.register("products", ProductViewSet, basename="catalog-product")
 
 urlpatterns = [

@@ -43,12 +43,15 @@ import { getApiErrorMessage } from "@/shared/api/client";
 import DashboardCard from "@/shared/components/DashboardCard";
 import { exportToCsv } from "@/shared/utils/exportCsv";
 import { catalogApi } from "../api/catalog.api";
+import VariantFields from "../components/VariantFields";
 
 const EMPTY_FORM = {
   sku: "",
   name: "",
   brand: "",
   category: "",
+  family: "",
+  attribute_values: [],
   price: "",
   original_price: "",
   unit: "Nos",
@@ -81,6 +84,7 @@ export default function CatalogProductsPage() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [syncingFrappe, setSyncingFrappe] = useState(false);
   const [saveError, setSaveError] = useState("");
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
 
   const loadAll = useCallback(async () => {
@@ -118,7 +122,9 @@ export default function CatalogProductsPage() {
         (p.sku || "").toLowerCase().includes(q) ||
         (p.name || "").toLowerCase().includes(q) ||
         (p.brand_name || "").toLowerCase().includes(q) ||
-        (p.category_name || "").toLowerCase().includes(q)
+        (p.category_name || "").toLowerCase().includes(q) ||
+        (p.family_name || "").toLowerCase().includes(q) ||
+        (p.variant_label || "").toLowerCase().includes(q)
       );
     });
   }, [products, search, categoryFilter, lowStockOnly]);
@@ -142,6 +148,8 @@ export default function CatalogProductsPage() {
       name: p.name,
       brand: p.brand,
       category: p.category,
+      family: p.family || "",
+      attribute_values: p.attribute_values || [],
       price: String(p.price),
       original_price: p.original_price ? String(p.original_price) : "",
       unit: p.unit || "Nos",
@@ -178,6 +186,8 @@ export default function CatalogProductsPage() {
         name: form.name.trim(),
         brand: Number(form.brand),
         category: Number(form.category),
+        family: form.family ? Number(form.family) : null,
+        attribute_values: form.attribute_values,
         price: Number(form.price),
         original_price: form.original_price ? Number(form.original_price) : null,
         unit: form.unit || "Nos",
@@ -206,7 +216,7 @@ export default function CatalogProductsPage() {
   };
 
   const handleDelete = async (p) => {
-    if (!window.confirm(`Delete product "${p.sku} - ${p.name}"?`)) return;
+    setDeleteTarget(null);
     try {
       await catalogApi.deleteProduct(p.id);
       setToast({ open: true, message: `Deleted ${p.sku}.`, severity: "info" });
@@ -431,7 +441,14 @@ export default function CatalogProductsPage() {
                           >
                             <IconPackages size={20} color="#5D87FF" />
                           </Avatar>
-                          <Typography variant="body2" fontWeight={600}>{p.name}</Typography>
+                          <Box>
+                            <Typography variant="body2" fontWeight={600}>{p.name}</Typography>
+                            {p.variant_label && (
+                              <Typography variant="caption" color="text.secondary" display="block">
+                                {p.family_name ? `${p.family_name} · ` : ""}{p.variant_label}
+                              </Typography>
+                            )}
+                          </Box>
                         </Stack>
                       </TableCell>
                       <TableCell>
@@ -460,7 +477,7 @@ export default function CatalogProductsPage() {
                       {canManage && (
                         <TableCell align="right">
                           <Tooltip title="Edit Product"><IconButton size="small" onClick={() => openEdit(p)}><IconEdit size={16} /></IconButton></Tooltip>
-                          <Tooltip title="Delete Product"><IconButton size="small" color="error" onClick={() => handleDelete(p)}><IconTrash size={16} /></IconButton></Tooltip>
+                          <Tooltip title="Delete Product"><IconButton size="small" color="error" onClick={() => setDeleteTarget(p)}><IconTrash size={16} /></IconButton></Tooltip>
                         </TableCell>
                       )}
                     </TableRow>
@@ -490,6 +507,7 @@ export default function CatalogProductsPage() {
                   {brands.map((b) => <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>)}
                 </TextField>
               </Stack>
+              <VariantFields form={form} setForm={setForm} onError={setSaveError} />
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
                 <TextField label="Selling Price (₹)" type="number" required fullWidth size="small" inputProps={{ min: 1, step: "0.01" }} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
                 <TextField label="MRP (₹, optional)" type="number" fullWidth size="small" inputProps={{ min: 0, step: "0.01" }} value={form.original_price} onChange={(e) => setForm({ ...form, original_price: e.target.value })} />
@@ -549,6 +567,17 @@ export default function CatalogProductsPage() {
             <Button type="submit" variant="contained" disabled={saving}>{saving ? "Saving..." : editing ? "Save Changes" : "Create Product"}</Button>
           </DialogActions>
         </form>
+      </Dialog>
+
+      <Dialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} fullWidth maxWidth="xs">
+        <DialogTitle>Delete product?</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">{deleteTarget?.sku} - {deleteTarget?.name}</Typography>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2 }}>
+          <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
+          <Button variant="contained" color="error" onClick={() => handleDelete(deleteTarget)}>Delete</Button>
+        </DialogActions>
       </Dialog>
 
       <Snackbar open={toast.open} autoHideDuration={3000} onClose={() => setToast((t) => ({ ...t, open: false }))} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>

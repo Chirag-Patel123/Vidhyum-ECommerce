@@ -7,7 +7,7 @@ from rest_framework import serializers
 
 from inventory.models import StockLevel, StockMovement, Warehouse
 
-from .models import Brand, Category, Product, ProductImage
+from .models import Attribute, AttributeValue, Brand, Category, Product, ProductFamily, ProductImage
 
 
 def _get_default_warehouse() -> Warehouse:
@@ -39,6 +39,26 @@ class BrandSerializer(serializers.ModelSerializer):
         read_only_fields = ["id", "slug"]
 
 
+class AttributeValueSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = AttributeValue
+        fields = ["id", "attribute", "value"]
+
+
+class AttributeSerializer(serializers.ModelSerializer):
+    values = AttributeValueSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = Attribute
+        fields = ["id", "name", "values"]
+
+
+class ProductFamilySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ProductFamily
+        fields = ["id", "name"]
+
+
 class ProductImageSerializer(serializers.ModelSerializer):
     class Meta:
         model = ProductImage
@@ -48,6 +68,8 @@ class ProductImageSerializer(serializers.ModelSerializer):
 class ProductSerializer(serializers.ModelSerializer):
     brand_name = serializers.CharField(source="brand.name", read_only=True)
     category_name = serializers.CharField(source="category.name", read_only=True)
+    family_name = serializers.CharField(source="family.name", read_only=True, default="")
+    variant_label = serializers.SerializerMethodField()
     primary_image_url = serializers.SerializerMethodField()
     stock_quantity = serializers.SerializerMethodField()
     available_quantity = serializers.SerializerMethodField()
@@ -72,6 +94,10 @@ class ProductSerializer(serializers.ModelSerializer):
             "brand_name",
             "category",
             "category_name",
+            "family",
+            "family_name",
+            "attribute_values",
+            "variant_label",
             "description",
             "price",
             "original_price",
@@ -98,6 +124,34 @@ class ProductSerializer(serializers.ModelSerializer):
             "updated_at",
         ]
         read_only_fields = ["id", "slug", "rating", "review_count", "created_at", "updated_at"]
+
+    def get_variant_label(self, obj: Product) -> str:
+        values = sorted(obj.attribute_values.all(), key=lambda v: v.attribute.name)
+        return ", ".join(f"{v.attribute.name}: {v.value}" for v in values)
+
+    def _validate_variant(self, attrs):
+        if "family" not in attrs and "attribute_values" not in attrs:
+            return
+        family = attrs.get("family", getattr(self.instance, "family", None))
+        values = attrs.get("attribute_values")
+        if values is None:
+            values = list(self.instance.attribute_values.all()) if self.instance else []
+
+        if len({v.attribute_id for v in values}) != len(values):
+            raise serializers.ValidationError({"attribute_values": "Choose only one value for each attribute."})
+        if not family:
+            return
+        if not values:
+            raise serializers.ValidationError({"attribute_values": "A variant needs at least one attribute value."})
+        chosen = {v.id for v in values}
+        others = family.variants.prefetch_related("attribute_values")
+        if self.instance:
+            others = others.exclude(pk=self.instance.pk)
+        for other in others:
+            if {v.id for v in other.attribute_values.all()} == chosen:
+                raise serializers.ValidationError(
+                    {"attribute_values": f"Variant {other.sku} already has these values."}
+                )
 
     def _agg_stock(self, obj: Product) -> tuple[int, int, int]:
         levels = list(obj.stock_levels.all())
@@ -132,6 +186,7 @@ class ProductSerializer(serializers.ModelSerializer):
         return obj.is_active and self.get_available_quantity(obj) > 0
 
     def validate(self, attrs):
+        self._validate_variant(attrs)
         price = attrs.get("price", getattr(self.instance, "price", None))
         original_price = attrs.get("original_price", getattr(self.instance, "original_price", None))
         if price is not None and Decimal(str(price)) <= 0:

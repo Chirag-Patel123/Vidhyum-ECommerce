@@ -717,6 +717,28 @@ class ShopOrderPayView(APIView):
             return Response({"message": "Invalid Razorpay payment signature."}, status=status.HTTP_400_BAD_REQUEST)
 
         with transaction.atomic():
+            # Lock the order so two requests cannot confirm it at the same time.
+            order = Order.objects.select_for_update().get(pk=order.pk)
+            pay = Payment.objects.select_for_update().filter(order=order).first()
+
+            # The signature only proves that Razorpay issued it. It must also be
+            # for the Razorpay order that this server created for this order.
+            if (
+                order.payment_method != Order.PaymentMethod.RAZORPAY
+                or not pay
+                or pay.gateway_order_id != rzp_order_id
+            ):
+                return Response({"message": "This payment does not belong to this order."}, status=status.HTTP_400_BAD_REQUEST)
+
+            if order.payment_status == Order.PaymentStatus.PAID:
+                # Repeat of the same request: change nothing.
+                if pay.gateway_payment_id == rzp_payment_id:
+                    return Response({"order": _serialize_order(order)}, status=status.HTTP_200_OK)
+                return Response({"message": "This order is already paid."}, status=status.HTTP_400_BAD_REQUEST)
+
+            if order.status == Order.Status.CANCELLED:
+                return Response({"message": "This order is cancelled. Please contact support."}, status=status.HTTP_400_BAD_REQUEST)
+
             old_status = order.status
             order.payment_status = Order.PaymentStatus.PAID
             order.status = Order.Status.CONFIRMED
@@ -727,7 +749,6 @@ class ShopOrderPayView(APIView):
             }
             order.save(update_fields=["payment_status", "status", "payment_meta", "updated_at"])
 
-            pay = Payment.objects.filter(order=order).first()
             if pay:
                 pay.status = Payment.Status.CAPTURED
                 pay.gateway_order_id = rzp_order_id

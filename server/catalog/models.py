@@ -58,6 +58,45 @@ class Brand(TimeStampedModel):
         super().save(*args, **kwargs)
 
 
+class Attribute(TimeStampedModel):
+    """A fixed characteristic, e.g. Poles, Current Rating."""
+
+    name = models.CharField(max_length=80, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class AttributeValue(TimeStampedModel):
+    """One allowed value of an attribute, e.g. Poles = 2P."""
+
+    attribute = models.ForeignKey(Attribute, on_delete=models.CASCADE, related_name="values")
+    value = models.CharField(max_length=80)
+
+    class Meta:
+        ordering = ["id"]
+        constraints = [models.UniqueConstraint(fields=["attribute", "value"], name="uniq_attribute_value")]
+
+    def __str__(self) -> str:
+        return f"{self.attribute.name}: {self.value}"
+
+
+class ProductFamily(TimeStampedModel):
+    """Groups the variants of one product. Each variant is its own SKU (Product)."""
+
+    name = models.CharField(max_length=255, unique=True)
+
+    class Meta:
+        ordering = ["name"]
+        verbose_name_plural = "product families"
+
+    def __str__(self) -> str:
+        return self.name
+
+
 class Product(TimeStampedModel):
     """A sellable item. One row = one SKU."""
 
@@ -67,6 +106,12 @@ class Product(TimeStampedModel):
     brand = models.ForeignKey(Brand, on_delete=models.PROTECT, related_name="products")
     category = models.ForeignKey(Category, on_delete=models.PROTECT, related_name="products")
     description = models.TextField(blank=True, default="")
+
+    # Variants: same family, different attribute values.
+    family = models.ForeignKey(
+        ProductFamily, null=True, blank=True, on_delete=models.SET_NULL, related_name="variants"
+    )
+    attribute_values = models.ManyToManyField(AttributeValue, blank=True, related_name="products")
 
     # Pricing (INR). `original_price` is the crossed-out "MRP" price, optional.
     price = models.DecimalField(max_digits=12, decimal_places=2)

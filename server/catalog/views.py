@@ -13,8 +13,15 @@ from rbac.audit import log_audit_event
 from rbac.models import AuditLog
 from rbac.permissions import HasPermission
 
-from .models import Brand, Category, Product
-from .serializers import BrandSerializer, CategorySerializer, ProductSerializer
+from .models import Attribute, AttributeValue, Brand, Category, Product, ProductFamily
+from .serializers import (
+    AttributeSerializer,
+    AttributeValueSerializer,
+    BrandSerializer,
+    CategorySerializer,
+    ProductFamilySerializer,
+    ProductSerializer,
+)
 
 
 class CategoryViewSet(viewsets.ModelViewSet):
@@ -43,6 +50,42 @@ class BrandViewSet(viewsets.ModelViewSet):
         return [HasPermission("sku.manage")]
 
 
+class AttributeViewSet(viewsets.ModelViewSet):
+    serializer_class = AttributeSerializer
+    queryset = Attribute.objects.prefetch_related("values")
+    pagination_class = None
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_permissions(self):
+        if self.action in {"list", "retrieve"}:
+            return [HasPermission("sku.view")]
+        return [HasPermission("sku.manage")]
+
+
+class AttributeValueViewSet(viewsets.ModelViewSet):
+    serializer_class = AttributeValueSerializer
+    queryset = AttributeValue.objects.all()
+    pagination_class = None
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_permissions(self):
+        if self.action in {"list", "retrieve"}:
+            return [HasPermission("sku.view")]
+        return [HasPermission("sku.manage")]
+
+
+class ProductFamilyViewSet(viewsets.ModelViewSet):
+    serializer_class = ProductFamilySerializer
+    queryset = ProductFamily.objects.all()
+    pagination_class = None
+    http_method_names = ["get", "post", "head", "options"]
+
+    def get_permissions(self):
+        if self.action in {"list", "retrieve"}:
+            return [HasPermission("sku.view")]
+        return [HasPermission("sku.manage")]
+
+
 class ProductViewSet(viewsets.ModelViewSet):
     serializer_class = ProductSerializer
     pagination_class = None
@@ -54,8 +97,8 @@ class ProductViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = (
-            Product.objects.select_related("brand", "category")
-            .prefetch_related("images", "stock_levels")
+            Product.objects.select_related("brand", "category", "family")
+            .prefetch_related("images", "stock_levels", "attribute_values__attribute")
             .all()
         )
         search = (self.request.query_params.get("search") or "").strip()
@@ -165,8 +208,8 @@ class PublicCatalogProductsView(APIView):
     def get(self, request):
         qs = (
             Product.objects.filter(is_active=True)
-            .select_related("brand", "category")
-            .prefetch_related("images", "stock_levels")
+            .select_related("brand", "category", "family")
+            .prefetch_related("images", "stock_levels", "attribute_values__attribute")
             .order_by("sort_order", "id")
         )
         serializer = ProductSerializer(qs, many=True)
