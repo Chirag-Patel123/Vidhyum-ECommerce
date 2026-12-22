@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogTitle,
   Grid2 as Grid,
+  MenuItem,
   Snackbar,
   Stack,
   Table,
@@ -21,6 +22,8 @@ import {
   Typography,
 } from "@mui/material";
 import {
+  IconAdjustmentsHorizontal,
+  IconAlertTriangle,
   IconBuildingWarehouse,
   IconDownload,
   IconPackages,
@@ -30,13 +33,27 @@ import {
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { useAuth } from "@/features/auth/context/AuthContext";
 import { getApiErrorMessage } from "@/shared/api/client";
+import { inventoryApi } from "@/features/workspaces/api/inventory.api";
 import { workspacesApi } from "@/features/workspaces/api/workspaces.api";
 import DashboardCard from "@/shared/components/DashboardCard";
 import { exportToCsv } from "@/shared/utils/exportCsv";
 
 export default function InventoryPage() {
+  const { hasPermission } = useAuth();
+  const canManage = hasPermission("inventory.manage");
+
   const [data, setData] = useState(null);
+  const [stockLevels, setStockLevels] = useState([]);
+  const [stockSummary, setStockSummary] = useState({ total_skus: 0, low_stock_count: 0, out_of_stock_count: 0 });
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [adjustTarget, setAdjustTarget] = useState(null);
+  const [adjustDelta, setAdjustDelta] = useState("");
+  const [adjustType, setAdjustType] = useState("adjustment");
+  const [adjustReorder, setAdjustReorder] = useState("");
+  const [adjustNote, setAdjustNote] = useState("");
+  const [adjustSaving, setAdjustSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
@@ -47,10 +64,23 @@ export default function InventoryPage() {
     setLoading(true);
     setError("");
     try {
-      const res = await workspacesApi.getInventory();
-      setData(res);
+      const [frappeRes, stockRes] = await Promise.allSettled([
+        workspacesApi.getInventory(),
+        inventoryApi.listStockLevels(),
+      ]);
+      if (frappeRes.status === "fulfilled") {
+        setData(frappeRes.value);
+      }
+      if (stockRes.status === "fulfilled") {
+        setStockLevels(stockRes.value?.stock_levels || []);
+        setStockSummary(
+          stockRes.value?.summary || { total_skus: 0, low_stock_count: 0, out_of_stock_count: 0 }
+        );
+      } else {
+        setError(getApiErrorMessage(stockRes.reason, "Could not load stock levels."));
+      }
       if (showToast) {
-        setToast({ open: true, message: "Synced latest inventory from Frappe.", severity: "success" });
+        setToast({ open: true, message: "Inventory refreshed.", severity: "success" });
       }
     } catch (err) {
       setError(getApiErrorMessage(err, "Could not load inventory workspace."));
@@ -58,6 +88,47 @@ export default function InventoryPage() {
       setLoading(false);
     }
   }, []);
+
+  const openAdjustModal = (sl) => {
+    setAdjustTarget(sl);
+    setAdjustDelta("");
+    setAdjustType("adjustment");
+    setAdjustReorder(String(sl.reorder_level ?? 0));
+    setAdjustNote("");
+  };
+
+  const handleAdjustSave = async () => {
+    if (!adjustTarget) return;
+    const delta = parseInt(adjustDelta, 10);
+    if (!delta || Number.isNaN(delta)) {
+      setToast({ open: true, message: "Enter a non-zero whole number (e.g. 10 or -5).", severity: "error" });
+      return;
+    }
+    setAdjustSaving(true);
+    try {
+      const res = await inventoryApi.adjustStock(adjustTarget.id, {
+        delta,
+        movement_type: adjustType,
+        reorder_level: adjustReorder,
+        note: adjustNote,
+      });
+      const updated = res?.stock_level;
+      if (updated) {
+        setStockLevels((prev) => prev.map((row) => (row.id === updated.id ? updated : row)));
+        setToast({
+          open: true,
+          message: `Updated ${updated.product_sku} to ${updated.quantity} unit(s).${updated.needs_reorder ? " Low-stock alert sent." : ""}`,
+          severity: updated.needs_reorder ? "warning" : "success",
+        });
+      }
+      setAdjustTarget(null);
+      loadData(false);
+    } catch (err) {
+      setToast({ open: true, message: getApiErrorMessage(err, "Could not adjust stock."), severity: "error" });
+    } finally {
+      setAdjustSaving(false);
+    }
+  };
 
   useEffect(() => {
     loadData(false);
@@ -72,6 +143,19 @@ export default function InventoryPage() {
     const q = search.trim().toLowerCase();
     return warehouses.filter((wh) => !q || (wh.name || "").toLowerCase().includes(q));
   }, [warehouses, search]);
+
+  const filteredStockLevels = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return stockLevels.filter((sl) => {
+      if (lowStockOnly && !sl.needs_reorder) return false;
+      if (!q) return true;
+      return (
+        (sl.product_sku || "").toLowerCase().includes(q) ||
+        (sl.product_name || "").toLowerCase().includes(q) ||
+        (sl.warehouse_code || "").toLowerCase().includes(q)
+      );
+    });
+  }, [stockLevels, search, lowStockOnly]);
 
   return (
     <Box>
@@ -282,6 +366,187 @@ export default function InventoryPage() {
           </Grid>
         </Grid>
       )}
+
+      {/* Vidhyum Stock Levels & Low-Stock Alerts */}
+      {(stockSummary.low_stock_count > 0 || stockSummary.out_of_stock_count > 0) && (
+        <Alert
+          severity="warning"
+          icon={<IconAlertTriangle size={20} />}
+          sx={{ mb: 2.5, borderRadius: "8px" }}
+          action={
+            <Button
+              color="inherit"
+              size="small"
+              onClick={() => setLowStockOnly((prev) => !prev)}
+              sx={{ textTransform: "none", fontWeight: 600 }}
+            >
+              {lowStockOnly ? "Show All" : "Filter Low Stock"}
+            </Button>
+          }
+        >
+          <strong>{stockSummary.low_stock_count}</strong> low-stock SKU(s) and{" "}
+          <strong>{stockSummary.out_of_stock_count}</strong> out-of-stock SKU(s) need attention.
+        </Alert>
+      )}
+
+      <Box mb={3}>
+        <DashboardCard
+          title={`Vidhyum Stock Levels (${filteredStockLevels.length})`}
+          action={
+            <Stack direction="row" spacing={1} alignItems="center">
+              <Chip
+                label={lowStockOnly ? "Low Stock Only" : "All Stock"}
+                size="small"
+                clickable
+                color={lowStockOnly ? "warning" : "default"}
+                variant={lowStockOnly ? "filled" : "outlined"}
+                onClick={() => setLowStockOnly((prev) => !prev)}
+                sx={{ fontWeight: 600 }}
+              />
+              <TextField
+                size="small"
+                placeholder="Search SKU or product..."
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                InputProps={{
+                  startAdornment: <IconSearch size={16} style={{ marginRight: 6, opacity: 0.6 }} />,
+                }}
+                sx={{ minWidth: 220 }}
+              />
+            </Stack>
+          }
+        >
+          <TableContainer sx={{ maxHeight: 420, overflowY: "auto" }}>
+            <Table stickyHeader size="small">
+              <TableHead>
+                <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "#F8FAFC" } }}>
+                  <TableCell>SKU</TableCell>
+                  <TableCell>Product</TableCell>
+                  <TableCell>Warehouse</TableCell>
+                  <TableCell align="right">On Hand</TableCell>
+                  <TableCell align="right">Available</TableCell>
+                  <TableCell align="right">Reorder At</TableCell>
+                  <TableCell>Status</TableCell>
+                  {canManage && <TableCell align="right">Action</TableCell>}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {filteredStockLevels.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={canManage ? 8 : 7} align="center" sx={{ py: 4 }}>
+                      <Typography variant="body2" color="text.secondary">
+                        No stock records match the current filter.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  filteredStockLevels.map((sl) => {
+                    const isOut = sl.available_quantity <= 0;
+                    const isLow = sl.needs_reorder && !isOut;
+                    return (
+                      <TableRow key={sl.id} hover>
+                        <TableCell sx={{ fontWeight: 600 }}>{sl.product_sku}</TableCell>
+                        <TableCell>{sl.product_name}</TableCell>
+                        <TableCell>{sl.warehouse_code}</TableCell>
+                        <TableCell align="right">{sl.quantity}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600 }}>
+                          {sl.available_quantity}
+                        </TableCell>
+                        <TableCell align="right">{sl.reorder_level}</TableCell>
+                        <TableCell>
+                          <Chip
+                            size="small"
+                            label={isOut ? "Out of Stock" : isLow ? "Low Stock" : "Healthy"}
+                            sx={{
+                              fontWeight: 600,
+                              bgcolor: isOut ? "#FDEDE8" : isLow ? "#FEF5E5" : "#E6FFFA",
+                              color: isOut ? "#FA896B" : isLow ? "#E59819" : "#0F9D84",
+                            }}
+                          />
+                        </TableCell>
+                        {canManage && (
+                          <TableCell align="right">
+                            <Button
+                              size="small"
+                              variant="outlined"
+                              startIcon={<IconAdjustmentsHorizontal size={15} />}
+                              onClick={() => openAdjustModal(sl)}
+                              sx={{ textTransform: "none", fontWeight: 600 }}
+                            >
+                              Adjust
+                            </Button>
+                          </TableCell>
+                        )}
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DashboardCard>
+      </Box>
+
+      <Dialog open={Boolean(adjustTarget)} onClose={() => !adjustSaving && setAdjustTarget(null)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ fontWeight: 700 }}>Adjust Stock</DialogTitle>
+        <DialogContent>
+          <Stack spacing={2} mt={0.5}>
+            <Box>
+              <Typography variant="subtitle2" fontWeight={700}>
+                {adjustTarget?.product_sku} — {adjustTarget?.product_name}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Current on-hand: {adjustTarget?.quantity ?? 0} | Reserved: {adjustTarget?.reserved_quantity ?? 0} | Warehouse: {adjustTarget?.warehouse_code}
+              </Typography>
+            </Box>
+            <TextField
+              label="Quantity Change (+/-)"
+              type="number"
+              size="small"
+              fullWidth
+              value={adjustDelta}
+              onChange={(e) => setAdjustDelta(e.target.value)}
+              helperText="Use positive to add stock (e.g. 20), negative to remove (e.g. -5)."
+            />
+            <TextField
+              label="Movement Type"
+              select
+              size="small"
+              fullWidth
+              value={adjustType}
+              onChange={(e) => setAdjustType(e.target.value)}
+            >
+              <MenuItem value="adjustment">Manual Adjustment</MenuItem>
+              <MenuItem value="receipt">Goods Received</MenuItem>
+            </TextField>
+            <TextField
+              label="Reorder Level"
+              type="number"
+              size="small"
+              fullWidth
+              value={adjustReorder}
+              onChange={(e) => setAdjustReorder(e.target.value)}
+              helperText="Triggers an in-app bell alert when available stock falls to or below this."
+            />
+            <TextField
+              label="Note (optional)"
+              size="small"
+              fullWidth
+              value={adjustNote}
+              onChange={(e) => setAdjustNote(e.target.value)}
+              placeholder="e.g. Stock count correction"
+            />
+          </Stack>
+        </DialogContent>
+        <DialogActions sx={{ px: 3, pb: 2.5 }}>
+          <Button onClick={() => setAdjustTarget(null)} color="inherit" disabled={adjustSaving}>
+            Cancel
+          </Button>
+          <Button variant="contained" onClick={handleAdjustSave} disabled={adjustSaving || !adjustDelta}>
+            {adjustSaving ? "Saving..." : "Save Adjustment"}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={Boolean(selectedWh)} onClose={() => setSelectedWh(null)} fullWidth maxWidth="xs">
         <DialogTitle>Warehouse Details</DialogTitle>

@@ -8,6 +8,7 @@ from .views import (
     CatalogSummaryView,
     CatalogSyncFrappeView,
     CategoryViewSet,
+    ProductImageUploadView,
     ProductViewSet,
     PublicCatalogProductsView,
 )
@@ -21,5 +22,6 @@ urlpatterns = [
     path("summary/", CatalogSummaryView.as_view(), name="catalog-summary"),
     path("public/products/", PublicCatalogProductsView.as_view(), name="catalog-public-products"),
     path("products/sync-frappe/", CatalogSyncFrappeView.as_view(), name="catalog-sync-frappe"),
+    path("upload-image/", ProductImageUploadView.as_view(), name="catalog-upload-image"),
     path("", include(router.urls)),
 ]

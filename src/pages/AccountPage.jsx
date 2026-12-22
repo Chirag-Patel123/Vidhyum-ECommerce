@@ -12,6 +12,7 @@ import {
   RotateCcw,
   ShoppingCart,
   Trash2,
+  Truck,
   UserCog,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -219,7 +220,12 @@ export default function AccountPage() {
   const handleReorder = (order) => {
     const entries = [];
     for (const item of order.items) {
-      const prod = products.find((p) => p.id === item.productId);
+      const itemSku = String(item.sku || "").trim().toUpperCase();
+      const prod = products.find(
+        (p) =>
+          p.id === item.productId ||
+          (itemSku && String(p.sku || "").trim().toUpperCase() === itemSku)
+      );
       if (prod) entries.push({ product: prod, quantity: item.quantity });
     }
     if (entries.length === 0) {
@@ -477,6 +483,8 @@ export default function AccountPage() {
                 ) : (
                   orders.map((order) => {
                     const itemCount = order.items.reduce((s, i) => s + i.quantity, 0);
+                    const normalizedStatus = String(order.status || "").toLowerCase().replace(/_/g, " ");
+                    const canTrackLive = !["delivered", "cancelled", "payment rejected"].includes(normalizedStatus);
                     return (
                       <div key={order.id} className="flex flex-wrap items-center justify-between gap-4 rounded-lg border bg-card p-4">
                         <div>
@@ -494,7 +502,14 @@ export default function AccountPage() {
                           {order.status}
                         </Badge>
                         <p className="font-bold">₹{order.total.toLocaleString("en-IN")}</p>
-                        <div className="flex gap-2">
+                        <div className="flex flex-wrap gap-2">
+                          {canTrackLive && (
+                            <Link to={`/order-confirmation/${order.id}`}>
+                              <Button variant="default" size="sm">
+                                <Truck className="mr-1 h-3 w-3" /> Track Live
+                              </Button>
+                            </Link>
+                          )}
                           <Button variant="outline" size="sm" onClick={() => handleInvoice(order.id)}>
                             <FileText className="mr-1 h-3 w-3" /> Invoice
                           </Button>

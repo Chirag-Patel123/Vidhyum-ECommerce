@@ -13,6 +13,7 @@ import ProductDetail from "./pages/ProductDetail";
 import CartPage from "@/pages/CartPage";
 import CheckoutPage from "./pages/CheckoutPage";
 import OrderConfirmation from "./pages/OrderConfirmation";
+import RiderDeliveryPage from "./pages/RiderDeliveryPage";
 import AccountPage from "./pages/AccountPage";
 import RFQPage from "./pages/RFQPage";
 import WishlistPage from "./pages/WishlistPage";
@@ -41,6 +42,7 @@ const App = () => (
               <Route path="/cart" element={<CartPage />} />
               <Route path="/checkout" element={<CheckoutPage />} />
               <Route path="/order-confirmation/:orderId" element={<OrderConfirmation />} />
+              <Route path="/rider/:token" element={<RiderDeliveryPage />} />
               <Route path="/account" element={<AccountPage />} />
               <Route path="/login" element={<LoginPage />} />
               <Route path="/signup" element={<SignupPage />} />

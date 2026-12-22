@@ -23,13 +23,16 @@ import {
   Tooltip,
   Typography,
 } from "@mui/material";
-import { IconDownload, IconFileInvoice, IconRefresh, IconSearch } from "@tabler/icons-react";
+import { IconDownload, IconExternalLink, IconFileInvoice, IconPrinter, IconRefresh, IconSearch, IconTruck } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getApiErrorMessage } from "@/shared/api/client";
 import DashboardCard from "@/shared/components/DashboardCard";
+import { LiveTrackingMap } from "@/shared/components/LiveTrackingMap";
 import { exportToCsv } from "@/shared/utils/exportCsv";
 import { ordersApi } from "../api/orders.api";
+
+const STOREFRONT_URL = (import.meta.env.VITE_BUYER_URL || "http://localhost:5174").replace(/\/$/, "");
 
 const ORDER_STATUSES = [
   "pending_payment",
@@ -46,6 +49,104 @@ const ORDER_STATUSES = [
 
 const formatLabel = (val) => String(val || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
+const printTaxInvoice = (order) => {
+  if (!order) return;
+  const addr = order.shipping_address || {};
+  const invNo = order.invoice?.invoice_number || `INV-${order.order_number.replace("VDH-", "")}`;
+  const issuedDate = new Date(order.invoice?.issued_at || order.created_at).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+  const rowsHtml = (order.items || [])
+    .map(
+      (it) => `
+        <tr>
+          <td>${it.sku || ""}</td>
+          <td>${it.name || ""}</td>
+          <td style="text-align:right">₹${Number(it.unit_price).toLocaleString("en-IN")}</td>
+          <td style="text-align:right">${it.quantity}</td>
+          <td style="text-align:right"><strong>₹${Number(it.line_total).toLocaleString("en-IN")}</strong></td>
+        </tr>`
+    )
+    .join("");
+
+  const html = `<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Tax Invoice ${invNo}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #1f2937; margin: 32px; }
+    .header { display: flex; justify-content: space-between; border-bottom: 2px solid #5D87FF; padding-bottom: 16px; margin-bottom: 24px; }
+    .brand { font-size: 22px; font-weight: 700; color: #2B3A6B; }
+    .muted { color: #6b7280; font-size: 13px; }
+    .meta { display: flex; justify-content: space-between; margin-bottom: 24px; gap: 24px; }
+    table { width: 100%; border-collapse: collapse; margin-bottom: 20px; }
+    th, td { border: 1px solid #e5e7eb; padding: 10px; font-size: 13px; text-align: left; }
+    th { background: #f8fafc; font-weight: 700; }
+    .totals { text-align: right; font-size: 14px; line-height: 1.8; }
+    .grand { font-size: 18px; font-weight: 700; color: #2B3A6B; border-top: 2px solid #e5e7eb; padding-top: 8px; margin-top: 6px; }
+    @media print { .no-print { display: none; } }
+  </style>
+</head>
+<body>
+  <div class="header">
+    <div>
+      <div class="brand">Vidhyum Electrosystems Pvt. Ltd.</div>
+      <div class="muted">Industrial Electricals &amp; Switchgear</div>
+    </div>
+    <div style="text-align:right">
+      <div style="font-size:18px;font-weight:700">TAX INVOICE</div>
+      <div class="muted">Invoice #: <strong>${invNo}</strong></div>
+      <div class="muted">Order #: <strong>${order.order_number}</strong></div>
+      <div class="muted">Date: ${issuedDate}</div>
+    </div>
+  </div>
+  <div class="meta">
+    <div>
+      <div style="font-weight:700;margin-bottom:4px">Billed / Shipped To</div>
+      <div>${order.customer_name || ""}</div>
+      <div class="muted">${order.customer_email || ""}</div>
+      <div class="muted">${addr.street || ""}, ${addr.city || ""}, ${addr.state || ""} ${addr.pin_code || ""}</div>
+      ${order.gstin ? `<div class="muted">GSTIN: ${order.gstin}</div>` : ""}
+    </div>
+    <div style="text-align:right">
+      <div style="font-weight:700;margin-bottom:4px">Payment &amp; Status</div>
+      <div class="muted">Method: ${formatLabel(order.payment_method)}</div>
+      <div class="muted">Payment: ${formatLabel(order.payment_status)}</div>
+      <div class="muted">Order Status: ${formatLabel(order.status)}</div>
+    </div>
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th>SKU</th>
+        <th>Product</th>
+        <th style="text-align:right">Unit Price</th>
+        <th style="text-align:right">Qty</th>
+        <th style="text-align:right">Line Total</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="totals">
+    <div>Subtotal: ₹${Number(order.subtotal).toLocaleString("en-IN")}</div>
+    <div>Shipping: ₹${Number(order.shipping_fee).toLocaleString("en-IN")}</div>
+    <div class="grand">Grand Total: ₹${Number(order.total).toLocaleString("en-IN")}</div>
+  </div>
+  <p class="muted" style="margin-top:32px;text-align:center">This is a computer-generated invoice from Vidhyum Electrosystems.</p>
+  <script>window.onload = function() { window.print(); }</script>
+</body>
+</html>`;
+
+  const win = window.open("", "_blank", "width=860,height=720");
+  if (!win) return;
+  win.document.open();
+  win.document.write(html);
+  win.document.close();
+};
+
 export default function OrdersFulfillmentPage() {
   const { hasPermission } = useAuth();
   const canManage = hasPermission("orders.manage");
@@ -57,24 +158,95 @@ export default function OrdersFulfillmentPage() {
   const [statusFilter, setStatusFilter] = useState("all");
   const [updatingId, setUpdatingId] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [trackingOrder, setTrackingOrder] = useState(null);
+  const [logisticsCfg, setLogisticsCfg] = useState({ shiprocket_configured: false, ship24_configured: false, shiprocket_test_mode: true });
+  const [shipForm, setShipForm] = useState({ provider: "shiprocket", courierName: "Shiprocket Courier", awbNumber: "", currentLocation: "Dispatch Warehouse" });
+  const [busyTrack, setBusyTrack] = useState(false);
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
 
-  const loadOrders = useCallback(async () => {
-    setLoading(true);
-    setError("");
+  const loadOrders = useCallback(async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
+    if (!silent) setError("");
     try {
-      const data = await ordersApi.listOrders();
-      setOrders(data || []);
+      const [data, cfg] = await Promise.all([
+        ordersApi.listOrders(),
+        ordersApi.getLogisticsStatus().catch(() => ({})),
+      ]);
+      const list = data || [];
+      setOrders(list);
+      if (cfg) setLogisticsCfg((prev) => ({ ...prev, ...cfg }));
+      setTrackingOrder((prev) => (prev ? list.find((o) => o.id === prev.id) || prev : null));
     } catch (err) {
-      setError(getApiErrorMessage(err, "Could not load orders."));
+      if (!silent) setError(getApiErrorMessage(err, "Could not load orders."));
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     loadOrders();
   }, [loadOrders]);
+
+  // Auto-poll every 3s while tracking modal is open so rider vehicle & COD status stay live
+  useEffect(() => {
+    if (!trackingOrder) return undefined;
+    const id = setInterval(() => loadOrders({ silent: true }), 3000);
+    return () => clearInterval(id);
+  }, [trackingOrder, loadOrders]);
+
+  const openTrackingModal = (order) => {
+    setTrackingOrder(order);
+    const shp = order.shipment;
+    setShipForm({
+      provider: shp?.provider || "shiprocket",
+      courierName: shp?.courierName || (shp?.provider === "ship24" ? "Ship24 Tracked Courier" : "Shiprocket Courier"),
+      awbNumber: shp?.awbNumber || "",
+      currentLocation: shp?.currentLocation || "Dispatch Warehouse",
+    });
+  };
+
+  const handleSaveShipment = async (e, { createShiprocketOrder = false } = {}) => {
+    if (e) e.preventDefault();
+    if (!trackingOrder) return;
+    setBusyTrack(true);
+    try {
+      const res = await ordersApi.saveShipment(trackingOrder.id, { ...shipForm, createShiprocketOrder });
+      setToast({ open: true, message: res.message || "Shipment saved.", severity: "success" });
+      await loadOrders({ silent: true });
+    } catch (err) {
+      setToast({ open: true, message: getApiErrorMessage(err, "Could not save shipment."), severity: "error" });
+    } finally {
+      setBusyTrack(false);
+    }
+  };
+
+  const handleAssignAwb = async () => {
+    if (!trackingOrder) return;
+    setBusyTrack(true);
+    try {
+      const res = await ordersApi.assignAwb(trackingOrder.id);
+      setToast({ open: true, message: res.message || "AWB assigned.", severity: "success" });
+      await loadOrders({ silent: true });
+    } catch (err) {
+      setToast({ open: true, message: getApiErrorMessage(err, "AWB assign failed."), severity: "error" });
+    } finally {
+      setBusyTrack(false);
+    }
+  };
+
+  const handleSyncTracking = async () => {
+    if (!trackingOrder) return;
+    setBusyTrack(true);
+    try {
+      const res = await ordersApi.syncTracking(trackingOrder.id);
+      setToast({ open: true, message: res.message || "Tracking synced.", severity: "success" });
+      await loadOrders({ silent: true });
+    } catch (err) {
+      setToast({ open: true, message: getApiErrorMessage(err, "Tracking sync failed."), severity: "error" });
+    } finally {
+      setBusyTrack(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -238,11 +410,24 @@ export default function OrdersFulfillmentPage() {
                         )}
                       </TableCell>
                       <TableCell align="right">
-                        <Tooltip title="View order & invoice">
-                          <Button size="small" startIcon={<IconFileInvoice size={15} />} onClick={() => setSelectedOrder(o)}>
-                            {o.invoice?.invoice_number ? "Invoice" : "View"}
-                          </Button>
-                        </Tooltip>
+                        <Stack direction="row" spacing={0.5} justifyContent="flex-end">
+                          <Tooltip title="Shiprocket / Ship24 Tracking & Rider View">
+                            <Button
+                              size="small"
+                              variant={o.shipment ? "contained" : "outlined"}
+                              color={o.shipment ? "primary" : "info"}
+                              startIcon={<IconTruck size={15} />}
+                              onClick={() => openTrackingModal(o)}
+                            >
+                              {o.shipment ? "Track" : "Ship"}
+                            </Button>
+                          </Tooltip>
+                          <Tooltip title="View order & invoice">
+                            <Button size="small" startIcon={<IconFileInvoice size={15} />} onClick={() => setSelectedOrder(o)}>
+                              {o.invoice?.invoice_number ? "Invoice" : "View"}
+                            </Button>
+                          </Tooltip>
+                        </Stack>
                       </TableCell>
                     </TableRow>
                   ))
@@ -311,13 +496,65 @@ export default function OrdersFulfillmentPage() {
                 <>
                   <Divider />
                   <Box>
-                    <Typography variant="subtitle2" fontWeight={700} mb={1}>Status Timeline</Typography>
-                    <Stack spacing={0.5}>
-                      {selectedOrder.status_history.map((h) => (
-                        <Typography key={h.id} variant="caption" color="text.secondary">
-                          {new Date(h.created_at).toLocaleString()} — <strong>{formatLabel(h.to_status)}</strong> ({h.changed_by_email}) {h.note ? `· ${h.note}` : ""}
-                        </Typography>
-                      ))}
+                    <Typography variant="subtitle2" fontWeight={700} mb={1.5}>
+                      Status Timeline
+                    </Typography>
+                    <Stack spacing={0}>
+                      {selectedOrder.status_history.map((h, idx) => {
+                        const isLast = idx === selectedOrder.status_history.length - 1;
+                        const dotColors = ["#5D87FF", "#49BEFF", "#13DEB9", "#FFAE1F", "#FA896B"];
+                        const dotColor = dotColors[idx % dotColors.length];
+                        return (
+                          <Stack key={h.id} direction="row" spacing={1.75} alignItems="stretch">
+                            <Box sx={{ width: 118, flexShrink: 0, pt: 0.25 }}>
+                              <Typography variant="caption" color="text.secondary" fontWeight={500}>
+                                {new Date(h.created_at).toLocaleDateString("en-IN", {
+                                  day: "2-digit",
+                                  month: "short",
+                                })}{" "}
+                                ·{" "}
+                                {new Date(h.created_at).toLocaleTimeString([], {
+                                  hour: "2-digit",
+                                  minute: "2-digit",
+                                })}
+                              </Typography>
+                            </Box>
+                            <Box sx={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+                              <Box
+                                sx={{
+                                  width: 11,
+                                  height: 11,
+                                  borderRadius: "50%",
+                                  border: `2.5px solid ${dotColor}`,
+                                  bgcolor: "#fff",
+                                  mt: 0.45,
+                                  flexShrink: 0,
+                                }}
+                              />
+                              {!isLast && (
+                                <Box
+                                  sx={{
+                                    width: "2px",
+                                    flexGrow: 1,
+                                    bgcolor: "#E5EAEF",
+                                    minHeight: 20,
+                                    my: 0.4,
+                                  }}
+                                />
+                              )}
+                            </Box>
+                            <Box sx={{ pb: isLast ? 0 : 1.5 }}>
+                              <Typography variant="subtitle2" fontWeight={600} lineHeight={1.25}>
+                                {formatLabel(h.to_status)}
+                              </Typography>
+                              <Typography variant="caption" color="text.secondary" display="block">
+                                {h.changed_by_email || "System"}
+                                {h.note ? ` · ${h.note}` : ""}
+                              </Typography>
+                            </Box>
+                          </Stack>
+                        );
+                      })}
                     </Stack>
                   </Box>
                 </>
@@ -325,8 +562,167 @@ export default function OrdersFulfillmentPage() {
             </Stack>
           )}
         </DialogContent>
+        <DialogActions sx={{ px: 3, py: 2 }}>
+          <Button
+            variant="outlined"
+            startIcon={<IconPrinter size={16} />}
+            onClick={() => printTaxInvoice(selectedOrder)}
+            sx={{ textTransform: "none", fontWeight: 600 }}
+          >
+            Print / Download Invoice
+          </Button>
+          <Button variant="contained" onClick={() => setSelectedOrder(null)}>
+            Close
+          </Button>
+        </DialogActions>
+      </Dialog>
+
+      <Dialog open={Boolean(trackingOrder)} onClose={() => setTrackingOrder(null)} fullWidth maxWidth="md">
+        <DialogTitle>
+          <Stack direction="row" justifyContent="space-between" alignItems="center">
+            <Box>
+              <Typography variant="h6" fontWeight={700}>
+                Shipping &amp; Tracking · {trackingOrder?.order_number}
+              </Typography>
+              <Typography variant="caption" color="text.secondary">
+                Shiprocket: {logisticsCfg.shiprocket_configured ? (logisticsCfg.shiprocket_test_mode ? "Configured (Test Mode)" : "Live") : "Not set in server/.env"} · Ship24: {logisticsCfg.ship24_configured ? "Configured" : "Not set in server/.env"}
+              </Typography>
+            </Box>
+            {trackingOrder?.shipment?.riderToken && (
+              <Button
+                component="a"
+                href={`${STOREFRONT_URL}/rider/${trackingOrder.shipment.riderToken}`}
+                target="_blank"
+                rel="noreferrer"
+                size="small"
+                variant="contained"
+                color="success"
+                startIcon={<IconExternalLink size={15} />}
+              >
+                Open Rider View
+              </Button>
+            )}
+          </Stack>
+        </DialogTitle>
+        <DialogContent dividers>
+          {trackingOrder && (
+            <Stack spacing={2.5}>
+              <Box component="form" onSubmit={handleSaveShipment}>
+                <Stack spacing={2}>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={2}>
+                    <Select
+                      size="small"
+                      value={shipForm.provider}
+                      onChange={(e) =>
+                        setShipForm((f) => ({
+                          ...f,
+                          provider: e.target.value,
+                          courierName: e.target.value === "ship24" ? "Ship24 Tracked Courier" : "Shiprocket Courier",
+                        }))
+                      }
+                      sx={{ minWidth: 180 }}
+                    >
+                      <MenuItem value="shiprocket">Shiprocket (Parcel + Track)</MenuItem>
+                      <MenuItem value="ship24">Ship24 (Live Tracking)</MenuItem>
+                    </Select>
+                    <TextField
+                      size="small"
+                      fullWidth
+                      label="Courier Partner"
+                      value={shipForm.courierName}
+                      onChange={(e) => setShipForm((f) => ({ ...f, courierName: e.target.value }))}
+                    />
+                    <TextField
+                      size="small"
+                      fullWidth
+                      label="AWB / Tracking Number"
+                      value={shipForm.awbNumber}
+                      onChange={(e) => setShipForm((f) => ({ ...f, awbNumber: e.target.value }))}
+                      placeholder="Enter AWB or auto-create via Shiprocket"
+                    />
+                  </Stack>
+                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                    <Button type="submit" variant="contained" size="small" disabled={busyTrack || !canManage}>
+                      {busyTrack ? "Saving…" : "Save Shipment & AWB"}
+                    </Button>
+                    {shipForm.provider === "shiprocket" && (
+                      <Button
+                        type="button"
+                        variant="outlined"
+                        color="primary"
+                        size="small"
+                        disabled={busyTrack || !canManage}
+                        onClick={() => handleSaveShipment(null, { createShiprocketOrder: true })}
+                      >
+                        Create Shiprocket Order
+                      </Button>
+                    )}
+                    {trackingOrder.shipment?.shiprocketShipmentId && !trackingOrder.shipment?.awbNumber && (
+                      <Button
+                        type="button"
+                        variant="contained"
+                        color="secondary"
+                        size="small"
+                        disabled={busyTrack || !canManage}
+                        onClick={handleAssignAwb}
+                      >
+                        Assign AWB (Shiprocket)
+                      </Button>
+                    )}
+                    {trackingOrder.shipment && (
+                      <Button
+                        type="button"
+                        variant="outlined"
+                        size="small"
+                        startIcon={<IconRefresh size={15} />}
+                        disabled={busyTrack || !canManage}
+                        onClick={handleSyncTracking}
+                      >
+                        Sync Live Tracking
+                      </Button>
+                    )}
+                  </Stack>
+                </Stack>
+              </Box>
+
+              {trackingOrder.shipment && (
+                <>
+                  <LiveTrackingMap
+                    lat={trackingOrder.shipment.lastLat}
+                    lng={trackingOrder.shipment.lastLng}
+                    locationLabel={trackingOrder.shipment.currentLocation}
+                    destinationAddress={`${trackingOrder.shipping_address?.street || ""}, ${trackingOrder.shipping_address?.city || ""}, ${trackingOrder.shipping_address?.state || ""} ${trackingOrder.shipping_address?.pin_code || ""}`}
+                    height={240}
+                  />
+                  {(trackingOrder.shipment.events || []).length > 0 && (
+                    <Box>
+                      <Typography variant="subtitle2" fontWeight={700} mb={1}>
+                        Tracking Timeline ({trackingOrder.shipment.provider.toUpperCase()})
+                      </Typography>
+                      <Stack spacing={0.75}>
+                        {trackingOrder.shipment.events.map((ev) => (
+                          <Box key={ev.id} sx={{ p: 1.25, borderRadius: 1.5, bgcolor: "action.hover" }}>
+                            <Typography variant="body2" fontWeight={600}>
+                              {ev.status}{ev.location ? ` · ${ev.location}` : ""}
+                            </Typography>
+                            <Typography variant="caption" color="text.secondary" display="block">
+                              {ev.description}
+                            </Typography>
+                            <Typography variant="caption" color="text.disabled">
+                              {new Date(ev.eventTime).toLocaleString("en-IN")} · via {ev.source}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Stack>
+                    </Box>
+                  )}
+                </>
+              )}
+            </Stack>
+          )}
+        </DialogContent>
         <DialogActions>
-          <Button onClick={() => setSelectedOrder(null)}>Close</Button>
+          <Button onClick={() => setTrackingOrder(null)}>Close</Button>
         </DialogActions>
       </Dialog>
 

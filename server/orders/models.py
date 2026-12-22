@@ -259,3 +259,54 @@ class Invoice(TimeStampedModel):
 
     def __str__(self) -> str:
         return self.invoice_number
+
+
+# --------------------------------------------------------------------------
+# Shipments & Live Logistics Tracking (Shiprocket + Ship24 + Rider GPS)
+# --------------------------------------------------------------------------
+class Shipment(TimeStampedModel):
+    class Provider(models.TextChoices):
+        SHIPROCKET = "shiprocket", "Shiprocket"
+        SHIP24 = "ship24", "Ship24"
+
+    order = models.OneToOneField(Order, on_delete=models.CASCADE, related_name="shipment")
+    provider = models.CharField(max_length=20, choices=Provider.choices, default=Provider.SHIPROCKET)
+    courier_name = models.CharField(max_length=120, default="Shiprocket Courier")
+    awb_number = models.CharField(max_length=80, blank=True, default="", db_index=True)
+    shiprocket_order_id = models.CharField(max_length=64, blank=True, default="")
+    shiprocket_shipment_id = models.CharField(max_length=64, blank=True, default="")
+    tracking_url = models.CharField(max_length=500, blank=True, default="")
+    current_status = models.CharField(max_length=80, default="Label Created")
+    current_location = models.CharField(max_length=255, blank=True, default="")
+    last_lat = models.FloatField(null=True, blank=True)
+    last_lng = models.FloatField(null=True, blank=True)
+    estimated_delivery = models.CharField(max_length=80, blank=True, default="3-5 Business Days")
+    delivered_at = models.DateTimeField(null=True, blank=True)
+    rider_token = models.CharField(max_length=64, unique=True, editable=False)
+
+    class Meta:
+        ordering = ["-updated_at"]
+
+    def save(self, *args, **kwargs):
+        if not self.rider_token:
+            self.rider_token = f"rdr-{secrets.token_hex(12)}"
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.order.order_number} · {self.provider} ({self.awb_number or 'pending AWB'})"
+
+
+class ShipmentEvent(models.Model):
+    shipment = models.ForeignKey(Shipment, on_delete=models.CASCADE, related_name="events")
+    status = models.CharField(max_length=100)
+    location = models.CharField(max_length=255, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    event_time = models.DateTimeField(default=timezone.now)
+    source = models.CharField(max_length=32, default="shiprocket")
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-event_time", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.shipment_id}: {self.status}"

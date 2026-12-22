@@ -36,4 +36,12 @@ export const catalogApi = {
     const { data } = await apiClient.post("/catalog/products/sync-frappe/");
     return data;
   },
+  async uploadImage(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const { data } = await apiClient.post("/catalog/upload-image/", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return data;
+  },
 };
