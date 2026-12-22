@@ -18,7 +18,7 @@ export async function api(path, { method = "GET", body, auth = false } = {}) {
       body: body ? JSON.stringify(body) : undefined,
     });
   } catch {
-    throw new Error("Cannot reach the server. Is the Django backend running on port 8001?");
+    throw new Error("Cannot reach the server. Is the Django backend running on port 8000?");
   }
   const text = await res.text();
   let data = {};
