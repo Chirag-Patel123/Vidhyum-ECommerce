@@ -220,7 +220,12 @@ export default function AccountPage() {
   const handleReorder = (order) => {
     const entries = [];
     for (const item of order.items) {
-      const prod = products.find((p) => p.id === item.productId);
+      const itemSku = String(item.sku || "").trim().toUpperCase();
+      const prod = products.find(
+        (p) =>
+          p.id === item.productId ||
+          (itemSku && String(p.sku || "").trim().toUpperCase() === itemSku)
+      );
       if (prod) entries.push({ product: prod, quantity: item.quantity });
     }
     if (entries.length === 0) {

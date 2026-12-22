@@ -889,3 +889,96 @@ def create_frappe_sales_order(order) -> tuple[dict | None, str | None]:
     except Exception as exc:
         logger.warning("Unexpected Frappe Sales Order sync error (%s): %s", order.order_number, exc)
         return None, str(exc)
+
+
+def submit_frappe_sales_order(order_number: str) -> tuple[dict | None, str | None]:
+    """Submit a Draft Frappe Sales Order matching `po_no = order_number`."""
+    config = _get_frappe_config()
+    if not config:
+        return None, "Frappe integration is not configured."
+    frappe_url, api_key, api_secret = config
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    try:
+        rows = _fetch_frappe_resource(
+            doctype="Sales Order",
+            fields=["name", "docstatus", "status"],
+            filters=[["po_no", "=", order_number]],
+            limit=1,
+        )
+        if not rows:
+            return None, f"No Frappe Sales Order found for {order_number}."
+        so = rows[0]
+        if int(so.get("docstatus", 0)) == 1:
+            return so, None
+
+        so_name = quote(so["name"], safe="")
+        resp = requests.put(
+            f"{frappe_url}/api/resource/Sales Order/{so_name}",
+            headers=headers,
+            json={"docstatus": 1},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        data = resp.json().get("data", {})
+        logger.info("Submitted Frappe Sales Order %s (%s) -> %s", so["name"], order_number, data.get("status"))
+        return data, None
+    except requests.exceptions.RequestException as exc:
+        detail = _extract_frappe_error(exc)
+        logger.warning("Frappe Sales Order submit failed (%s): %s", order_number, detail)
+        return None, detail
+
+
+def update_frappe_sales_order_status(order_number: str, target_status: str) -> tuple[dict | None, str | None]:
+    """Update a Frappe Sales Order status (e.g. 'On Hold', 'Completed', 'Closed') by `po_no`."""
+    config = _get_frappe_config()
+    if not config:
+        return None, "Frappe integration is not configured."
+    frappe_url, api_key, api_secret = config
+    headers = {
+        "Authorization": f"token {api_key}:{api_secret}",
+        "Content-Type": "application/json",
+        "Accept": "application/json",
+    }
+    try:
+        rows = _fetch_frappe_resource(
+            doctype="Sales Order",
+            fields=["name", "docstatus", "status"],
+            filters=[["po_no", "=", order_number]],
+            limit=1,
+        )
+        if not rows:
+            return None, f"No Frappe Sales Order found for {order_number}."
+        so = rows[0]
+        so_name = quote(so["name"], safe="")
+
+        # Draft orders can only be updated directly via status field
+        if int(so.get("docstatus", 0)) == 0:
+            if target_status == "On Hold":
+                target_status = "Draft"
+            resp = requests.put(
+                f"{frappe_url}/api/resource/Sales Order/{so_name}",
+                headers=headers,
+                json={"status": target_status},
+                timeout=15,
+            )
+            resp.raise_for_status()
+            return resp.json().get("data", {}), None
+
+        # Submitted orders use ERPNext's update_status method
+        resp = requests.post(
+            f"{frappe_url}/api/method/erpnext.selling.doctype.sales_order.sales_order.update_status",
+            headers=headers,
+            json={"status": target_status, "name": so["name"]},
+            timeout=15,
+        )
+        resp.raise_for_status()
+        logger.info("Updated Frappe Sales Order %s (%s) -> %s", so["name"], order_number, target_status)
+        return {"name": so["name"], "status": target_status}, None
+    except requests.exceptions.RequestException as exc:
+        detail = _extract_frappe_error(exc)
+        logger.warning("Frappe Sales Order status update failed (%s): %s", order_number, detail)
+        return None, detail
