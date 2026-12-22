@@ -124,7 +124,7 @@ async function fetchRoadRoute(from, to) {
   }
 }
 
-export function LiveTrackingMap({ lat, lng, locationLabel = "", destinationAddress = "", height = 240 }) {
+export function LiveTrackingMap({ lat, lng, locationLabel = "", destinationAddress = "", height = 240, isDelivered = false }) {
   const containerRef = useRef(null);
   const mapRef = useRef(null);
   const riderMarkerRef = useRef(null);
@@ -135,7 +135,7 @@ export function LiveTrackingMap({ lat, lng, locationLabel = "", destinationAddre
   const [destCoords, setDestCoords] = useState(null);
   const [routeMeta, setRouteMeta] = useState(null);
 
-  const hasRider = Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && lat != null && lng != null;
+  const hasRider = !isDelivered && Number.isFinite(Number(lat)) && Number.isFinite(Number(lng)) && lat != null && lng != null;
   const numLat = hasRider ? Number(lat) : null;
   const numLng = hasRider ? Number(lng) : null;
 
@@ -178,6 +178,13 @@ export function LiveTrackingMap({ lat, lng, locationLabel = "", destinationAddre
       riderMarkerRef.current.bindPopup(
         `<strong>Delivery Partner</strong>${locationLabel ? `<br/>${locationLabel}` : ""}<br/><span style="font-family:monospace;font-size:11px;">${numLat.toFixed(5)}, ${numLng.toFixed(5)}</span>`
       );
+    } else if (riderMarkerRef.current) {
+      riderMarkerRef.current.remove();
+      riderMarkerRef.current = null;
+      if (routeLineRef.current) {
+        routeLineRef.current.remove();
+        routeLineRef.current = null;
+      }
     }
 
     if (resolvedDest) {
@@ -278,7 +285,11 @@ export function LiveTrackingMap({ lat, lng, locationLabel = "", destinationAddre
       <div ref={containerRef} style={{ height, width: "100%", zIndex: 0 }} />
       <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[#E5EAEF] bg-[#F5F7FA] px-3 py-2 text-[11px]">
         <div className="flex flex-wrap items-center gap-2 text-[#5A6A85]">
-          {hasRider ? (
+          {isDelivered ? (
+            <span className="inline-flex items-center gap-1.5 font-semibold text-[#0F9D85]">
+              Delivered · Live GPS stopped
+            </span>
+          ) : hasRider ? (
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2 w-2 rounded-full bg-[#13DEB9] animate-pulse" />
               <span className="font-semibold text-[#2A3547]">Vehicle live</span>

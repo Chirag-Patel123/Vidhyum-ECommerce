@@ -689,18 +689,27 @@ class ShopOrdersView(APIView):
             )
 
             if request.data.get("saveAddress") and ship_snap["street"]:
-                Address.objects.create(
+                # Deduplicate: only save if this user doesn't already have the same address
+                dup_exists = Address.objects.filter(
                     user=request.user,
-                    label="Saved Checkout",
-                    first_name=ship_snap["first_name"],
-                    last_name=ship_snap["last_name"],
-                    company=ship_snap["company"],
-                    street=ship_snap["street"],
-                    city=ship_snap["city"],
-                    state=ship_snap["state"],
-                    pin_code=ship_snap["pin_code"],
-                    phone=ship_snap["phone"],
-                )
+                    street__iexact=ship_snap["street"].strip(),
+                    city__iexact=ship_snap["city"].strip(),
+                    state__iexact=ship_snap["state"].strip(),
+                    pin_code=ship_snap["pin_code"].strip(),
+                ).exists()
+                if not dup_exists:
+                    Address.objects.create(
+                        user=request.user,
+                        label="Saved Checkout",
+                        first_name=ship_snap["first_name"],
+                        last_name=ship_snap["last_name"],
+                        company=ship_snap["company"],
+                        street=ship_snap["street"].strip(),
+                        city=ship_snap["city"].strip(),
+                        state=ship_snap["state"].strip(),
+                        pin_code=ship_snap["pin_code"].strip(),
+                        phone=ship_snap["phone"].strip(),
+                    )
 
         # Best-effort background sync to Frappe Sales Order (never blocks checkout)
         def _sync_to_frappe(order_id: int) -> None:
@@ -821,6 +830,40 @@ class ShopOrderInvoiceView(APIView):
         )
 
 
+class ShopOrderFeedbackView(APIView):
+    """Save customer star rating & feedback after an order is delivered."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, order_id: str):
+        order = _find_order_for_user(request.user, order_id)
+        if not order:
+            return Response({"message": "Order not found."}, status=status.HTTP_404_NOT_FOUND)
+        shipment = Shipment.objects.filter(order=order).first()
+        if not shipment:
+            return Response({"message": "No shipment found for this order."}, status=status.HTTP_404_NOT_FOUND)
+        if order.status != Order.Status.DELIVERED and not shipment.delivered_at:
+            return Response({"message": "Feedback can be submitted once the order is delivered."}, status=status.HTTP_400_BAD_REQUEST)
+        try:
+            rating = int(request.data.get("rating") or 0)
+        except (TypeError, ValueError):
+            rating = 0
+        if rating < 1 or rating > 5:
+            return Response({"message": "Please select a rating between 1 and 5 stars."}, status=status.HTTP_400_BAD_REQUEST)
+        comment = str(request.data.get("comment") or "").strip()[:1000]
+        shipment.delivery_rating = rating
+        shipment.delivery_feedback = comment
+        shipment.feedback_submitted_at = timezone.now()
+        shipment.save(update_fields=["delivery_rating", "delivery_feedback", "feedback_submitted_at", "updated_at"])
+        return Response(
+            {
+                "message": "Thank you for your delivery feedback!",
+                "shipment": serialize_shipment(shipment),
+            },
+            status=status.HTTP_200_OK,
+        )
+
+
 class ShopOrderTrackingView(APIView):
     """Buyer-safe live shipment & rider GPS tracking endpoint."""
 
@@ -894,9 +937,12 @@ class RiderLocationView(APIView):
     permission_classes = []
 
     def post(self, request, token: str):
-        shipment = Shipment.objects.filter(rider_token=token).first()
+        shipment = Shipment.objects.select_related("order").filter(rider_token=token).first()
         if not shipment:
             return Response({"message": "Invalid or expired rider delivery link."}, status=status.HTTP_404_NOT_FOUND)
+        if shipment.order.status == Order.Status.DELIVERED or shipment.delivered_at:
+            # Stop live GPS pings immediately after delivery is complete
+            return Response({"ok": False, "stopped": True, "message": "Delivery completed — live GPS stopped."})
         try:
             lat = float(request.data.get("lat"))
             lng = float(request.data.get("lng"))
