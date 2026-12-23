@@ -113,11 +113,13 @@ class EmailOTP(models.Model):
     PURPOSE_REGISTER = "register"
     PURPOSE_FORGOT_PASSWORD = "forgot_password"
     PURPOSE_STAFF_ASSIGN = "staff_assign"
+    PURPOSE_LOGIN = "login"
 
     PURPOSE_CHOICES = [
         (PURPOSE_REGISTER, "Register"),
         (PURPOSE_FORGOT_PASSWORD, "Forgot Password"),
         (PURPOSE_STAFF_ASSIGN, "Staff Assignment"),
+        (PURPOSE_LOGIN, "Sign In"),
     ]
 
     email = models.EmailField(db_index=True)
@@ -125,6 +127,7 @@ class EmailOTP(models.Model):
     code = models.CharField(max_length=6)
     is_verified = models.BooleanField(default=False)
     is_used = models.BooleanField(default=False)
+    attempts = models.PositiveSmallIntegerField(default=0)
     expires_at = models.DateTimeField()
     created_at = models.DateTimeField(auto_now_add=True)
 
@@ -176,3 +179,15 @@ class InAppNotification(models.Model):
 
     def __str__(self) -> str:
         return f"{self.recipient.email}: {self.title}"
+
+
+class StaffInvite(models.Model):
+    """One-time registration link for a staff member. Only a hash of the token is stored."""
+
+    email = models.EmailField(db_index=True)
+    role = models.ForeignKey("rbac.Role", on_delete=models.CASCADE)
+    invited_by = models.ForeignKey("accounts.User", on_delete=models.CASCADE)
+    token_hash = models.CharField(max_length=64, unique=True)
+    expires_at = models.DateTimeField()
+    used_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)

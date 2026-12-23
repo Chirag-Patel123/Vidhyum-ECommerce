@@ -26,7 +26,6 @@ class SendOTPSerializer(serializers.Serializer):
     email = serializers.EmailField()
     purpose = serializers.ChoiceField(
         choices=[
-            EmailOTP.PURPOSE_REGISTER,
             EmailOTP.PURPOSE_FORGOT_PASSWORD,
             EmailOTP.PURPOSE_STAFF_ASSIGN,
         ]
@@ -200,14 +199,14 @@ class RegisterWithOTPView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        staff_role = Role.objects.filter(slug="staff").first() or Role.objects.filter(slug="buyer").first()
+        buyer_role = Role.objects.filter(slug="buyer").first()
         user = User.objects.create_user(
             email=email,
             password=serializer.validated_data["password"],
             full_name=serializer.validated_data["full_name"].strip(),
             username=serializer.validated_data["username"].strip(),
             phone=serializer.validated_data["phone"].strip(),
-            role=staff_role,
+            role=buyer_role,
         )
 
         otp_obj.is_used = True
@@ -226,14 +225,14 @@ class RegisterWithOTPView(APIView):
             action=AuditLog.ACTION_REGISTER,
             target_type="user",
             target_id=str(user.id),
-            details={"email": user.email, "role": "staff", "via": "otp"},
+            details={"email": user.email, "role": "buyer", "via": "otp"},
             request=request,
         )
         create_notification_for_roles(
             ["superadmin", "admin"],
             category=InAppNotification.CATEGORY_REGISTRATION,
-            title="New Staff Registered",
-            message=f"{user.full_name or user.email} ({user.email}) registered via OTP as Staff.",
+            title="New Buyer Registered",
+            message=f"{user.full_name or user.email} ({user.email}) registered via OTP.",
             link="/users",
         )
 

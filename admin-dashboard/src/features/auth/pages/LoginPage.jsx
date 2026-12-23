@@ -188,20 +188,6 @@ export default function LoginPage() {
               </Button>
             </Stack>
           </Box>
-
-          <Stack direction="row" spacing={1} justifyContent="center" mt={3}>
-            <Typography color="text.secondary" variant="h6" fontWeight={500}>
-              New to Vidhyum?
-            </Typography>
-            <Typography
-              component={Link}
-              to="/auth/register"
-              fontWeight={500}
-              sx={{ textDecoration: "none", color: "primary.main" }}
-            >
-              Create an account
-            </Typography>
-          </Stack>
         </CardContent>
       </Card>
     </Box>

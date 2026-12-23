@@ -1,96 +1,91 @@
-import { Checkbox } from "@/components/ui/checkbox";
-import { Slider } from "@/components/ui/slider";
-import { categories, brands } from "@/data/products";
-import { X } from "lucide-react";
-import { Button } from "@/components/ui/button";
+// Every option comes from the products themselves, so admin attributes show up automatically.
+const CATEGORY_KEY = "categories";
 
-export function ProductFilters({ filters, onChange, maxPrice }) {
-  const toggle = (key, val) => {
-    const arr = filters[key];
-    onChange({ ...filters, [key]: arr.includes(val) ? arr.filter(v => v !== val) : [...arr, val] });
+const uniq = (list) =>
+  [...new Set(list.filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), undefined, { numeric: true }));
+
+const attr = (p, name) => p.attributes?.[name];
+
+export function buildGroups(products, categories) {
+  const names = uniq(products.flatMap((p) => Object.keys(p.attributes || {})));
+  const taken = new Set(names.map((n) => n.toLowerCase()));
+  const groups = [
+    { key: CATEGORY_KEY, title: "Category", get: (p) => p.category, labels: Object.fromEntries(categories.map((c) => [c.slug, c.name])) },
+    { key: "brand", title: "Brand", get: (p) => p.brand },
+    { key: "current", title: "Current rating", get: (p) => p.specs?.current },
+    { key: "voltage", title: "Voltage", get: (p) => p.specs?.voltage },
+    // A spec that also exists as an admin attribute is shown only once, as the attribute.
+    ...(taken.has("poles") ? [] : [{ key: "poles", title: "Poles", get: (p) => p.specs?.poles }]),
+    ...names.map((name) => ({ key: `attr:${name}`, title: name, get: (p) => attr(p, name) })),
+  ];
+  return groups
+    .filter((g) => !((g.key === "current" && taken.has("current rating")) || (g.key === "voltage" && taken.has("voltage"))))
+    .map((g) => ({ ...g, options: uniq(products.map(g.get)) }))
+    .filter((g) => g.options.length > 0);
+}
+
+// Any ticked value inside one group matches; all groups must match.
+export function applyFilters(products, groups, { selected, maxPrice, inStockOnly }) {
+  return products.filter(
+    (p) =>
+      (!inStockOnly || p.inStock) &&
+      (maxPrice === null || p.price <= maxPrice) &&
+      groups.every((g) => !selected[g.key]?.length || selected[g.key].includes(g.get(p)))
+  );
+}
+
+export function ProductFilters({ groups, filters, onChange, onClear, priceLimit }) {
+  const { selected, maxPrice, inStockOnly } = filters;
+
+  const toggle = (key, value) => {
+    const current = selected[key] || [];
+    const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
+    onChange({ ...filters, selected: { ...selected, [key]: next } });
   };
 
-  const clearAll = () => onChange({ categories: [], brands: [], priceRange: [0, maxPrice], inStockOnly: false, currentRating: [], voltageRating: [] });
-  const hasFilters = filters.categories.length || filters.brands.length || filters.inStockOnly || filters.priceRange[0] > 0 || filters.priceRange[1] < maxPrice;
+  const row = "flex min-h-7 cursor-pointer items-center gap-2 text-sm";
+  const box = "h-4 w-4 shrink-0 accent-primary";
 
   return (
-    <div className="space-y-6">
-      {hasFilters && (
-        <Button variant="ghost" size="sm" onClick={clearAll} className="text-xs">
-          <X className="mr-1 h-3 w-3" /> Clear Filters
-        </Button>
-      )}
+    <div className="space-y-5">
+      <button type="button" className="text-sm text-primary underline" onClick={onClear}>
+        Clear all
+      </button>
+
+      <label className={row}>
+        <input type="checkbox" className={box} checked={inStockOnly} onChange={(e) => onChange({ ...filters, inStockOnly: e.target.checked })} />
+        In stock only
+      </label>
 
       <div>
-        <h4 className="mb-3 text-sm font-semibold">Category</h4>
-        <div className="space-y-2">
-          {categories.map(cat => (
-            <label key={cat.id} className="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox checked={filters.categories.includes(cat.slug)} onCheckedChange={() => toggle("categories", cat.slug)} />
-              <span>{cat.name}</span>
-              <span className="ml-auto text-xs text-muted-foreground">{cat.count}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h4 className="mb-3 text-sm font-semibold">Brand</h4>
-        <div className="space-y-2">
-          {brands.map(brand => (
-            <label key={brand} className="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox checked={filters.brands.includes(brand)} onCheckedChange={() => toggle("brands", brand)} />
-              <span>{brand}</span>
-            </label>
-          ))}
-        </div>
-      </div>
-
-      <div>
-        <h4 className="mb-3 text-sm font-semibold">Price Range</h4>
-        <Slider
+        <h4 className="mb-2 text-sm font-semibold">Max price</h4>
+        <input
+          type="range"
+          aria-label="Maximum price"
+          className="w-full accent-primary"
           min={0}
-          max={maxPrice}
-          step={100}
-          value={filters.priceRange}
-          onValueChange={(v) => onChange({ ...filters, priceRange: v })}
+          max={priceLimit}
+          step={50}
+          value={maxPrice ?? priceLimit}
+          onChange={(e) => {
+            const v = Number(e.target.value);
+            onChange({ ...filters, maxPrice: v >= priceLimit - 50 ? null : v });
+          }}
         />
-        <div className="mt-2 flex justify-between text-xs text-muted-foreground">
-          <span>₹{filters.priceRange[0].toLocaleString("en-IN")}</span>
-          <span>₹{filters.priceRange[1].toLocaleString("en-IN")}</span>
-        </div>
+        <p className="text-xs text-muted-foreground">Up to ₹{(maxPrice ?? priceLimit).toLocaleString("en-IN")}</p>
       </div>
 
-      <div>
-        <label className="flex cursor-pointer items-center gap-2 text-sm">
-          <Checkbox checked={filters.inStockOnly} onCheckedChange={(c) => onChange({ ...filters, inStockOnly: !!c })} />
-          <span>In Stock Only</span>
-        </label>
-      </div>
-
-      <div>
-        <h4 className="mb-3 text-sm font-semibold">Current Rating</h4>
-        <div className="space-y-2">
-          {["6A", "10A", "16A", "25A", "32A", "63A", "100A+"].map(r => (
-            <label key={r} className="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox checked={filters.currentRating.includes(r)} onCheckedChange={() => toggle("currentRating", r)} />
-              <span>{r}</span>
+      {groups.map((g) => (
+        <div key={g.key}>
+          <h4 className="mb-2 text-sm font-semibold">{g.title}</h4>
+          {g.options.map((o) => (
+            <label key={o} className={row}>
+              <input type="checkbox" className={box} checked={!!selected[g.key]?.includes(o)} onChange={() => toggle(g.key, o)} />
+              {g.labels?.[o] || o}
             </label>
           ))}
         </div>
-      </div>
-
-      <div>
-        <h4 className="mb-3 text-sm font-semibold">Voltage Rating</h4>
-        <div className="space-y-2">
-          {["230V", "240V", "415V", "690V"].map(v => (
-            <label key={v} className="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox checked={filters.voltageRating.includes(v)} onCheckedChange={() => toggle("voltageRating", v)} />
-              <span>{v}</span>
-            </label>
-          ))}
-        </div>
-      </div>
+      ))}
     </div>
   );
 }

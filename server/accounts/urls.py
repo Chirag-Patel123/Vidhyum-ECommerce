@@ -29,10 +29,10 @@ from .workspace_views import (
     SkuWorkspaceView,
     SupplierCreateView,
 )
+from .invites import InviteAcceptView, InviteView
 from .otp_views import (
     AssignStaffWithOTPView,
     ForgotPasswordResetView,
-    RegisterWithOTPView,
     SendOTPView,
     VerifyOTPView,
 )
@@ -47,7 +47,6 @@ from .views import (
     NotificationListView,
     NotificationMarkAllReadView,
     NotificationMarkReadView,
-    RegisterView,
     UserRevokeSessionsView,
     UserSessionsView,
     UserViewSet,
@@ -58,10 +57,10 @@ router.register("users", UserViewSet, basename="user")
 
 urlpatterns = [
     path("health/", HealthCheckView.as_view(), name="health-check"),
-    path("auth/register/", RegisterView.as_view(), name="auth-register"),
+    path("auth/invite/", InviteAcceptView.as_view(), name="auth-invite"),
+    path("users/invite/", InviteView.as_view(), name="users-invite"),
     path("auth/otp/send/", SendOTPView.as_view(), name="auth-otp-send"),
     path("auth/otp/verify/", VerifyOTPView.as_view(), name="auth-otp-verify"),
-    path("auth/register-otp/", RegisterWithOTPView.as_view(), name="auth-register-otp"),
     path("auth/forgot-password/reset/", ForgotPasswordResetView.as_view(), name="auth-forgot-password-reset"),
     path("users/assign-staff-otp/", AssignStaffWithOTPView.as_view(), name="users-assign-staff-otp"),
     path("auth/login/", LoginView.as_view(), name="auth-login"),

@@ -26,6 +26,12 @@ SYSTEM_PERMISSIONS = [
         "description": "Update user details, status, and role assignments.",
     },
     {
+        "code": "users.invite",
+        "name": "Invite Staff",
+        "module": "users",
+        "description": "Send staff registration links.",
+    },
+    {
         "code": "users.delete",
         "name": "Delete Users",
         "module": "users",
@@ -148,6 +154,7 @@ SYSTEM_ROLES = [
             "users.create",
             "users.edit",
             "users.delete",
+            "users.invite",
             "roles.view",
             "audit.view",
             "inventory.view",

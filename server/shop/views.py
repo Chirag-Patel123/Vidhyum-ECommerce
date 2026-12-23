@@ -33,6 +33,7 @@ from orders.logistics import add_shipment_event, get_logistics_config, serialize
 from orders.models import Address, Invoice, Order, OrderItem, OrderStatusHistory, Payment, Shipment
 from orders.views import _ensure_invoice
 from rbac.models import Role
+from rbac.permissions import HasPermission
 
 from .models import QuoteRequest
 
@@ -129,7 +130,10 @@ def _serialize_product(p: Product) -> dict:
         "reviewCount": int(p.review_count or 0),
         "datasheetUrl": p.datasheet_url or "#",
         "isPopular": bool(p.is_popular),
+        "familyId": p.family_id,
+        "attributes": {v.attribute.name: v.value for v in p.attribute_values.all()},
     }
+    
 
 
 def _serialize_address(a: Address) -> dict:
@@ -321,7 +325,7 @@ class ShopProductsView(APIView):
         qs = (
             Product.objects.filter(is_active=True)
             .select_related("brand", "category")
-            .prefetch_related("images", "stock_levels")
+            .prefetch_related("images", "stock_levels", "attribute_values__attribute")
             .order_by("sort_order", "name")
         )
         cat = (request.query_params.get("category") or "").strip()
@@ -1152,7 +1156,7 @@ class ShopQuotesView(APIView):
 class AdminQuotesView(APIView):
     """Staff/Admin list of buyer Quote Requests (RFQs)."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [HasPermission("orders.manage")]
 
     def get(self, request):
         qs = QuoteRequest.objects.select_related("product", "user", "assigned_to").all()
@@ -1165,7 +1169,7 @@ class AdminQuotesView(APIView):
 class AdminQuoteDetailView(APIView):
     """Staff/Admin update status/notes or sync a Quote Request to Frappe."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [HasPermission("orders.manage")]
 
     def patch(self, request, pk: int):
         quote = QuoteRequest.objects.select_related("product").filter(pk=pk).first()

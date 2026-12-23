@@ -97,12 +97,12 @@ class RegisterSerializer(serializers.Serializer):
         validated_data.pop("confirm_password", None)
         password = validated_data.pop("password")
         user_role = (
-            Role.objects.filter(slug="staff").first()
-            or Role.objects.filter(slug="buyer").first()
+            Role.objects.filter(slug="buyer").first()
+            or Role.objects.filter(slug="user").first()
         )
         if user_role is None:
             raise serializers.ValidationError(
-                {"detail": "Default 'Staff' role is not configured. Run seed_rbac first."}
+                {"detail": "Default 'Buyer' role is not configured. Run seed_rbac first."}
             )
         return User.objects.create_user(
             password=password,

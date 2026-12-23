@@ -11,10 +11,10 @@ export function ProductCard({ product }) {
   const isComparing = compareList.includes(product.id);
 
   return (
-    <Card className="group relative overflow-hidden transition-shadow hover:shadow-md">
+    <Card className="group relative overflow-hidden rounded-md transition-shadow hover:shadow-md">
       {/* Quick actions */}
-      <div className="absolute right-2 top-2 z-10 flex flex-col gap-1 opacity-100 transition-opacity sm:opacity-0 sm:group-hover:opacity-100">
-        <button onClick={() => toggleWishlist(product.id)} className={`rounded-full p-1.5 shadow-sm ${isWishlisted ? "bg-destructive text-destructive-foreground" : "bg-card"}`}>
+      <div className="absolute right-2 top-2 z-10 flex flex-col gap-1 ">
+        <button onClick={() => toggleWishlist(product.id)} className={`rounded border p-2 ${isWishlisted ? "bg-destructive text-destructive-foreground" : "bg-card"}`}>
           <Heart className="h-4 w-4" fill={isWishlisted ? "currentColor" : "none"} />
         </button>
         {/* Compare button hidden until /compare page is implemented
@@ -49,7 +49,7 @@ export function ProductCard({ product }) {
               <Star key={i} className={`h-3 w-3 ${i < Math.floor(product.rating) ? "fill-warning text-warning" : "text-muted"}`} />
             ))}
           </div>
-          <span className="text-xs text-muted-foreground">({product.reviewCount})</span>
+          <span className="text-xs text-muted-foreground">{product.reviewCount} reviews</span>
         </div>
 
         {/* Specs preview */}

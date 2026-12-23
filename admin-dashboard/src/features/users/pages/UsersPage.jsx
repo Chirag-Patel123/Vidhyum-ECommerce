@@ -60,6 +60,7 @@ import usersApi from '@/features/users/api/users.api';
 import UserFormDialog from '@/features/users/components/UserFormDialog';
 import AssignStaffDialog from '@/features/users/components/AssignStaffDialog';
 import DeleteUserDialog from '@/features/users/components/DeleteUserDialog';
+import InviteDialog from '@/features/users/components/InviteDialog';
 import {
   formatDate,
   getInitials,
@@ -91,6 +92,8 @@ export default function UsersPage() {
   const canCreate = hasPermission('users.create');
   const canEdit = hasPermission('users.edit');
   const canDelete = hasPermission('users.delete');
+  const canInvite = hasPermission('users.invite');
+  const [inviteOpen, setInviteOpen] = useState(false);
   const isReadOnlyDirectory = !canCreate && !canEdit && !canDelete;
 
   const [users, setUsers] = useState([]);
@@ -404,6 +407,7 @@ export default function UsersPage() {
 
   return (
     <Box>
+      <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <DashboardCard
         title="User Management"
         subtitle="Manage team accounts, assigned roles, and account status"
@@ -453,6 +457,11 @@ export default function UsersPage() {
                 <IconRefresh size={18} />
               </IconButton>
             </Tooltip>
+            {canInvite && (
+              <Button variant="outlined" onClick={() => setInviteOpen(true)} sx={{ borderRadius: '7px', textTransform: 'none', fontWeight: 600 }}>
+                Invite Staff
+              </Button>
+            )}
             {(isSuperadmin || isAdmin) && (
               <Button
                 variant="outlined"

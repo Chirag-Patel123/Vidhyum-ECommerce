@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { getProductById, products } from "@/data/products";
 import { ImageMagnifier } from "@/components/product/ImageMagnifier";
+import { VariantSelector } from "@/components/product/VariantSelector";
 import { useCart } from "@/contexts/CartContext";
 import { ShoppingCart, Heart, Star, Download, Minus, Plus, Truck, Shield, FileText } from "lucide-react";
 
@@ -105,6 +106,8 @@ export default function ProductDetail() {
               </Badge>
             </div>
 
+            <VariantSelector product={product} products={products} />
+
             {/* Quantity */}
             <div className="mb-4 flex items-center gap-3">
               <span className="text-sm font-medium">Quantity:</span>
@@ -158,7 +161,7 @@ export default function ProductDetail() {
             <div className="overflow-hidden rounded-lg border">
               <table className="w-full">
                 <tbody>
-                  {Object.entries(product.specs).map(([key, val], i) => (
+                  {Object.entries({ ...product.specs, ...product.attributes }).map(([key, val], i) => (
                     <tr key={key} className={i % 2 === 0 ? "bg-muted/50" : ""}>
                       <td className="px-4 py-2.5 text-sm font-medium capitalize">{key.replace(/([A-Z])/g, " $1").trim()}</td>
                       <td className="px-4 py-2.5 text-sm">{val}</td>

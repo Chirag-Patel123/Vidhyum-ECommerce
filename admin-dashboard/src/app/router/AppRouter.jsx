@@ -7,7 +7,7 @@ import BlankLayout from "@/layouts/blank/BlankLayout";
 import FullLayout from "@/layouts/full/FullLayout";
 import ForgotPasswordPage from "@/features/auth/pages/ForgotPasswordPage";
 import LoginPage from "@/features/auth/pages/LoginPage";
-import RegisterPage from "@/features/auth/pages/RegisterPage";
+import AcceptInvitePage from "@/features/auth/pages/AcceptInvitePage";
 import DashboardPage from "@/features/dashboard/pages/DashboardPage";
 import UnauthorizedPage from "@/features/errors/pages/UnauthorizedPage";
 import ProfilePage from "@/features/profile/pages/ProfilePage";
@@ -50,7 +50,7 @@ export default function Router() {
       {/* Public / Blank Layout Routes */}
       <Route element={<BlankLayout />}>
         <Route path="/auth/login" element={<LoginPage />} />
-        <Route path="/auth/register" element={<RegisterPage />} />
+        <Route path="/auth/invite" element={<AcceptInvitePage />} />
         <Route path="/auth/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/403" element={<UnauthorizedPage />} />
       </Route>
@@ -155,14 +155,16 @@ export default function Router() {
               }
             />
           </Route>
-          <Route
-            path="/quotes"
-            element={
-              <LazyPage>
-                <QuotesPage />
-              </LazyPage>
-            }
-          />
+          <Route element={<PermissionGuard requiredPermission="orders.manage" />}>
+            <Route
+              path="/quotes"
+              element={
+                <LazyPage>
+                  <QuotesPage />
+                </LazyPage>
+              }
+            />
+          </Route>
         </Route>
       </Route>
 

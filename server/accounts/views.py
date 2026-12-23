@@ -101,8 +101,8 @@ class RegisterView(APIView):
         create_notification_for_roles(
             ["superadmin", "admin"],
             category=InAppNotification.CATEGORY_REGISTRATION,
-            title="New Staff Registered",
-            message=f"{user.full_name or user.email} ({user.email}) registered as Staff. Assign a role to grant access.",
+            title="New Buyer Registered",
+            message=f"{user.full_name or user.email} ({user.email}) registered as Buyer.",
             link="/users",
         )
         return Response(

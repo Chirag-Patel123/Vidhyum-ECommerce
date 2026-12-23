@@ -5,6 +5,7 @@ import secrets
 from datetime import timedelta
 
 from django.conf import settings
+from django.db.models import F
 from django.utils import timezone
 
 from .frappe_client import send_frappe_email
@@ -13,11 +14,13 @@ from .models import EmailOTP
 logger = logging.getLogger(__name__)
 
 OTP_EXPIRY_MINUTES = 10
+OTP_MAX_ATTEMPTS = 5
 
 PURPOSE_LABELS = {
     EmailOTP.PURPOSE_REGISTER: "Account Registration",
     EmailOTP.PURPOSE_FORGOT_PASSWORD: "Password Reset",
     EmailOTP.PURPOSE_STAFF_ASSIGN: "Staff Role Verification",
+    EmailOTP.PURPOSE_LOGIN: "Sign In",
 }
 
 
@@ -58,14 +61,22 @@ def get_valid_otp(
     code: str,
     require_verified: bool = False,
 ) -> EmailOTP | None:
-    """Return a matching unexpired, unused EmailOTP if valid."""
-    qs = EmailOTP.objects.filter(
-        email=email.strip().lower(),
-        purpose=purpose,
-        code=code.strip(),
-        is_used=False,
-        expires_at__gt=timezone.now(),
+    """Return the matching unexpired, unused code. Wrong guesses are counted."""
+    otp = (
+        EmailOTP.objects.filter(
+            email=email.strip().lower(),
+            purpose=purpose,
+            is_used=False,
+            expires_at__gt=timezone.now(),
+        )
+        .order_by("-created_at")
+        .first()
     )
-    if require_verified:
-        qs = qs.filter(is_verified=True)
-    return qs.first()
+    if not otp or otp.attempts >= OTP_MAX_ATTEMPTS:
+        return None
+    if not secrets.compare_digest(otp.code.encode(), code.strip().encode()):
+        EmailOTP.objects.filter(pk=otp.pk).update(attempts=F("attempts") + 1)
+        return None
+    if require_verified and not otp.is_verified:
+        return None
+    return otp

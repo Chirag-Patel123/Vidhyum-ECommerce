@@ -1,78 +1,61 @@
-import { Link, useNavigate } from "react-router-dom";
-import { Search, ShoppingCart, User, Heart, Menu, X, ChevronDown } from "lucide-react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { Search, ShoppingCart, User, Heart, Menu, X, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { categories, searchProducts } from "@/data/products";
+import { categories } from "@/data/products";
 import { useState, useRef, useEffect } from "react";
 import logo from "../../assets/logo.svg";
 
-export function Header() {
+export function Header({ filter }) {
   const { totalItems } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const [searchQuery, setSearchQuery] = useState("");
-  const [suggestions, setSuggestions] = useState([]);
-  const [showSuggestions, setShowSuggestions] = useState(false);
+  const location = useLocation();
+  const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(location.search).get("search") || "");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [showCategories, setShowCategories] = useState(false);
-  const searchRef = useRef(null);
+  const desktopInput = useRef(null);
+  const mobileInput = useRef(null);
+
+  // Typing on another page opens the results page; keep the cursor in the box there.
+  useEffect(() => {
+    if (!location.state?.typing) return;
+    const input = desktopInput.current;
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+    if (location.state.mobile) setMobileMenuOpen(true);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    const handler = (e) => {
-      if (searchRef.current && !searchRef.current.contains(e.target)) {
-        setShowSuggestions(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, []);
+    if (mobileMenuOpen && location.state?.mobile) mobileInput.current?.focus();
+  }, [mobileMenuOpen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const handleSearch = (q) => {
+  const showResults = (q, state) => {
+    const onResults = location.pathname === "/products";
+    navigate(q.trim() ? `/products?search=${encodeURIComponent(q)}` : "/products", { replace: onResults, state });
+  };
+
+  const handleSearch = (q, mobile = false) => {
     setSearchQuery(q);
-    if (q.length > 1) {
-      const results = searchProducts(q).slice(0, 6);
-      setSuggestions(results.map((r) => r.name));
-      setShowSuggestions(true);
-    } else {
-      setSuggestions([]);
-      setShowSuggestions(false);
-    }
+    if (q.trim() || location.pathname === "/products") showResults(q, { typing: true, mobile });
   };
 
-  const submitSearch = (q) => {
-    const query = q || searchQuery;
-    if (query.trim()) {
-      navigate(`/products?search=${encodeURIComponent(query.trim())}`);
-      setShowSuggestions(false);
-      setMobileMenuOpen(false);
-      setSearchQuery("");
-    }
+  const submitSearch = () => {
+    showResults(searchQuery);
+    setMobileMenuOpen(false);
   };
+
+  const activeSlug = location.pathname.startsWith("/category/") ? location.pathname.split("/")[2] : "";
+  const square = "relative flex h-11 w-11 items-center justify-center rounded border text-primary hover:bg-muted";
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-card shadow-sm">
-      {/* Top bar */}
-      <div className="bg-primary">
-        <div className="container mx-auto flex min-h-9 items-center justify-between gap-2 px-3 py-1.5 text-xs text-primary-foreground sm:px-4 sm:text-sm">
-          <span className="hidden truncate md:inline">
-            India's Trusted Industrial Electrical Components Supplier
-          </span>
-          <div className="ml-auto flex items-center gap-3 sm:gap-4">
-            <Link to="/rfq" className="whitespace-nowrap hover:underline">
-              Request Quote
-            </Link>
-            <Link to={user ? "/account" : "/login"} className="whitespace-nowrap hover:underline">
-              {user ? "My Account" : "Sign In"}
-            </Link>
-          </div>
-        </div>
-      </div>
+      <div className="h-1 bg-warning" />
 
       {/* Main header */}
-      <div className="container mx-auto flex items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-4 sm:py-3">
+      <div className="mx-auto flex max-w-[1600px] items-center justify-between gap-2 px-3 py-2.5 sm:gap-4 sm:px-8 sm:py-3">
         <div className="flex min-w-0 items-center gap-2 sm:gap-3">
           <button
             type="button"
@@ -89,110 +72,58 @@ export function Header() {
         </div>
 
         {/* Desktop Search */}
-        <div ref={searchRef} className="relative hidden max-w-2xl flex-1 md:block">
-          <div className="flex">
-            <Input
-              placeholder="Search products, brands, SKUs..."
-              value={searchQuery}
-              onChange={(e) => handleSearch(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && submitSearch()}
-              className="rounded-r-none border-r-0 focus-visible:ring-0"
-            />
-            <Button onClick={() => submitSearch()} className="rounded-l-none" size="default" aria-label="Search">
-              <Search className="h-4 w-4" />
-            </Button>
-          </div>
-          {showSuggestions && suggestions.length > 0 && (
-            <div className="absolute left-0 right-0 top-full z-50 mt-1 rounded-md border bg-card shadow-lg">
-              {suggestions.map((s, i) => (
-                <button
-                  key={i}
-                  className="w-full px-4 py-2 text-left text-sm hover:bg-muted"
-                  onClick={() => {
-                    setSearchQuery(s);
-                    submitSearch(s);
-                  }}
-                >
-                  {s}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
+        <form className="mx-auto hidden max-w-2xl flex-1 md:flex" onSubmit={(e) => { e.preventDefault(); submitSearch(); }}>
+          <Input
+            ref={desktopInput}
+            aria-label="Search"
+            placeholder="Search products, brands, SKUs..."
+            value={searchQuery}
+            onChange={(e) => handleSearch(e.target.value)}
+            className="h-11 rounded-r-none border-r-0 focus-visible:ring-0"
+          />
+          <Button type="submit" className="h-11 w-14 rounded-l-none" aria-label="Search">
+            <Search className="h-4 w-4" />
+          </Button>
+        </form>
 
         {/* Right actions */}
-        <div className="flex shrink-0 items-center gap-1 sm:gap-2">
-          <Link to="/wishlist" aria-label="Wishlist">
-            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10">
-              <Heart className="h-5 w-5" />
-            </Button>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+          <Link to={user ? "/account" : "/login"} className={square} aria-label={user ? "My Account" : "Sign In"} title={user ? user.name : "Sign In"}>
+            <User className="h-5 w-5" />
           </Link>
-          <Link to="/cart" className="relative" aria-label="Cart">
-            <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10">
-              <ShoppingCart className="h-5 w-5" />
-              {totalItems > 0 && (
-                <Badge className="absolute -right-1 -top-1 flex h-5 w-5 items-center justify-center rounded-full p-0 text-[10px]">
-                  {totalItems}
-                </Badge>
-              )}
-            </Button>
+          <Link to="/wishlist" className={square} aria-label="Wishlist">
+            <Heart className="h-5 w-5" />
           </Link>
-          <div className="flex items-center gap-1.5">
-            {user && (
-              <span className="hidden text-xs font-medium text-muted-foreground lg:inline">
-                Hi, {user.name}
-                {user.role && user.role !== "buyer" && (
-                  <span className="ml-1.5 rounded bg-accent/15 px-1.5 py-0.5 text-[10px] font-semibold text-accent">
-                    {user.roleLabel || user.role}
-                  </span>
-                )}
-              </span>
-            )}
-            <Link to={user ? "/account" : "/login"} aria-label={user ? "My Account" : "Sign In"}>
-              <Button variant="ghost" size="icon" className="h-9 w-9 sm:h-10 sm:w-10">
-                <User className="h-5 w-5" />
-              </Button>
-            </Link>
-          </div>
+          <Link to="/cart" className="flex h-11 items-center gap-2 rounded bg-warning px-3 text-sm font-bold text-foreground sm:px-4">
+            <ShoppingCart className="h-5 w-5" />
+            <span className="hidden sm:inline">Cart ·</span> {totalItems}
+          </Link>
         </div>
       </div>
 
       {/* Categories nav */}
-      <nav className="border-t bg-card">
-        <div className="container mx-auto hidden items-center gap-1 px-4 lg:flex">
-          <div
-            className="relative"
-            onMouseEnter={() => setShowCategories(true)}
-            onMouseLeave={() => setShowCategories(false)}
-          >
-            <button className="flex items-center gap-1 px-4 py-2.5 text-sm font-medium hover:bg-muted">
-              <Menu className="h-4 w-4" /> All Categories <ChevronDown className="h-3 w-3" />
+      <nav className="bg-primary text-primary-foreground">
+        <div className="mx-auto flex max-w-[1600px] items-center gap-1 overflow-x-auto px-3 py-2 sm:px-8">
+          {filter && (
+            <button type="button" onClick={filter.onToggle} aria-expanded={filter.open} className="mr-2 flex h-10 shrink-0 items-center gap-2 rounded border border-white/70 px-4 text-sm font-semibold">
+              <SlidersHorizontal className="h-4 w-4" /> Filter{filter.count > 0 && ` (${filter.count})`}
             </button>
-            {showCategories && (
-              <div className="absolute left-0 top-full z-50 w-56 rounded-b-md border bg-card shadow-lg">
-                {categories.map((cat) => (
-                  <Link
-                    key={cat.id}
-                    to={`/category/${cat.slug}`}
-                    className="flex items-center justify-between px-4 py-2 text-sm hover:bg-muted"
-                    onClick={() => setShowCategories(false)}
-                  >
-                    <span>{cat.name}</span>
-                    <span className="text-xs text-muted-foreground">{cat.count}</span>
-                  </Link>
-                ))}
-              </div>
-            )}
-          </div>
+          )}
           {categories.slice(0, 8).map((cat) => (
             <Link
               key={cat.id}
               to={`/category/${cat.slug}`}
-              className="whitespace-nowrap px-3 py-2.5 text-sm hover:bg-muted"
+              aria-current={activeSlug === cat.slug ? "page" : undefined}
+              className={`shrink-0 whitespace-nowrap rounded px-3 py-2.5 text-sm ${activeSlug === cat.slug ? "bg-warning font-bold text-foreground" : "hover:bg-white/10"}`}
             >
               {cat.name}
             </Link>
           ))}
+          <div className="ml-auto flex shrink-0 gap-4 pl-4 text-sm">
+            <Link to="/products" className="whitespace-nowrap hover:underline">All Products</Link>
+            <Link to="/rfq" className="whitespace-nowrap hover:underline">Request Quote</Link>
+            <Link to="/account" className="whitespace-nowrap hover:underline">Track Order</Link>
+          </div>
         </div>
       </nav>
 
@@ -200,18 +131,19 @@ export function Header() {
       {mobileMenuOpen && (
         <div className="max-h-[75vh] overflow-y-auto border-t bg-card lg:hidden">
           <div className="p-4">
-            <div className="mb-4 flex">
+            <form className="mb-4 flex" onSubmit={(e) => { e.preventDefault(); submitSearch(); }}>
               <Input
+                ref={mobileInput}
+                aria-label="Search"
                 placeholder="Search products, brands, SKUs..."
                 value={searchQuery}
-                onChange={(e) => handleSearch(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && submitSearch()}
+                onChange={(e) => handleSearch(e.target.value, true)}
                 className="rounded-r-none"
               />
-              <Button onClick={() => submitSearch()} className="rounded-l-none" aria-label="Search">
+              <Button type="submit" className="rounded-l-none" aria-label="Search">
                 <Search className="h-4 w-4" />
               </Button>
-            </div>
+            </form>
             <div className="mb-3 flex flex-wrap gap-2 border-b pb-3">
               <Link to="/products" onClick={() => setMobileMenuOpen(false)}>
                 <Button variant="outline" size="sm">All Products</Button>

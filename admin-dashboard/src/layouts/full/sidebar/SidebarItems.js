@@ -76,7 +76,7 @@ const Menuitems = [
     title: "Quotes / RFQ",
     icon: IconFileDescription,
     href: "/quotes",
-    permission: null,
+    permission: "orders.manage",
   },
   {
     navlabel: true,

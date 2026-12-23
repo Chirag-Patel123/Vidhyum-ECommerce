@@ -45,8 +45,8 @@ class AuthAndUserManagementAPITests(APITestCase):
 
     def test_register_always_assigns_buyer_role_and_ignores_privilege_fields(self):
         payload = {
-            "email": "new.staff@example.com",
-            "full_name": "New Staff",
+            "email": "new.buyer@example.com",
+            "full_name": "New Buyer",
             "password": "StrongPass@123",
             "confirm_password": "StrongPass@123",
             "department": "Operations",
@@ -57,10 +57,10 @@ class AuthAndUserManagementAPITests(APITestCase):
         }
         response = self.client.post("/api/v1/auth/register/", payload, format="json")
         self.assertEqual(response.status_code, status.HTTP_201_CREATED)
-        self.assertEqual(response.data["user"]["role"]["slug"], "staff")
+        self.assertEqual(response.data["user"]["role"]["slug"], "buyer")
 
-        created = User.objects.get(email="new.staff@example.com")
-        self.assertEqual(created.role.slug, "staff")
+        created = User.objects.get(email="new.buyer@example.com")
+        self.assertEqual(created.role.slug, "buyer")
         self.assertFalse(created.is_staff)
         self.assertFalse(created.is_superuser)
         self.assertTrue(
