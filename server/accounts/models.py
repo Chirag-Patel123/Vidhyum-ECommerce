@@ -191,3 +191,57 @@ class StaffInvite(models.Model):
     expires_at = models.DateTimeField()
     used_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
+
+
+class LocalIssue(models.Model):
+    """Support/operational issue stored locally in SQLite."""
+
+    name = models.CharField(max_length=40, unique=True)
+    subject = models.CharField(max_length=255)
+    description = models.TextField(blank=True, default="")
+    priority = models.CharField(max_length=20, default="Medium")
+    status = models.CharField(max_length=20, default="Open", db_index=True)
+    raised_by = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.name}: {self.subject}"
+
+
+class LocalTodo(models.Model):
+    """Internal task/ToDo stored locally in SQLite."""
+
+    name = models.CharField(max_length=40, unique=True)
+    description = models.TextField()
+    priority = models.CharField(max_length=20, default="Medium")
+    status = models.CharField(max_length=20, default="Open", db_index=True)
+    date = models.CharField(max_length=32, blank=True, default="")
+    owner = models.CharField(max_length=255, blank=True, default="")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.name}: {self.description[:40]}"
+
+
+class LocalEvent(models.Model):
+    """Calendar event stored locally in SQLite."""
+
+    name = models.CharField(max_length=40, unique=True)
+    subject = models.CharField(max_length=255)
+    starts_on = models.CharField(max_length=40, blank=True, default="")
+    ends_on = models.CharField(max_length=40, blank=True, default="")
+    description = models.TextField(blank=True, default="")
+    event_type = models.CharField(max_length=30, default="Public")
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+
+    def __str__(self) -> str:
+        return f"{self.name}: {self.subject}"

@@ -99,7 +99,7 @@ export default function CreateEventModal({ open, onClose, onCreated, event = nul
       setError(
         getApiErrorMessage(
           err,
-          isEdit ? "Failed to update event in Frappe." : "Failed to create event in Frappe."
+          isEdit ? "Failed to update event locally." : "Failed to create event locally."
         )
       );
     } finally {
@@ -111,8 +111,8 @@ export default function CreateEventModal({ open, onClose, onCreated, event = nul
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
       <DialogTitle>
         {isEdit
-          ? "Edit Calendar Event (Frappe / Google Calendar)"
-          : "Schedule Calendar Event (Frappe / Google Calendar)"}
+          ? "Edit Calendar Event (Calendar)"
+          : "Schedule Calendar Event (Calendar)"}
       </DialogTitle>
       <form onSubmit={handleSubmit}>
         <DialogContent>
@@ -180,7 +180,7 @@ export default function CreateEventModal({ open, onClose, onCreated, event = nul
                   color="primary"
                 />
               }
-              label="Sync with Google Calendar (when connected in Frappe)"
+              label="Sync with Google Calendar (when connected locally)"
             />
           </Stack>
         </DialogContent>

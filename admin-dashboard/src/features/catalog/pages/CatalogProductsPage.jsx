@@ -261,7 +261,7 @@ export default function CatalogProductsPage() {
       const failedCnt = res?.failed?.length || 0;
       setToast({
         open: true,
-        message: `Synced to Frappe: ${res.created} created, ${res.updated} updated${failedCnt ? `, ${failedCnt} failed` : ""}.`,
+        message: `Synced locally: ${res.created} created, ${res.updated} updated${failedCnt ? `, ${failedCnt} failed` : ""}.`,
         severity: failedCnt ? "warning" : "success",
       });
     } catch (err) {
@@ -292,7 +292,7 @@ export default function CatalogProductsPage() {
               onClick={handleSyncFrappe}
               disabled={syncingFrappe}
             >
-              {syncingFrappe ? "Syncing..." : "Sync Frappe"}
+              {syncingFrappe ? "Syncing..." : "Refresh"}
             </Button>
           )}
           <Button

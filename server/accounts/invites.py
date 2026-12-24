@@ -17,7 +17,7 @@ from rbac.audit import log_audit_event
 from rbac.models import AuditLog, Role
 from rbac.permissions import HasPermission
 
-from .frappe_client import create_frappe_user, send_frappe_email
+from .email_service import send_email
 from .models import StaffInvite, User
 
 INVITE_HOURS = 48
@@ -78,7 +78,7 @@ class InviteView(APIView):
         )
         base = os.getenv("ADMIN_APP_URL", "http://localhost:5173").rstrip("/")
         link = f"{base}/auth/invite?token={token}"
-        sent, _ = send_frappe_email(
+        sent, _ = send_email(
             email,
             "Your Vidhyum staff invite",
             f"<p>You are invited as {role.name}.</p><p><a href='{link}'>Create your account</a></p>"
@@ -123,7 +123,6 @@ class InviteAcceptView(APIView):
         if not StaffInvite.objects.filter(pk=invite.pk, used_at__isnull=True).update(used_at=timezone.now()):
             return Response(BAD_LINK, status=400)
         user = User.objects.create_user(email=invite.email, password=password, full_name=full_name, role=invite.role)
-        create_frappe_user(email=user.email, full_name=user.full_name, username=user.username, phone="", enabled=True)
         log_audit_event(
             actor=user,
             action=AuditLog.ACTION_REGISTER,

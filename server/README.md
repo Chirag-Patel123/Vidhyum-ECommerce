@@ -4,7 +4,6 @@ This is the **server** of our project. It is a Django app that stores all the da
 and gives it to the React app through an API.
 
 **One database for everything.** Staff, shop buyers, roles, products, stock and
-orders all live in a single PostgreSQL database. Frappe is used only for sending
 OTP emails, calendar, issues and to-dos.
 
 - API: `http://localhost:8080/api/v1/`
@@ -18,7 +17,6 @@ OTP emails, calendar, issues and to-dos.
 |---|---|
 | Python 3.12+ | runs Django |
 | PostgreSQL | the database |
-| Frappe (Docker, port 8080) | only for OTP email, calendar, issues, to-dos |
 
 ---
 
@@ -41,7 +39,6 @@ pip install -r requirements.txt
 copy .env.example .env
 ```
 
-Open `.env` and fill in your database password and Frappe keys (see "Settings" below).
 
 **Step 3. Create the database** (in pgAdmin or psql)
 
@@ -88,11 +85,6 @@ Never share or commit your real `.env`. The important ones:
 | `DEBUG` | `True` while developing |
 | `DB_ENGINE` | `django.db.backends.postgresql` |
 | `DB_NAME`, `DB_USER`, `DB_PASSWORD`, `DB_HOST`, `DB_PORT` | your Postgres details |
-| `FRAPPE_URL` | `http://localhost:8080` |
-| `FRAPPE_API_KEY`, `FRAPPE_API_SECRET` | from the Frappe user page |
-| `FRAPPE_EMAIL_METHOD` | `send_notification_email` |
-| `FRAPPE_LOG_METHOD` | `log_website_activity` |
-| `FRAPPE_WEBHOOK_SECRET` | any long random text |
 | `CORS_ALLOWED_ORIGINS` | `http://localhost:5173` (the React app) |
 
 Tip: if you forget `DB_ENGINE`, Django quietly uses a SQLite file instead of Postgres.
@@ -125,7 +117,6 @@ server/
   config/      project settings and main URLs
   core/        shared basics + the company's own details (GSTIN, bank, UPI)
   rbac/        roles, permissions, audit log (who did what)
-  accounts/    users (staff AND buyers), OTP, login, notifications, Frappe calls
   catalog/     categories, brands, products (SKU), product images
   inventory/   warehouses, stock, suppliers, materials, procurement
   orders/      addresses, orders, payments, invoices
@@ -161,24 +152,15 @@ All addresses start with `/api/v1/`. Send the login token as
 - **Login and accounts:** register, OTP send/verify, login, refresh, logout, my profile, change password, forgot password
 - **Users and roles:** `users/`, `roles/`, `permissions/`, `audit-logs/`, `dashboard/stats/`
 - **Notifications:** `notifications/`
-- **Frappe:** issues, to-dos, calendar events, send email, file upload
-- **Workspaces:** inventory, SKUs, materials, orders (currently read from Frappe)
 
 🚧 **Not built yet:** APIs for products, cart, checkout, Razorpay payments, invoices and
 stock updates. The database tables for all of these are already ready, so that is the next job.
 
 ---
 
-## Setting up Frappe for OTP emails
 
-OTP emails go out through Frappe. Check these 4 things:
 
-1. You generated an **API key and secret** in Frappe (User → API Access) and pasted them in `.env`.
-2. Frappe has an **Email Account** with outgoing enabled and set as default (Gmail needs an App Password).
-3. A whitelisted method named `send_notification_email` exists in Frappe (and `log_website_activity` for activity logs).
-4. The Frappe **scheduler and worker** are running. If not, emails just wait in the queue.
 
-If Frappe is not reachable, asking for an OTP returns error **502**. While `DEBUG=True`
 the OTP is also printed in your Django terminal, so you can still test.
 
 ---
@@ -206,7 +188,6 @@ the OTP is also printed in your Django terminal, so you can still test.
 | `password authentication failed` | Wrong `DB_USER` or `DB_PASSWORD` in `.env` |
 | "Network Error" on the login page | Django is not running on port 8000, or the React app points to another port |
 | CORS error in the browser | Add the React URL to `CORS_ALLOWED_ORIGINS` and restart Django |
-| OTP request gives 502 | Frappe is off, keys are wrong, or the Email Account is not set up |
 | `pip install` fails on `psycopg2` | Run `pip install psycopg2-binary` |
 
 ---

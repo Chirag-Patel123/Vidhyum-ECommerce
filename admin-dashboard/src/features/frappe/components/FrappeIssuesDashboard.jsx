@@ -51,8 +51,8 @@ export default function FrappeIssuesDashboard({ refreshTrigger = 0, headerAction
 
   return (
     <DashboardCard
-      title="Active Support Issues (Frappe)"
-      subtitle="Open issues synced from your Frappe instance"
+      title="Active Support Issues"
+      subtitle="Open issues tracked locally"
       action={
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           {headerAction}

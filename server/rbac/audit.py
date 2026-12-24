@@ -18,16 +18,7 @@ def get_client_ip(request) -> str | None:
 
 
 def _sync_log_async(entry: AuditLog, actor_label: str) -> None:
-    from accounts.frappe_client import push_activity_log_to_frappe
-
-    push_activity_log_to_frappe(
-        action=entry.action,
-        actor_label=actor_label,
-        target_type=entry.target_type,
-        target_label=entry.target_label,
-        details=entry.details,
-        ip_address=entry.ip_address,
-    )
+    return None
 
 
 def log_audit_event(

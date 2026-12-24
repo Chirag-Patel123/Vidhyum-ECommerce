@@ -8,7 +8,7 @@ from django.conf import settings
 from django.db.models import F
 from django.utils import timezone
 
-from .frappe_client import send_frappe_email
+from .email_service import send_email
 from .models import EmailOTP
 
 logger = logging.getLogger(__name__)
@@ -25,7 +25,7 @@ PURPOSE_LABELS = {
 
 
 def generate_and_send_otp(email: str, purpose: str) -> tuple[EmailOTP, bool, str | None]:
-    """Create a 6-digit OTP, invalidate prior unused codes, and email it via Frappe."""
+    """Create a 6-digit OTP, invalidate prior unused codes, and email it."""
     normalized_email = email.strip().lower()
     EmailOTP.objects.filter(
         email=normalized_email,
@@ -49,7 +49,7 @@ def generate_and_send_otp(email: str, purpose: str) -> tuple[EmailOTP, bool, str
         f"<p>This code expires in {OTP_EXPIRY_MINUTES} minutes.</p>"
     )
 
-    sent, error_detail = send_frappe_email(normalized_email, subject, message)
+    sent, error_detail = send_email(normalized_email, subject, message)
     if not sent and settings.DEBUG:
         logger.warning("DEBUG OTP fallback for %s (%s): %s", normalized_email, purpose, code)
     return otp, sent, error_detail

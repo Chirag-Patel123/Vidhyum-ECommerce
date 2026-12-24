@@ -8,7 +8,12 @@ from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from accounts.frappe_client import _extract_frappe_error, _get_frappe_config
+def _get_frappe_config():
+    return None
+
+
+def _extract_frappe_error(exc):
+    return str(exc)
 from rbac.audit import log_audit_event
 from rbac.models import AuditLog
 from rbac.permissions import HasPermission

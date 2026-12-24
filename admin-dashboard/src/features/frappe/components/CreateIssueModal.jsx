@@ -46,7 +46,7 @@ export default function CreateIssueModal({ open, onClose, onCreated }) {
       onCreated?.(issue);
       onClose();
     } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to create issue in Frappe."));
+      setError(getApiErrorMessage(err, "Failed to create issue locally."));
     } finally {
       setSubmitting(false);
     }
@@ -54,7 +54,7 @@ export default function CreateIssueModal({ open, onClose, onCreated }) {
 
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-      <DialogTitle>Create New Frappe Issue</DialogTitle>
+      <DialogTitle>Create New Issue</DialogTitle>
       <form onSubmit={handleSubmit}>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>

@@ -14,7 +14,12 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rbac.audit import log_audit_event
 from rbac.models import AuditLog, Role
 
-from .frappe_client import create_frappe_user, notify_superadmins_role_change
+def create_frappe_user(*args, **kwargs):
+    return None, None
+
+
+def notify_superadmins_role_change(*args, **kwargs):
+    return None
 from .models import EmailOTP, InAppNotification, User
 from .notifications import create_notification_for_roles
 from .otp_service import generate_and_send_otp, get_valid_otp

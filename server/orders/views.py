@@ -67,7 +67,7 @@ def _restore_order_stock(order: Order, actor=None, note: str = "Order rejected/c
         StockMovement.objects.create(
             product=mv.product,
             warehouse=mv.warehouse,
-            movement_type=StockMovement.Type.ADJUSTMENT_IN,
+            movement_type=StockMovement.Type.ADJUSTMENT,
             quantity_change=qty_to_restore,
             balance_after=sl.quantity,
             reference=order.order_number,

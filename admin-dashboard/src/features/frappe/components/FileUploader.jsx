@@ -38,7 +38,7 @@ export default function FileUploader() {
       setResult(data);
       setFile(null);
     } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to upload file to Frappe."));
+      setError(getApiErrorMessage(err, "Failed to upload file locally."));
     } finally {
       setUploading(false);
     }
@@ -46,8 +46,8 @@ export default function FileUploader() {
 
   return (
     <DashboardCard
-      title="Upload Document (Frappe Files)"
-      subtitle="Store private documents directly in Frappe File storage (Admin / Superadmin)"
+      title="Upload Document (Files)"
+      subtitle="Store private documents locally File storage (Admin / Superadmin)"
     >
       <Stack spacing={2}>
         {error ? <Alert severity="error">{error}</Alert> : null}
@@ -75,7 +75,7 @@ export default function FileUploader() {
             disabled={!file || uploading}
             startIcon={<IconUpload size={16} />}
           >
-            {uploading ? "Uploading..." : "Upload to Frappe"}
+            {uploading ? "Uploading..." : "Upload locally"}
           </Button>
         </Box>
 

@@ -171,7 +171,7 @@ export default function InventoryPage() {
             Warehouse &amp; Inventory
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Live warehouses, stock levels, and recent stock movements synced from Frappe/ERPNext
+            Live warehouses, stock levels, and recent stock movements loaded locally/ERPNext
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
@@ -206,13 +206,13 @@ export default function InventoryPage() {
             Export CSV
           </Button>
           <Button
-            variant="contained"
+            variant="outlined"
             size="small"
             startIcon={<IconRefresh size={16} />}
             onClick={() => loadData(true)}
             disabled={loading}
           >
-            Sync Frappe
+            Refresh
           </Button>
         </Stack>
       </Stack>
@@ -270,7 +270,7 @@ export default function InventoryPage() {
         <Grid container spacing={3}>
           <Grid size={{ xs: 12, lg: 6 }}>
             <DashboardCard
-              title="Frappe Warehouses"
+              title="Warehouses"
               subtitle="Click any warehouse row to inspect details"
               action={
                 <TextField
@@ -564,7 +564,7 @@ export default function InventoryPage() {
               <Typography variant="caption" color="text.secondary">
                 Source System
               </Typography>
-              <Typography variant="body2">Frappe / ERPNext (`Warehouse` DocType)</Typography>
+              <Typography variant="body2">Local Database (`Warehouse` DocType)</Typography>
             </Box>
             <Box>
               <Typography variant="caption" color="text.secondary">

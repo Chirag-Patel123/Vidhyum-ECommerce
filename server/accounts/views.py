@@ -19,12 +19,20 @@ from rbac.permissions import HasPermission
 from rbac.serializers import AuditLogSerializer
 
 from .filters import UserFilter
-from .frappe_client import (
-    create_frappe_user,
-    delete_or_disable_frappe_user,
-    notify_superadmins_role_change,
-    set_frappe_user_enabled,
-)
+def create_frappe_user(*args, **kwargs):
+    return None, None
+
+
+def delete_or_disable_frappe_user(*args, **kwargs):
+    return "skipped", None
+
+
+def notify_superadmins_role_change(*args, **kwargs):
+    return None
+
+
+def set_frappe_user_enabled(*args, **kwargs):
+    return True, None
 from .models import InAppNotification, User
 from .notifications import create_notification_for_roles
 from .throttles import LoginRateThrottle

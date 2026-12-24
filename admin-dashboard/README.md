@@ -65,7 +65,6 @@ src/
     audit/              audit logs
     profile/            my profile
     notifications/      bell menu, send notification
-    frappe/             calendar, issues, to-dos, file upload
     workspaces/         inventory, SKUs, materials, orders
     errors/             "not allowed" page
 ```
@@ -122,12 +121,10 @@ pages/        one file for each screen (ends with Page.jsx)
 | Logged out again and again | Clear the browser's local storage and log in again |
 | CORS error | Only happens if `VITE_API_URL` is a full address. Add `http://localhost:5173` to `CORS_ALLOWED_ORIGINS` in the server `.env` and restart Django |
 | Blank page after login | Look at the browser console. Often a permission is missing, so run `python manage.py seed_rbac` on the server |
-| Calendar, issues or to-dos are empty | Frappe is off, or its keys in the server `.env` are wrong |
 
 ---
 
 ## Good to know
 
-- `features/frappe/components/FrappeCalendarDashboard.jsx` is not used anywhere. You can delete it or start using it.
 - The shop pages (products, cart, checkout) are not in this app yet. They will come as new folders
   under `features/` once the server has the product and order APIs.

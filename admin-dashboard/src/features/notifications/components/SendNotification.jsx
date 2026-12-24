@@ -44,8 +44,8 @@ export default function SendNotification() {
 
   return (
     <DashboardCard
-      title="Send Notification (Frappe Email)"
-      subtitle="Queue an outgoing email via your Frappe instance (Admin / Superadmin)"
+      title="Send Notification (Email)"
+      subtitle="Queue an outgoing email via email instance (Admin / Superadmin)"
     >
       <Box component="form" onSubmit={handleSubmit}>
         <Stack spacing={2}>

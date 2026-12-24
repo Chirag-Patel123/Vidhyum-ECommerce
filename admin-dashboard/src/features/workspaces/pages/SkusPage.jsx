@@ -72,7 +72,7 @@ export default function SkusPage() {
       const res = await workspacesApi.getSkus();
       setData(res);
       if (showToast) {
-        setToast({ open: true, message: "Synced SKUs from Frappe.", severity: "success" });
+        setToast({ open: true, message: "Synced SKUs locally.", severity: "success" });
       }
     } catch (err) {
       setError(getApiErrorMessage(err, "Could not load SKU catalog."));
@@ -140,29 +140,29 @@ export default function SkusPage() {
           item_name: form.item_name,
           item_group: form.item_group,
         });
-        setToast({ open: true, message: `Updated ${editingItem.name} in Frappe.`, severity: "success" });
+        setToast({ open: true, message: `Updated ${editingItem.name} locally.`, severity: "success" });
       } else {
         await workspacesApi.createSku({
           ...form,
           standard_rate: Number(form.standard_rate || 0),
         });
-        setToast({ open: true, message: `Created ${form.item_code} in Frappe.`, severity: "success" });
+        setToast({ open: true, message: `Created ${form.item_code} locally.`, severity: "success" });
       }
       setDialogOpen(false);
       setForm(EMPTY_FORM);
       await loadData(false);
     } catch (err) {
-      setSaveError(getApiErrorMessage(err, "Failed to save SKU in Frappe."));
+      setSaveError(getApiErrorMessage(err, "Failed to save SKU locally."));
     } finally {
       setSaving(false);
     }
   };
 
   const handleDelete = async (item) => {
-    if (!window.confirm(`Delete SKU "${item.name}" from Frappe?`)) return;
+    if (!window.confirm(`Delete SKU "${item.name}" locally?`)) return;
     try {
       await workspacesApi.deleteSku(item.name);
-      setToast({ open: true, message: `Deleted ${item.name} from Frappe.`, severity: "info" });
+      setToast({ open: true, message: `Deleted ${item.name} locally.`, severity: "info" });
       await loadData(false);
     } catch (err) {
       setToast({ open: true, message: getApiErrorMessage(err, "Could not delete SKU."), severity: "error" });
@@ -183,7 +183,7 @@ export default function SkusPage() {
             SKU Catalog
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Product SKUs, raw materials, and consumables synced directly with Frappe/ERPNext
+            Product SKUs, raw materials, and consumables synced directly locally/ERPNext
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
@@ -202,15 +202,6 @@ export default function SkusPage() {
             }}
           >
             Export CSV
-          </Button>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<IconRefresh size={16} />}
-            onClick={() => loadData(true)}
-            disabled={loading}
-          >
-            Sync Frappe
           </Button>
           {canManage && (
             <Button variant="contained" size="small" startIcon={<IconPlus size={16} />} onClick={openCreate}>

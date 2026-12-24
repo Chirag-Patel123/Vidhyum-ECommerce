@@ -51,7 +51,7 @@ export default function CreateTodoModal({ open, onClose, onCreated }) {
       onCreated?.(todo);
       onClose();
     } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to create task in Frappe."));
+      setError(getApiErrorMessage(err, "Failed to create task locally."));
     } finally {
       setSubmitting(false);
     }
@@ -59,7 +59,7 @@ export default function CreateTodoModal({ open, onClose, onCreated }) {
 
   return (
     <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-      <DialogTitle>Create New Frappe Task</DialogTitle>
+      <DialogTitle>Create New Task</DialogTitle>
       <form onSubmit={handleSubmit}>
         <DialogContent>
           <Stack spacing={2} sx={{ mt: 1 }}>

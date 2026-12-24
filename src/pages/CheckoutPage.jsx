@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FieldError } from "@/components/auth/AuthShell";
 import { useCart } from "@/contexts/CartContext";
+import { loadProducts } from "@/data/products";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
 
@@ -189,6 +190,7 @@ export default function CheckoutPage() {
       // ignore
     }
     clearCart();
+    loadProducts(true);
     navigate(`/order-confirmation/${orderId}`);
   };
 

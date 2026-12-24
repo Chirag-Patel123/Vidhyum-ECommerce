@@ -57,7 +57,7 @@ export default function OrdersPage() {
       const res = await workspacesApi.getOrders();
       setData(res);
       if (showToast) {
-        setToast({ open: true, message: "Synced orders from Frappe.", severity: "success" });
+        setToast({ open: true, message: "Synced orders locally.", severity: "success" });
       }
     } catch (err) {
       setError(getApiErrorMessage(err, "Could not load orders workspace."));
@@ -101,7 +101,7 @@ export default function OrdersPage() {
             }
           : prev
       );
-      setToast({ open: true, message: `${issueName} marked as ${newStatus} in Frappe.`, severity: "success" });
+      setToast({ open: true, message: `${issueName} marked as ${newStatus} locally.`, severity: "success" });
     } catch (err) {
       setToast({ open: true, message: getApiErrorMessage(err, "Could not update status."), severity: "error" });
     } finally {
@@ -120,7 +120,7 @@ export default function OrdersPage() {
       });
       setDialogOpen(false);
       setForm(EMPTY_REQUEST);
-      setToast({ open: true, message: "Order request submitted to Frappe.", severity: "success" });
+      setToast({ open: true, message: "Order request submitted locally.", severity: "success" });
       await loadData(false);
     } catch (err) {
       setSaveError(getApiErrorMessage(err, "Failed to submit order request."));
@@ -143,7 +143,7 @@ export default function OrdersPage() {
             Orders &amp; Requests
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Track sales orders, purchase orders, and live buyer order requests in Frappe
+            Track sales orders, purchase orders, and live buyer order requests locally
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
@@ -173,7 +173,7 @@ export default function OrdersPage() {
             onClick={() => loadData(true)}
             disabled={loading}
           >
-            Sync Frappe
+            Refresh
           </Button>
           {canCreate && (
             <Button
@@ -245,7 +245,7 @@ export default function OrdersPage() {
           <Grid size={{ xs: 12 }}>
             <DashboardCard
               title="Buyer Order Requests"
-              subtitle="Change status directly to sync with Frappe"
+              subtitle="Change status directly to sync locally"
               action={
                 <TextField
                   size="small"
@@ -288,7 +288,7 @@ export default function OrdersPage() {
                       <TableCell sx={{ fontWeight: 700 }}>ID</TableCell>
                       <TableCell sx={{ fontWeight: 700 }}>Request</TableCell>
                       <TableCell sx={{ fontWeight: 700 }}>Priority</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Status (Frappe Sync)</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Status (Sync)</TableCell>
                     </TableRow>
                   </TableHead>
                   <TableBody>
@@ -363,7 +363,7 @@ export default function OrdersPage() {
                       <TableRow>
                         <TableCell colSpan={3} align="center">
                           <Typography variant="body2" color="text.secondary" py={2}>
-                            No sales orders in Frappe yet.
+                            No sales orders locally yet.
                           </Typography>
                         </TableCell>
                       </TableRow>

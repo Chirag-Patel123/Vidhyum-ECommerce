@@ -42,7 +42,7 @@ export default function FrappeTodosDashboard() {
       const data = await getFrappeTodosApi("Open");
       setTodos(data);
     } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to load Frappe ToDos."));
+      setError(getApiErrorMessage(err, "Failed to load ToDos."));
     } finally {
       setLoading(false);
     }
@@ -65,8 +65,8 @@ export default function FrappeTodosDashboard() {
 
   return (
     <DashboardCard
-      title="Open Tasks (Frappe ToDo)"
-      subtitle="Pending ToDo items synced from your Frappe instance"
+      title="Open Tasks (ToDo)"
+      subtitle="Pending ToDo items tracked locally"
       action={
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Button

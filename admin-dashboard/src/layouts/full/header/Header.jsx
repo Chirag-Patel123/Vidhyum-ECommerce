@@ -36,8 +36,8 @@ import ProfileMenu from "./ProfileMenu";
 const CATEGORY_META = {
   role_change: { label: "Role", color: "#5D87FF", bg: "#ECF2FF", Icon: IconShieldCheck },
   registration: { label: "New User", color: "#13DEB9", bg: "#E6FFFA", Icon: IconUserPlus },
-  user_sync: { label: "Frappe Sync", color: "#5D87FF", bg: "#ECF2FF", Icon: IconRefresh },
-  issue_sync: { label: "Frappe Issue", color: "#FA896B", bg: "#FDEDE8", Icon: IconBellRinging },
+  user_sync: { label: "Sync", color: "#5D87FF", bg: "#ECF2FF", Icon: IconRefresh },
+  issue_sync: { label: "Issue", color: "#FA896B", bg: "#FDEDE8", Icon: IconBellRinging },
   calendar: { label: "Calendar", color: "#FFAE1F", bg: "#FEF5E5", Icon: IconCalendarEvent },
   system: { label: "Alert", color: "#539BFF", bg: "#EBF3FE", Icon: IconBellRinging },
 };

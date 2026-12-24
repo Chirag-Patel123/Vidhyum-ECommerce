@@ -54,7 +54,7 @@ export default function MaterialsPage() {
       const res = await workspacesApi.getMaterials();
       setData(res);
       if (showToast) {
-        setToast({ open: true, message: "Synced materials & suppliers from Frappe.", severity: "success" });
+        setToast({ open: true, message: "Synced materials & suppliers locally.", severity: "success" });
       }
     } catch (err) {
       setError(getApiErrorMessage(err, "Could not load materials workspace."));
@@ -97,10 +97,10 @@ export default function MaterialsPage() {
       await workspacesApi.createSupplier(form);
       setDialogOpen(false);
       setForm(EMPTY_SUPPLIER);
-      setToast({ open: true, message: `Added supplier "${form.supplier_name}" to Frappe.`, severity: "success" });
+      setToast({ open: true, message: `Added supplier "${form.supplier_name}" locally.`, severity: "success" });
       await loadData(false);
     } catch (err) {
-      setSaveError(getApiErrorMessage(err, "Failed to create supplier in Frappe."));
+      setSaveError(getApiErrorMessage(err, "Failed to create supplier locally."));
     } finally {
       setSaving(false);
     }
@@ -120,7 +120,7 @@ export default function MaterialsPage() {
             Materials &amp; Suppliers
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Raw materials, consumables, supplier directory, and procurement requests from Frappe/ERPNext
+            Raw materials, consumables, supplier directory, and procurement requests locally/ERPNext
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
@@ -163,15 +163,6 @@ export default function MaterialsPage() {
             }}
           >
             Export CSV
-          </Button>
-          <Button
-            variant="outlined"
-            size="small"
-            startIcon={<IconRefresh size={16} />}
-            onClick={() => loadData(true)}
-            disabled={loading}
-          >
-            Sync Frappe
           </Button>
           {canManage && (
             <Button

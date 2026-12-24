@@ -90,8 +90,8 @@ export default function FrappeCalendarDashboard() {
 
   return (
     <DashboardCard
-      title="Calendar Events (Frappe / Google Calendar)"
-      subtitle="Upcoming events synced with Frappe Event & Google Calendar"
+      title="Calendar Events (Calendar)"
+      subtitle="Upcoming events stored locally & Google Calendar"
       action={
         <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           {canManageEvents ? (

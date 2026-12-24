@@ -84,7 +84,7 @@ export default function ProfilePage() {
         }
       })
       .catch(() => {
-        // Silently ignore if user does not exist in Frappe
+        // Silently ignore if user does not exist locally
       });
     return () => {
       active = false;
@@ -100,13 +100,13 @@ export default function ProfilePage() {
       setProfileFeedback({
         type: "success",
         message: res?.updated
-          ? "Profile updated from Frappe."
-          : "Profile is already up to date with Frappe.",
+          ? "Profile updated locally."
+          : "Profile is already up to date locally.",
       });
     } catch (err) {
       setProfileFeedback({
         type: "error",
-        message: getApiErrorMessage(err, "Failed to pull profile from Frappe."),
+        message: getApiErrorMessage(err, "Failed to pull profile locally."),
       });
     } finally {
       setProfileSyncing(false);
@@ -167,14 +167,14 @@ export default function ProfilePage() {
         });
         setProfileFeedback({
           type: "success",
-          message: "Profile updated and synced with Frappe.",
+          message: "Profile updated and stored locally.",
         });
       } catch (frappeErr) {
         setProfileFeedback({
           type: "warning",
           message: `Profile saved locally, but Frappe sync failed: ${getApiErrorMessage(
             frappeErr,
-            "User not found in Frappe."
+            "User not found locally."
           )}`,
         });
       }
@@ -415,14 +415,6 @@ export default function ProfilePage() {
                   </Grid>
 
                   <Box display="flex" justifyContent="flex-end" gap={1.5} flexWrap="wrap">
-                    <Button
-                      variant="outlined"
-                      startIcon={<IconRefresh size={16} />}
-                      onClick={handlePullFromFrappe}
-                      disabled={profileSaving || profileSyncing}
-                    >
-                      {profileSyncing ? "Syncing..." : "Sync from Frappe"}
-                    </Button>
                     <Button
                       type="submit"
                       variant="contained"

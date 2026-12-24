@@ -109,7 +109,7 @@ export default function QuotesPage() {
     setSyncingId(q.id);
     try {
       await apiClient.post(`/admin/quotes/${q.id}`, {}, { baseURL: "/api" });
-      setToast({ open: true, message: `RFQ #${q.id} synced to Frappe RFQ.`, severity: "success" });
+      setToast({ open: true, message: `RFQ #${q.id} synced locally RFQ.`, severity: "success" });
     } catch (err) {
       setToast({ open: true, message: getApiErrorMessage(err, "Frappe sync failed."), severity: "error" });
     } finally {
@@ -161,7 +161,7 @@ export default function QuotesPage() {
             Quotes / RFQ
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Review buyer quote requests, update status, and sync to Frappe Desk
+            Review buyer quote requests, update status, and sync locally Desk
           </Typography>
         </Box>
         <Button variant="outlined" size="small" startIcon={<IconRefresh size={16} />} onClick={loadQuotes} disabled={loading}>

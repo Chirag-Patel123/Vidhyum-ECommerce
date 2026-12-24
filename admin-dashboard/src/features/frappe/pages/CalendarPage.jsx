@@ -309,8 +309,8 @@ export default function CalendarPage() {
         title={canManageEvents ? "Calendar" : "Calendar (Read-Only)"}
         subtitle={
           canManageEvents
-            ? "View and manage Frappe & Google Calendar events"
-            : "View scheduled Frappe & Google Calendar events"
+            ? "View and manage Calendar events"
+            : "View scheduled Calendar events"
         }
         action={
           <Stack direction="row" spacing={1} alignItems="center">
