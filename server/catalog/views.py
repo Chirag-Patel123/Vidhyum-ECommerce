@@ -1,6 +1,7 @@
 from __future__ import annotations
 
-from django.db.models import Count, Q
+from django.db import transaction
+from django.db.models import Count, ProtectedError, Q
 import requests
 from rest_framework import status, viewsets
 from rest_framework.decorators import action
@@ -159,6 +160,38 @@ class ProductViewSet(viewsets.ModelViewSet):
             details={"sku": product.sku, "price": str(product.price)},
             request=self.request,
         )
+
+    def destroy(self, request, *args, **kwargs):
+        from inventory.models import StockMovement
+        from orders.models import OrderItem
+
+        product = self.get_object()
+        if OrderItem.objects.filter(product=product).exists():
+            return Response(
+                {
+                    "detail": (
+                        f"Cannot delete {product.sku} because it is referenced in existing orders. "
+                        "Disable the product instead."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        try:
+            with transaction.atomic():
+                # Delete stock movements for non-ordered products so catalog cleanup works cleanly.
+                StockMovement.objects.filter(product=product).delete()
+                product.delete()
+        except ProtectedError:
+            return Response(
+                {
+                    "detail": (
+                        f"Cannot delete {product.sku} because it is referenced by other records. "
+                        "Disable the product instead."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
     @action(detail=True, methods=["post"], url_path="toggle-active")
     def toggle_active(self, request, pk=None):
