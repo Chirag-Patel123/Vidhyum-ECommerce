@@ -157,13 +157,28 @@ class LocalCreateEventView(APIView):
             description=str(data.get("description") or ""),
             event_type=str(data.get("event_type") or "Public"),
         )
+        try:
+            from .google_calendar import push_event
+
+            push_event(ev)
+        except Exception:
+            pass
         return Response({"event": _ser_event(ev), "message": "Event created."}, status=status.HTTP_201_CREATED)
 
 
 class LocalEventDetailView(APIView):
     permission_classes = [IsAuthenticated]
 
+    def _can_edit(self, user) -> bool:
+        role = getattr(user, "role", None)
+        return bool(user.is_superuser or (role and role.slug in {"admin", "superadmin"}))
+
     def patch(self, request, event_name: str):
+        if not self._can_edit(request.user):
+            return Response(
+                {"detail": "Only Admin and Super Admin can edit calendar events."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         ev = LocalEvent.objects.filter(name=event_name).first()
         if not ev:
             return Response({"detail": "Event not found."}, status=status.HTTP_404_NOT_FOUND)
@@ -174,6 +189,11 @@ class LocalEventDetailView(APIView):
         return Response({"event": _ser_event(ev)})
 
     def delete(self, request, event_name: str):
+        if not self._can_edit(request.user):
+            return Response(
+                {"detail": "Only Admin and Super Admin can delete calendar events."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
         LocalEvent.objects.filter(name=event_name).delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
 
@@ -182,7 +202,47 @@ class LocalCalendarSyncView(APIView):
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
-        return Response({"message": "Calendar is stored locally.", "synced": []})
+        from .google_calendar import sync_events
+
+        res, err = sync_events()
+        if err:
+            return Response({"detail": err}, status=status.HTTP_400_BAD_REQUEST)
+        return Response({
+            "message": f"Google Calendar synced ({res['imported']} new event(s) imported).",
+            **res,
+        })
+
+
+class GoogleCalendarConnectView(APIView):
+    permission_classes = []
+
+    def get(self, request):
+        from django.shortcuts import redirect
+        from .google_calendar import get_auth_url
+
+        url, err = get_auth_url()
+        if err:
+            return Response({"detail": err}, status=status.HTTP_400_BAD_REQUEST)
+        return redirect(url)
+
+
+class GoogleCalendarCallbackView(APIView):
+    permission_classes = []
+
+    def get(self, request):
+        from django.http import HttpResponse
+        from .google_calendar import handle_callback
+
+        code = (request.query_params.get("code") or "").strip()
+        if not code:
+            return HttpResponse("<h3>Missing authorization code from Google.</h3>", status=400)
+        ok, err = handle_callback(code)
+        if not ok:
+            return HttpResponse(f"<h3>Google Calendar connection failed:</h3><pre>{err}</pre>", status=400)
+        return HttpResponse(
+            "<h2>Google Calendar Connected!</h2>"
+            "<p>You can close this tab and click Sync on the Vidhyum Calendar page.</p>"
+        )
 
 
 class LocalMaterialsWorkspaceView(APIView):

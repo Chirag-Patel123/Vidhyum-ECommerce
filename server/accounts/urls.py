@@ -6,6 +6,8 @@ from rest_framework_simplejwt.views import TokenRefreshView
 
 from .invites import InviteAcceptView, InviteView
 from .local_workspace_views import (
+    GoogleCalendarCallbackView,
+    GoogleCalendarConnectView,
     LocalCalendarSyncView,
     LocalCreateEventView,
     LocalCreateIssueView,
@@ -80,6 +82,8 @@ urlpatterns = [
     path("frappe/events/create/", LocalCreateEventView.as_view(), name="local-event-create"),
     path("frappe/events/<str:event_name>/", LocalEventDetailView.as_view(), name="local-event-detail"),
     path("frappe/calendar/sync-google/", LocalCalendarSyncView.as_view(), name="local-calendar-sync-google"),
+    path("google/connect/", GoogleCalendarConnectView.as_view(), name="google-calendar-connect"),
+    path("google/callback/", GoogleCalendarCallbackView.as_view(), name="google-calendar-callback"),
     path("workspaces/inventory/", LocalInventoryWorkspaceView.as_view(), name="workspace-inventory"),
     path("workspaces/skus/", LocalSkuWorkspaceView.as_view(), name="workspace-skus"),
     path("workspaces/materials/", LocalMaterialsWorkspaceView.as_view(), name="workspace-materials"),
