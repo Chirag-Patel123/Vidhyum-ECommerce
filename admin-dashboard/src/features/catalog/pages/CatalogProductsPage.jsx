@@ -11,6 +11,7 @@ import {
   DialogTitle,
   Grid2 as Grid,
   IconButton,
+  InputAdornment,
   MenuItem,
   Snackbar,
   Stack,
@@ -36,6 +37,7 @@ import {
   IconSearch,
   IconTrash,
   IconUpload,
+  IconX,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
@@ -44,6 +46,8 @@ import DashboardCard from "@/shared/components/DashboardCard";
 import { exportToCsv } from "@/shared/utils/exportCsv";
 import { catalogApi } from "../api/catalog.api";
 import VariantFields from "../components/VariantFields";
+
+const CUSTOM_OPTION = "__custom__";
 
 const EMPTY_FORM = {
   sku: "",
@@ -80,6 +84,8 @@ export default function CatalogProductsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [customCategory, setCustomCategory] = useState("");
+  const [customBrand, setCustomBrand] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [syncingFrappe, setSyncingFrappe] = useState(false);
@@ -132,6 +138,8 @@ export default function CatalogProductsPage() {
   const openCreate = () => {
     setEditing(null);
     setSaveError("");
+    setCustomCategory("");
+    setCustomBrand("");
     setForm({
       ...EMPTY_FORM,
       brand: brands[0]?.id || "",
@@ -143,6 +151,8 @@ export default function CatalogProductsPage() {
   const openEdit = (p) => {
     setEditing(p);
     setSaveError("");
+    setCustomCategory("");
+    setCustomBrand("");
     setForm({
       sku: p.sku,
       name: p.name,
@@ -170,6 +180,20 @@ export default function CatalogProductsPage() {
     setSaving(true);
     setSaveError("");
     try {
+      const imageUrl = (form.image_url || "").trim();
+      if (!imageUrl) {
+        setSaveError("Product image is required (upload an image or enter an image URL).");
+        setSaving(false);
+        return;
+      }
+
+      const description = (form.description || "").trim();
+      if (!description) {
+        setSaveError("Product description is required.");
+        setSaving(false);
+        return;
+      }
+
       const parsedSpecs = {};
       String(form.specsText || "")
         .split("\n")
@@ -178,22 +202,67 @@ export default function CatalogProductsPage() {
           if (idx > 0) {
             const k = line.slice(0, idx).trim();
             const v = line.slice(idx + 1).trim();
-            if (k) parsedSpecs[k] = v;
+            if (k && v) parsedSpecs[k] = v;
           }
         });
+      if (Object.keys(parsedSpecs).length === 0) {
+        setSaveError("Please enter at least one technical specification (Key: Value).");
+        setSaving(false);
+        return;
+      }
+      let categoryId = form.category;
+      if (categoryId === CUSTOM_OPTION) {
+        const newCatName = customCategory.trim();
+        if (!newCatName) {
+          setSaveError("Please enter a new category name.");
+          setSaving(false);
+          return;
+        }
+        const existingCat = categories.find(
+          (c) => (c.name || "").trim().toLowerCase() === newCatName.toLowerCase()
+        );
+        if (existingCat) {
+          categoryId = existingCat.id;
+        } else {
+          const createdCat = await catalogApi.createCategory(newCatName);
+          categoryId = createdCat.id;
+          setCategories((prev) => [...prev, createdCat]);
+        }
+      }
+
+      let brandId = form.brand;
+      if (brandId === CUSTOM_OPTION) {
+        const newBrandName = customBrand.trim();
+        if (!newBrandName) {
+          setSaveError("Please enter a new brand name.");
+          setSaving(false);
+          return;
+        }
+        const existingBrand = brands.find(
+          (b) => (b.name || "").trim().toLowerCase() === newBrandName.toLowerCase()
+        );
+        if (existingBrand) {
+          brandId = existingBrand.id;
+        } else {
+          const createdBrand = await catalogApi.createBrand(newBrandName);
+          brandId = createdBrand.id;
+          setBrands((prev) => [...prev, createdBrand]);
+        }
+      }
+
       const payload = {
         sku: form.sku.trim().toUpperCase(),
         name: form.name.trim(),
-        brand: Number(form.brand),
-        category: Number(form.category),
+        brand: Number(brandId),
+        category: Number(categoryId),
         family: form.family ? Number(form.family) : null,
         attribute_values: form.attribute_values,
         price: Number(form.price),
         original_price: form.original_price ? Number(form.original_price) : null,
         unit: form.unit || "Nos",
-        description: form.description || "",
+        description,
         specs: parsedSpecs,
-        image_url: form.image_url || "",
+        image_url: imageUrl,
         is_active: Boolean(form.is_active),
         set_reorder_level: Number(form.reorder_level || 0),
       };
@@ -500,12 +569,114 @@ export default function CatalogProductsPage() {
                 <TextField label="Product Name" required fullWidth size="small" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
               </Stack>
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                <TextField select label="Category" required fullWidth size="small" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-                  {categories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
-                </TextField>
-                <TextField select label="Brand" required fullWidth size="small" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })}>
-                  {brands.map((b) => <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>)}
-                </TextField>
+                {form.category === CUSTOM_OPTION ? (
+                  <TextField
+                    label="Category"
+                    placeholder="Enter new category"
+                    required
+                    fullWidth
+                    size="small"
+                    autoFocus
+                    value={customCategory}
+                    onChange={(e) => setCustomCategory(e.target.value)}
+                    slotProps={{
+                      input: {
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <Tooltip title="Back to category list">
+                              <IconButton
+                                size="small"
+                                edge="end"
+                                onClick={() => {
+                                  setCustomCategory("");
+                                  setForm({ ...form, category: categories[0]?.id || "" });
+                                }}
+                              >
+                                <IconX size={16} />
+                              </IconButton>
+                            </Tooltip>
+                          </InputAdornment>
+                        ),
+                      },
+                    }}
+                  />
+                ) : (
+                  <TextField
+                    select
+                    label="Category"
+                    required
+                    fullWidth
+                    size="small"
+                    value={form.category}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm({ ...form, category: val });
+                      if (val !== CUSTOM_OPTION) setCustomCategory("");
+                    }}
+                  >
+                    {categories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+                    <MenuItem
+                      value={CUSTOM_OPTION}
+                      sx={{ fontWeight: 600, color: "primary.main", borderTop: "1px solid #E5EAEF", mt: 0.5 }}
+                    >
+                      New Category
+                    </MenuItem>
+                  </TextField>
+                )}
+                {form.brand === CUSTOM_OPTION ? (
+                  <TextField
+                    label="Brand"
+                    placeholder="Enter new brand"
+                    required
+                    fullWidth
+                    size="small"
+                    autoFocus
+                    value={customBrand}
+                    onChange={(e) => setCustomBrand(e.target.value)}
+                    slotProps={{
+                      input: {
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <Tooltip title="Back to brand list">
+                              <IconButton
+                                size="small"
+                                edge="end"
+                                onClick={() => {
+                                  setCustomBrand("");
+                                  setForm({ ...form, brand: brands[0]?.id || "" });
+                                }}
+                              >
+                                <IconX size={16} />
+                              </IconButton>
+                            </Tooltip>
+                          </InputAdornment>
+                        ),
+                      },
+                    }}
+                  />
+                ) : (
+                  <TextField
+                    select
+                    label="Brand"
+                    required
+                    fullWidth
+                    size="small"
+                    value={form.brand}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setForm({ ...form, brand: val });
+                      if (val !== CUSTOM_OPTION) setCustomBrand("");
+                    }}
+                  >
+                    {brands.map((b) => <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>)}
+                    <MenuItem
+                      value={CUSTOM_OPTION}
+                      sx={{ fontWeight: 600, color: "primary.main", borderTop: "1px solid #E5EAEF", mt: 0.5 }}
+                    >
+                      New Brand
+                    </MenuItem>
+                  </TextField>
+                )}
               </Stack>
               <VariantFields form={form} setForm={setForm} onError={setSaveError} />
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
@@ -520,6 +691,7 @@ export default function CatalogProductsPage() {
               <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }}>
                 <TextField
                   label="Image URL (e.g. /products/image.png)"
+                  required
                   fullWidth
                   size="small"
                   value={form.image_url}
@@ -549,9 +721,10 @@ export default function CatalogProductsPage() {
                   />
                 )}
               </Stack>
-              <TextField label="Description" multiline rows={2} fullWidth size="small" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <TextField label="Description" required multiline rows={2} fullWidth size="small" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
               <TextField
                 label="Technical Specifications (one per line, Key: Value)"
+                required
                 placeholder={"Current Rating: 20A\nPoles: 2P\nCurve: C-Curve\nBreaking Capacity: 10kA"}
                 multiline
                 rows={4}

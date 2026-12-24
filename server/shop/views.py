@@ -232,7 +232,13 @@ class ShopHealthView(APIView):
     permission_classes = [AllowAny]
 
     def get(self, request):
-        return Response({"ok": True, "backend": "django", "smtpConfigured": False})
+        from django.conf import settings
+
+        smtp_configured = bool(
+            (getattr(settings, "EMAIL_HOST", "") or "").strip()
+            and (getattr(settings, "EMAIL_BACKEND", "") or "").endswith("smtp.EmailBackend")
+        )
+        return Response({"ok": True, "backend": "django", "smtpConfigured": smtp_configured})
 
 
 class ShopLoginView(APIView):
