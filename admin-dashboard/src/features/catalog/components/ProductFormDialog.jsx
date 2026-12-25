@@ -57,7 +57,7 @@ export default function ProductFormDialog({
         <FormField label="Supply Method" htmlFor="supply_method" required>
           <TextField id="supply_method" select fullWidth size="small" value={form.supply_method} onChange={set("supply_method")}
             disabled={form.selling_method === "quotation"}
-            helperText={form.supply_method === "made_to_order" ? "Stock must be 0 for Made-to-Order." : ""}>
+            helperText={form.supply_method === "made_to_order" ? "No stock is kept." : "Set stock and reorder level in Inventory."}>
             <MenuItem value="stocked">Stocked (in warehouse)</MenuItem>
             <MenuItem value="made_to_order">Made-to-Order</MenuItem>
           </TextField>
@@ -73,13 +73,7 @@ export default function ProductFormDialog({
         </FormField>
       </FormSection>
 
-      <FormSection title="Stock">
-        <FormField label="Stock Quantity" htmlFor="stock" required>
-          <TextField id="stock" required type="number" inputProps={{ min: 0 }} placeholder="e.g. 25" fullWidth size="small" value={form.stock} onChange={set("stock")} />
-        </FormField>
-        <FormField label="Reorder Level" htmlFor="reorder_level" required>
-          <TextField id="reorder_level" required type="number" inputProps={{ min: 0 }} placeholder="e.g. 10" fullWidth size="small" value={form.reorder_level} onChange={set("reorder_level")} />
-        </FormField>
+      <FormSection title="Unit">
         <FormField label="Unit" htmlFor="unit">
           <TextField id="unit" placeholder="e.g. Nos" fullWidth size="small" value={form.unit} onChange={set("unit")} />
         </FormField>

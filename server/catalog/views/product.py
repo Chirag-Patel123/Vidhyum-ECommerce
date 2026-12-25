@@ -128,9 +128,10 @@ class CatalogSummaryView(APIView):
             reserved = sum(sl.reserved_quantity for sl in levels)
             reorder = max((sl.reorder_level for sl in levels), default=0)
             avail = max(0, on_hand - reserved)
-            if p.is_active and avail == 0:
+            stocked = p.supply_method == "stocked"
+            if stocked and p.is_active and avail == 0:
                 out_of_stock += 1
-            if p.is_active and avail <= reorder:
+            if stocked and p.is_active and avail <= reorder:
                 low_stock += 1
 
         return Response(

@@ -28,7 +28,8 @@ def _serialize_stock_level(sl: StockLevel) -> dict:
         "reserved_quantity": sl.reserved_quantity,
         "available_quantity": available,
         "reorder_level": sl.reorder_level,
-        "needs_reorder": available <= sl.reorder_level,
+        "supply_method": sl.product.supply_method,
+        "needs_reorder": sl.product.supply_method == "stocked" and available <= sl.reorder_level,
         "updated_at": sl.updated_at.isoformat(),
     }
 
@@ -59,7 +60,7 @@ class StockLevelListView(APIView):
         )
         items = [_serialize_stock_level(sl) for sl in qs]
         low_stock_count = sum(1 for i in items if i["needs_reorder"] and i["available_quantity"] > 0)
-        out_of_stock_count = sum(1 for i in items if i["available_quantity"] <= 0)
+        out_of_stock_count = sum(1 for i in items if i["supply_method"] == "stocked" and i["available_quantity"] <= 0)
         return Response(
             {
                 "stock_levels": items,
@@ -95,9 +96,9 @@ class StockAdjustView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if delta == 0:
+        if delta == 0 and request.data.get("reorder_level") in (None, ""):
             return Response(
-                {"detail": "Quantity change cannot be zero."},
+                {"detail": "Change the quantity or the reorder level."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
@@ -119,6 +120,12 @@ class StockAdjustView(APIView):
             if not sl:
                 return Response({"detail": "Stock record not found."}, status=status.HTTP_404_NOT_FOUND)
 
+            if delta > 0 and sl.product.supply_method == "made_to_order":
+                return Response(
+                    {"detail": "Made-to-Order products do not keep stock."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
             new_qty = sl.quantity + delta
             if new_qty < sl.reserved_quantity:
                 return Response(
@@ -137,7 +144,7 @@ class StockAdjustView(APIView):
                     pass
             sl.save(update_fields=update_fields)
 
-            movement = StockMovement.objects.create(
+            movement = None if delta == 0 else StockMovement.objects.create(
                 product=sl.product,
                 warehouse=sl.warehouse,
                 movement_type=movement_type,
@@ -149,7 +156,7 @@ class StockAdjustView(APIView):
             )
 
         available = sl.quantity - sl.reserved_quantity
-        if available <= sl.reorder_level:
+        if sl.product.supply_method == "stocked" and available <= sl.reorder_level:
             create_notification_for_roles(
                 ["superadmin", "admin", "warehouse-manager"],
                 category=InAppNotification.CATEGORY_SYSTEM,
@@ -174,7 +181,7 @@ class StockAdjustView(APIView):
         return Response(
             {
                 "stock_level": _serialize_stock_level(sl),
-                "movement": _serialize_movement(movement),
+                "movement": _serialize_movement(movement) if movement else None,
             },
             status=status.HTTP_200_OK,
         )

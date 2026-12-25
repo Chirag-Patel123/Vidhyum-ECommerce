@@ -3,17 +3,21 @@ import { Button, MenuItem, Stack, TextField } from "@mui/material";
 import { getApiErrorMessage } from "@/shared/api/client";
 import { FormField } from "@/shared/components/FormLayout";
 import { catalogApi } from "../api/catalog.api";
+import AttributeDialog from "./AttributeDialog";
 
 export default function VariantFields({ form, setForm, onError }) {
   const [families, setFamilies] = useState([]);
   const [attributes, setAttributes] = useState([]);
-  // Which "add" box is open: "family", "attribute" or an attribute id.
+  const [categories, setCategories] = useState([]);
+  const [editingAttribute, setEditingAttribute] = useState(null);
+  // Whether the "new variant group" box is open.
   const [adding, setAdding] = useState(null);
   const [text, setText] = useState("");
 
   const load = useCallback(async () => {
     try {
-      const [fams, attrs] = await Promise.all([catalogApi.getFamilies(), catalogApi.getAttributes()]);
+      const [fams, attrs, cats] = await Promise.all([catalogApi.getFamilies(), catalogApi.getAttributes(), catalogApi.getCategories()]);
+      setCategories(cats || []);
       setFamilies(fams || []);
       setAttributes(attrs || []);
     } catch (err) {
@@ -43,19 +47,9 @@ export default function VariantFields({ form, setForm, onError }) {
     const name = text.trim();
     if (!name) return;
     try {
-      if (adding === "family") {
-        const family = await catalogApi.createFamily(name);
-        setForm((f) => ({ ...f, family: family.id }));
-        await load();
-      } else if (adding === "attribute") {
-        await catalogApi.createAttribute(name);
-        await load();
-      } else {
-        const attribute = attributes.find((a) => a.id === adding);
-        const value = await catalogApi.createAttributeValue(attribute.id, name);
-        await load();
-        choose(attribute, value.id);
-      }
+      const family = await catalogApi.createFamily(name);
+      setForm((f) => ({ ...f, family: family.id }));
+      await load();
       open(null);
     } catch (err) {
       onError(getApiErrorMessage(err, "Could not save. It may already exist."));
@@ -81,6 +75,14 @@ export default function VariantFields({ form, setForm, onError }) {
     </Stack>
   );
 
+  const category = Number(form.category);
+  const chosen = (v) => form.attribute_values.includes(v.id);
+  const mapped = attributes.filter((a) => a.is_active && a.categories.includes(category));
+  // Category's own attributes; all active ones if it has none. Chosen values always stay visible.
+  const visible = attributes.filter(
+    (a) => a.values.some(chosen) || (a.is_active && (!mapped.length || mapped.includes(a)))
+  );
+
   const side = { whiteSpace: "nowrap", width: 130, flexShrink: 0 };
   const hint = (value) => <span style={{ opacity: 0.45 }}>{value}</span>;
 
@@ -104,7 +106,7 @@ export default function VariantFields({ form, setForm, onError }) {
         </Stack>
         {adding === "family" && addBox("e.g. 12V LED Driver Series")}
       </FormField>
-      {attributes.map((a) => (
+      {visible.map((a) => (
         <FormField key={a.id} label={a.name} htmlFor={`attr-${a.id}`}>
           <Stack direction="row" spacing={1.5}>
             <TextField
@@ -117,17 +119,16 @@ export default function VariantFields({ form, setForm, onError }) {
               SelectProps={{ displayEmpty: true, renderValue: (id) => a.values.find((v) => v.id === id)?.value || hint(`Select ${a.name}`) }}
             >
               <MenuItem value="">Not set</MenuItem>
-              {a.values.map((v) => <MenuItem key={v.id} value={v.id}>{v.value}</MenuItem>)}
+              {a.values.filter((v) => v.is_active || chosen(v)).map((v) => <MenuItem key={v.id} value={v.id}>{v.value}</MenuItem>)}
             </TextField>
-            <Button variant="outlined" sx={side} onClick={() => open(a.id)}>Add value</Button>
+            <Button variant="outlined" sx={side} onClick={() => setEditingAttribute(a)}>Add value</Button>
           </Stack>
-          {adding === a.id && addBox(`New value for ${a.name}`)}
         </FormField>
       ))}
       <FormField label="More Attributes">
-        <Button size="small" onClick={() => open("attribute")}>+ New attribute</Button>
-        {adding === "attribute" && addBox("e.g. Voltage")}
+        <Button size="small" onClick={() => setEditingAttribute({ categories: mapped.length ? [category] : [] })}>+ New attribute</Button>
       </FormField>
+      <AttributeDialog attribute={editingAttribute} categories={categories} onClose={() => setEditingAttribute(null)} onSaved={load} />
     </>
   );
 }

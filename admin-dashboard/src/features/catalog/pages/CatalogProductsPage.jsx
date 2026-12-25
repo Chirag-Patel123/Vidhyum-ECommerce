@@ -189,14 +189,9 @@ export default function CatalogProductsPage() {
         supply_method: form.supply_method,
       };
       if (editing) {
-        // Send stock only when changed, so an edit cannot overwrite it.
-        if (Number(form.stock || 0) !== Number(editing.stock_quantity ?? 0)) payload.set_stock = Number(form.stock || 0);
-        if (Number(form.reorder_level || 0) !== Number(editing.reorder_level ?? 10)) payload.set_reorder_level = Number(form.reorder_level || 0);
         await catalogApi.updateProduct(editing.id, payload);
         setToast({ open: true, message: `Updated ${payload.sku}.`, severity: "success" });
       } else {
-        payload.initial_stock = Number(form.stock || 0);
-        payload.set_reorder_level = Number(form.reorder_level || 0);
         await catalogApi.createProduct(payload);
         setToast({ open: true, message: `Created ${payload.sku}.`, severity: "success" });
       }

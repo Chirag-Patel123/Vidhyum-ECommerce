@@ -17,6 +17,7 @@ const RolesPage = lazy(() => import("@/features/roles/pages/RolesPage"));
 const AuditLogsPage = lazy(() => import("@/features/audit/pages/AuditLogsPage"));
 const CalendarPage = lazy(() => import("@/features/workspace-tools/pages/CalendarPage"));
 const InventoryPage = lazy(() => import("@/features/workspaces/pages/InventoryPage"));
+const AttributesPage = lazy(() => import("@/features/catalog/pages/AttributesPage"));
 const UnifiedSkusPage = lazy(() => import("@/features/workspaces/pages/UnifiedSkusPage"));
 const MaterialsPage = lazy(() => import("@/features/workspaces/pages/MaterialsPage"));
 const UnifiedOrdersPage = lazy(() => import("@/features/workspaces/pages/UnifiedOrdersPage"));
@@ -119,6 +120,14 @@ export default function Router() {
               element={
                 <LazyPage>
                   <UnifiedSkusPage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="/attributes"
+              element={
+                <LazyPage>
+                  <AttributesPage />
                 </LazyPage>
               }
             />

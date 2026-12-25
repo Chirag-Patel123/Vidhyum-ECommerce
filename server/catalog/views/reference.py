@@ -42,9 +42,9 @@ class BrandViewSet(viewsets.ModelViewSet):
 
 class AttributeViewSet(viewsets.ModelViewSet):
     serializer_class = AttributeSerializer
-    queryset = Attribute.objects.prefetch_related("values")
+    queryset = Attribute.objects.prefetch_related("values", "categories")
     pagination_class = None
-    http_method_names = ["get", "post", "head", "options"]
+    http_method_names = ["get", "post", "patch", "head", "options"]
 
     def get_permissions(self):
         if self.action in {"list", "retrieve"}:

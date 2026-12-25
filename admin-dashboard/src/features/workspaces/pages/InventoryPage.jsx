@@ -99,9 +99,10 @@ export default function InventoryPage() {
 
   const handleAdjustSave = async () => {
     if (!adjustTarget) return;
-    const delta = parseInt(adjustDelta, 10);
-    if (!delta || Number.isNaN(delta)) {
-      setToast({ open: true, message: "Enter a non-zero whole number (e.g. 10 or -5).", severity: "error" });
+    const delta = parseInt(adjustDelta || "0", 10);
+    const reorderChanged = adjustReorder !== String(adjustTarget.reorder_level ?? 0);
+    if (Number.isNaN(delta) || (!delta && !reorderChanged)) {
+      setToast({ open: true, message: "Change the quantity or the reorder level.", severity: "error" });
       return;
     }
     setAdjustSaving(true);
@@ -542,7 +543,7 @@ export default function InventoryPage() {
           <Button onClick={() => setAdjustTarget(null)} color="inherit" disabled={adjustSaving}>
             Cancel
           </Button>
-          <Button variant="contained" onClick={handleAdjustSave} disabled={adjustSaving || !adjustDelta}>
+          <Button variant="contained" onClick={handleAdjustSave} disabled={adjustSaving}>
             {adjustSaving ? "Saving..." : "Save Adjustment"}
           </Button>
         </DialogActions>

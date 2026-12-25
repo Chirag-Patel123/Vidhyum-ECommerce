@@ -8,9 +8,13 @@ class Attribute(TimeStampedModel):
     """A fixed characteristic, e.g. Poles, Current Rating."""
 
     name = models.CharField(max_length=80, unique=True)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    # Product form shows these attributes for these primary categories.
+    categories = models.ManyToManyField("catalog.Category", blank=True, related_name="attributes")
 
     class Meta:
-        ordering = ["name"]
+        ordering = ["sort_order", "name"]
 
     def __str__(self) -> str:
         return self.name
@@ -21,9 +25,11 @@ class AttributeValue(TimeStampedModel):
 
     attribute = models.ForeignKey(Attribute, on_delete=models.CASCADE, related_name="values")
     value = models.CharField(max_length=80)
+    is_active = models.BooleanField(default=True)
+    sort_order = models.PositiveIntegerField(default=0)
 
     class Meta:
-        ordering = ["id"]
+        ordering = ["sort_order", "id"]
         constraints = [models.UniqueConstraint(fields=["attribute", "value"], name="uniq_attribute_value")]
 
     def __str__(self) -> str:

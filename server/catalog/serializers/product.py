@@ -118,6 +118,10 @@ class ProductSerializer(serializers.ModelSerializer):
         if values is None:
             values = list(self.instance.attribute_values.all()) if self.instance else []
 
+        already = set(self.instance.attribute_values.values_list("id", flat=True)) if self.instance else set()
+        if any(v.id not in already and not (v.is_active and v.attribute.is_active) for v in values):
+            raise serializers.ValidationError({"attribute_values": "An inactive value cannot be selected."})
+
         if len({v.attribute_id for v in values}) != len(values):
             raise serializers.ValidationError({"attribute_values": "Choose only one value for each attribute."})
         if not family:
@@ -189,7 +193,7 @@ class ProductSerializer(serializers.ModelSerializer):
     def get_is_low_stock(self, obj: Product) -> bool:
         on_hand, reserved, reorder = self._agg_stock(obj)
         avail = max(0, on_hand - reserved)
-        return obj.is_active and avail <= reorder
+        return obj.is_active and obj.supply_method == "stocked" and avail <= reorder
 
     def get_in_stock(self, obj: Product) -> bool:
         return obj.is_active and self.get_available_quantity(obj) > 0
