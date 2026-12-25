@@ -1,4 +1,4 @@
-"""Standalone local Django views backed by SQLite (zero Frappe/ERPNext calls)."""
+"""Standalone local Django views backed by SQLite."""
 from __future__ import annotations
 
 import uuid

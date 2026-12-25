@@ -14,7 +14,7 @@ import {
 } from "@mui/material";
 import { useEffect, useState } from "react";
 import { getApiErrorMessage } from "@/shared/api/client";
-import { createFrappeEventApi, updateFrappeEventApi } from "@/features/frappe/api/frappe.api";
+import { createEventApi, updateEventApi } from "@/features/workspace-tools/api/workspaceTools.api";
 
 const INITIAL_FORM = {
   subject: "",
@@ -90,8 +90,8 @@ export default function CreateEventModal({ open, onClose, onCreated, event = nul
         sync_with_google_calendar: form.sync_with_google_calendar,
       };
       const saved = isEdit
-        ? await updateFrappeEventApi(event.name, payload)
-        : await createFrappeEventApi(payload);
+        ? await updateEventApi(event.name, payload)
+        : await createEventApi(payload);
       setForm(INITIAL_FORM);
       onCreated?.(saved);
       onClose();

@@ -35,33 +35,16 @@ import {
   IconRefresh,
   IconSearch,
   IconTrash,
-  IconUpload,
-} from "@tabler/icons-react";
+  } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getApiErrorMessage } from "@/shared/api/client";
 import DashboardCard from "@/shared/components/DashboardCard";
 import { exportToCsv } from "@/shared/utils/exportCsv";
 import { catalogApi } from "../api/catalog.api";
-import VariantFields from "../components/VariantFields";
+import ProductFormDialog from "../components/ProductFormDialog";
+import { EMPTY_FORM } from "../utils/productForm";
 
-const EMPTY_FORM = {
-  sku: "",
-  name: "",
-  brand: "",
-  category: "",
-  family: "",
-  attribute_values: [],
-  price: "",
-  original_price: "",
-  unit: "Nos",
-  stock: "0",
-  reorder_level: "10",
-  image_url: "",
-  description: "",
-  specsText: "",
-  is_active: true,
-};
 
 export default function CatalogProductsPage() {
   const { hasPermission } = useAuth();
@@ -75,6 +58,7 @@ export default function CatalogProductsPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [typeFilter, setTypeFilter] = useState("");
   const [lowStockOnly, setLowStockOnly] = useState(false);
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -82,7 +66,6 @@ export default function CatalogProductsPage() {
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
-  const [syncingFrappe, setSyncingFrappe] = useState(false);
   const [saveError, setSaveError] = useState("");
   const [deleteTarget, setDeleteTarget] = useState(null);
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
@@ -116,25 +99,26 @@ export default function CatalogProductsPage() {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
       if (lowStockOnly && !p.is_low_stock) return false;
-      if (categoryFilter && String(p.category) !== String(categoryFilter)) return false;
+      if (categoryFilter && ![p.category, ...(p.additional_categories || [])].some((id) => String(id) === String(categoryFilter))) return false;
+      if (typeFilter && p.selling_method !== typeFilter && p.supply_method !== typeFilter) return false;
       if (!q) return true;
       return (
         (p.sku || "").toLowerCase().includes(q) ||
         (p.name || "").toLowerCase().includes(q) ||
         (p.brand_name || "").toLowerCase().includes(q) ||
+        (p.product_code || "").toLowerCase().includes(q) ||
         (p.category_name || "").toLowerCase().includes(q) ||
         (p.family_name || "").toLowerCase().includes(q) ||
         (p.variant_label || "").toLowerCase().includes(q)
       );
     });
-  }, [products, search, categoryFilter, lowStockOnly]);
+  }, [products, search, categoryFilter, lowStockOnly, typeFilter]);
 
   const openCreate = () => {
     setEditing(null);
     setSaveError("");
     setForm({
       ...EMPTY_FORM,
-      brand: brands[0]?.id || "",
       category: categories[0]?.id || "",
     });
     setDialogOpen(true);
@@ -144,9 +128,11 @@ export default function CatalogProductsPage() {
     setEditing(p);
     setSaveError("");
     setForm({
+      product_code: p.product_code,
       sku: p.sku,
       name: p.name,
-      brand: p.brand,
+      brand: p.brand || "",
+      additional_categories: p.additional_categories || [],
       category: p.category,
       family: p.family || "",
       attribute_values: p.attribute_values || [],
@@ -161,6 +147,8 @@ export default function CatalogProductsPage() {
         ? Object.entries(p.specs).map(([k, v]) => `${k}: ${v}`).join("\n")
         : "",
       is_active: Boolean(p.is_active),
+      selling_method: p.selling_method,
+      supply_method: p.supply_method,
     });
     setDialogOpen(true);
   };
@@ -184,7 +172,9 @@ export default function CatalogProductsPage() {
       const payload = {
         sku: form.sku.trim().toUpperCase(),
         name: form.name.trim(),
-        brand: Number(form.brand),
+        brand: form.brand ? Number(form.brand) : null,
+        additional_categories: form.additional_categories.filter((id) => id !== Number(form.category)),
+        ...(form.product_code.trim() && { product_code: form.product_code.trim() }),
         category: Number(form.category),
         family: form.family ? Number(form.family) : null,
         attribute_values: form.attribute_values,
@@ -195,14 +185,18 @@ export default function CatalogProductsPage() {
         specs: parsedSpecs,
         image_url: form.image_url || "",
         is_active: Boolean(form.is_active),
-        set_reorder_level: Number(form.reorder_level || 0),
+        selling_method: form.selling_method,
+        supply_method: form.supply_method,
       };
       if (editing) {
-        payload.set_stock = Number(form.stock || 0);
+        // Send stock only when changed, so an edit cannot overwrite it.
+        if (Number(form.stock || 0) !== Number(editing.stock_quantity ?? 0)) payload.set_stock = Number(form.stock || 0);
+        if (Number(form.reorder_level || 0) !== Number(editing.reorder_level ?? 10)) payload.set_reorder_level = Number(form.reorder_level || 0);
         await catalogApi.updateProduct(editing.id, payload);
         setToast({ open: true, message: `Updated ${payload.sku}.`, severity: "success" });
       } else {
         payload.initial_stock = Number(form.stock || 0);
+        payload.set_reorder_level = Number(form.reorder_level || 0);
         await catalogApi.createProduct(payload);
         setToast({ open: true, message: `Created ${payload.sku}.`, severity: "success" });
       }
@@ -254,23 +248,6 @@ export default function CatalogProductsPage() {
     }
   };
 
-  const handleSyncFrappe = async () => {
-    setSyncingFrappe(true);
-    try {
-      const res = await catalogApi.syncFrappe();
-      const failedCnt = res?.failed?.length || 0;
-      setToast({
-        open: true,
-        message: `Synced locally: ${res.created} created, ${res.updated} updated${failedCnt ? `, ${failedCnt} failed` : ""}.`,
-        severity: failedCnt ? "warning" : "success",
-      });
-    } catch (err) {
-      setToast({ open: true, message: getApiErrorMessage(err, "Frappe sync failed."), severity: "error" });
-    } finally {
-      setSyncingFrappe(false);
-    }
-  };
-
   return (
     <Box>
       <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={2} mb={3}>
@@ -289,10 +266,10 @@ export default function CatalogProductsPage() {
               color="secondary"
               size="small"
               startIcon={<IconRefresh size={16} />}
-              onClick={handleSyncFrappe}
-              disabled={syncingFrappe}
+              onClick={loadAll}
+              disabled={loading}
             >
-              {syncingFrappe ? "Syncing..." : "Refresh"}
+              Refresh
             </Button>
           )}
           <Button
@@ -311,7 +288,7 @@ export default function CatalogProductsPage() {
                 { label: "Stock", key: "stock_quantity" },
                 { label: "Reorder Level", key: "reorder_level" },
                 { label: "Low Stock", value: (r) => (r.is_low_stock ? "Yes" : "No") },
-                { label: "Active", value: (r) => (r.is_active ? "Yes" : "No") },
+                { label: "Published", value: (r) => (r.is_active ? "Yes" : "No") },
               ])
             }
           >
@@ -340,7 +317,7 @@ export default function CatalogProductsPage() {
           </DashboardCard>
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <DashboardCard title="Active Products">
+          <DashboardCard title="Published Products">
             <Stack direction="row" justifyContent="space-between" alignItems="center">
               <Typography variant="h3" fontWeight={700} color="success.main">{summary?.active_products ?? 0}</Typography>
               <IconPackages size={30} color="#13DEB9" />
@@ -389,6 +366,13 @@ export default function CatalogProductsPage() {
                 <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>
               ))}
             </TextField>
+            <TextField select size="small" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} sx={{ minWidth: 165 }} SelectProps={{ displayEmpty: true }}>
+              <MenuItem value="">All Types</MenuItem>
+              <MenuItem value="direct">Direct Purchase</MenuItem>
+              <MenuItem value="quotation">Request Quotation</MenuItem>
+              <MenuItem value="stocked">Stocked</MenuItem>
+              <MenuItem value="made_to_order">Made-to-Order</MenuItem>
+            </TextField>
             <TextField
               size="small"
               placeholder="Search SKU or name..."
@@ -411,7 +395,7 @@ export default function CatalogProductsPage() {
                   <TableCell sx={{ fontWeight: 700 }}>Category / Brand</TableCell>
                   <TableCell sx={{ fontWeight: 700 }} align="right">Price (₹)</TableCell>
                   <TableCell sx={{ fontWeight: 700 }} align="right">Stock</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Active</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Published</TableCell>
                   {canManage && <TableCell sx={{ fontWeight: 700 }} align="right">Actions</TableCell>}
                 </TableRow>
               </TableHead>
@@ -425,7 +409,7 @@ export default function CatalogProductsPage() {
                 ) : (
                   filtered.map((p) => (
                     <TableRow key={p.id} hover>
-                      <TableCell><Typography variant="subtitle2" fontWeight={700}>{p.sku}</Typography></TableCell>
+                      <TableCell><Typography variant="subtitle2" fontWeight={700}>{p.sku}</Typography><Typography variant="caption" color="text.secondary">{p.product_code}</Typography></TableCell>
                       <TableCell>
                         <Stack direction="row" spacing={1.5} alignItems="center">
                           <Avatar
@@ -489,85 +473,21 @@ export default function CatalogProductsPage() {
         )}
       </DashboardCard>
 
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm">
-        <form onSubmit={handleSave}>
-          <DialogTitle>{editing ? `Edit ${editing.sku}` : "Add New Product"}</DialogTitle>
-          <DialogContent>
-            <Stack spacing={2} mt={1}>
-              {saveError && <Alert severity="error">{saveError}</Alert>}
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                <TextField label="SKU" required fullWidth size="small" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
-                <TextField label="Product Name" required fullWidth size="small" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
-              </Stack>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                <TextField select label="Category" required fullWidth size="small" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
-                  {categories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
-                </TextField>
-                <TextField select label="Brand" required fullWidth size="small" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })}>
-                  {brands.map((b) => <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>)}
-                </TextField>
-              </Stack>
-              <VariantFields form={form} setForm={setForm} onError={setSaveError} />
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                <TextField label="Selling Price (₹)" type="number" required fullWidth size="small" inputProps={{ min: 1, step: "0.01" }} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
-                <TextField label="MRP (₹, optional)" type="number" fullWidth size="small" inputProps={{ min: 0, step: "0.01" }} value={form.original_price} onChange={(e) => setForm({ ...form, original_price: e.target.value })} />
-              </Stack>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
-                <TextField label="Stock Quantity" type="number" required fullWidth size="small" inputProps={{ min: 0 }} value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
-                <TextField label="Reorder Level" type="number" required fullWidth size="small" inputProps={{ min: 0 }} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
-                <TextField label="Unit" fullWidth size="small" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
-              </Stack>
-              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }}>
-                <TextField
-                  label="Image URL (e.g. /products/image.png)"
-                  fullWidth
-                  size="small"
-                  value={form.image_url}
-                  onChange={(e) => setForm({ ...form, image_url: e.target.value })}
-                />
-                <Button
-                  component="label"
-                  variant="outlined"
-                  startIcon={<IconUpload size={16} />}
-                  disabled={uploadingImage}
-                  sx={{ whiteSpace: "nowrap", textTransform: "none", fontWeight: 600 }}
-                >
-                  {uploadingImage ? "Uploading..." : "Upload Image"}
-                  <input
-                    type="file"
-                    hidden
-                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
-                    onChange={handleImageUpload}
-                  />
-                </Button>
-                {form.image_url && (
-                  <Avatar
-                    variant="rounded"
-                    src={form.image_url}
-                    alt="Preview"
-                    sx={{ width: 42, height: 42, border: "1px solid #E5EAEF", flexShrink: 0 }}
-                  />
-                )}
-              </Stack>
-              <TextField label="Description" multiline rows={2} fullWidth size="small" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
-              <TextField
-                label="Technical Specifications (one per line, Key: Value)"
-                placeholder={"Current Rating: 20A\nPoles: 2P\nCurve: C-Curve\nBreaking Capacity: 10kA"}
-                multiline
-                rows={4}
-                fullWidth
-                size="small"
-                value={form.specsText}
-                onChange={(e) => setForm({ ...form, specsText: e.target.value })}
-              />
-            </Stack>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button onClick={() => setDialogOpen(false)} disabled={saving}>Cancel</Button>
-            <Button type="submit" variant="contained" disabled={saving}>{saving ? "Saving..." : editing ? "Save Changes" : "Create Product"}</Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      <ProductFormDialog
+        open={dialogOpen}
+        editing={editing}
+        form={form}
+        setForm={setForm}
+        categories={categories}
+        brands={brands}
+        saving={saving}
+        error={saveError}
+        onError={setSaveError}
+        uploadingImage={uploadingImage}
+        onImageUpload={handleImageUpload}
+        onClose={() => setDialogOpen(false)}
+        onSubmit={handleSave}
+      />
 
       <Dialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} fullWidth maxWidth="xs">
         <DialogTitle>Delete product?</DialogTitle>

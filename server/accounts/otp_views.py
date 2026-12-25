@@ -14,10 +14,6 @@ from rest_framework_simplejwt.tokens import RefreshToken
 from rbac.audit import log_audit_event
 from rbac.models import AuditLog, Role
 
-def create_frappe_user(*args, **kwargs):
-    return None, None
-
-
 def notify_superadmins_role_change(*args, **kwargs):
     return None
 from .models import EmailOTP, InAppNotification, User
@@ -143,7 +139,7 @@ class SendOTPView(APIView):
         _, sent, error_detail = generate_and_send_otp(email, purpose)
         if not sent:
             return Response(
-                {"error": error_detail or "Failed to send OTP email via Frappe."},
+                {"error": error_detail or "Failed to send OTP email."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
         return Response({"status": "ok", "message": f"OTP sent to {email}."})
@@ -217,13 +213,6 @@ class RegisterWithOTPView(APIView):
         otp_obj.is_used = True
         otp_obj.save(update_fields=["is_used"])
 
-        create_frappe_user(
-            email=user.email,
-            full_name=user.full_name,
-            username=user.username,
-            phone=user.phone,
-            enabled=user.is_active,
-        )
 
         log_audit_event(
             actor=user,
@@ -384,12 +373,6 @@ class AssignStaffWithOTPView(APIView):
                 full_name=full_name,
                 phone=serializer.validated_data["phone"].strip(),
                 role=target_role,
-            )
-            create_frappe_user(
-                email=target_user.email,
-                full_name=target_user.full_name,
-                phone=target_user.phone,
-                enabled=target_user.is_active,
             )
             log_audit_event(
                 actor=request.user,

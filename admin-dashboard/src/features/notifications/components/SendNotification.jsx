@@ -9,7 +9,7 @@ import {
 import { IconSend } from "@tabler/icons-react";
 import { useState } from "react";
 import { getApiErrorMessage } from "@/shared/api/client";
-import { sendFrappeEmailApi } from "@/features/frappe/api/frappe.api";
+import { sendEmailApi } from "@/features/workspace-tools/api/workspaceTools.api";
 import DashboardCard from "@/shared/components/DashboardCard";
 
 export default function SendNotification() {
@@ -26,7 +26,7 @@ export default function SendNotification() {
     setSubmitting(true);
     setFeedback({ type: "", text: "" });
     try {
-      const result = await sendFrappeEmailApi(form);
+      const result = await sendEmailApi(form);
       setFeedback({
         type: "success",
         text: result.message || "Email queued successfully.",

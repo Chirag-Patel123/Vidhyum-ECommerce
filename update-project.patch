@@ -1,0 +1,1523 @@
+diff --git a/admin-dashboard/src/app/router/AppRouter.jsx b/admin-dashboard/src/app/router/AppRouter.jsx
+index d0766d8..65a179a 100644
+--- a/admin-dashboard/src/app/router/AppRouter.jsx
++++ b/admin-dashboard/src/app/router/AppRouter.jsx
+@@ -15,7 +15,7 @@ import ProfilePage from "@/features/profile/pages/ProfilePage";
+ const UsersPage = lazy(() => import("@/features/users/pages/UsersPage"));
+ const RolesPage = lazy(() => import("@/features/roles/pages/RolesPage"));
+ const AuditLogsPage = lazy(() => import("@/features/audit/pages/AuditLogsPage"));
+-const CalendarPage = lazy(() => import("@/features/frappe/pages/CalendarPage"));
++const CalendarPage = lazy(() => import("@/features/workspace-tools/pages/CalendarPage"));
+ const InventoryPage = lazy(() => import("@/features/workspaces/pages/InventoryPage"));
+ const UnifiedSkusPage = lazy(() => import("@/features/workspaces/pages/UnifiedSkusPage"));
+ const MaterialsPage = lazy(() => import("@/features/workspaces/pages/MaterialsPage"));
+diff --git a/admin-dashboard/src/features/catalog/api/catalog.api.js b/admin-dashboard/src/features/catalog/api/catalog.api.js
+index 9a31412..e639f0f 100644
+--- a/admin-dashboard/src/features/catalog/api/catalog.api.js
++++ b/admin-dashboard/src/features/catalog/api/catalog.api.js
+@@ -52,10 +52,6 @@ export const catalogApi = {
+     const { data } = await apiClient.post(`/catalog/products/${id}/toggle-active/`);
+     return data;
+   },
+-  async syncFrappe() {
+-    const { data } = await apiClient.post("/catalog/products/sync-frappe/");
+-    return data;
+-  },
+   async uploadImage(file) {
+     const formData = new FormData();
+     formData.append("file", file);
+diff --git a/admin-dashboard/src/features/catalog/pages/CatalogProductsPage.jsx b/admin-dashboard/src/features/catalog/pages/CatalogProductsPage.jsx
+index 551f32e..0069879 100644
+--- a/admin-dashboard/src/features/catalog/pages/CatalogProductsPage.jsx
++++ b/admin-dashboard/src/features/catalog/pages/CatalogProductsPage.jsx
+@@ -67,7 +67,6 @@ export default function CatalogProductsPage() {
+   const [form, setForm] = useState(EMPTY_FORM);
+   const [saving, setSaving] = useState(false);
+   const [uploadingImage, setUploadingImage] = useState(false);
+-  const [syncingFrappe, setSyncingFrappe] = useState(false);
+   const [saveError, setSaveError] = useState("");
+   const [deleteTarget, setDeleteTarget] = useState(null);
+   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
+@@ -243,23 +242,6 @@ export default function CatalogProductsPage() {
+     }
+   };
+ 
+-  const handleSyncFrappe = async () => {
+-    setSyncingFrappe(true);
+-    try {
+-      const res = await catalogApi.syncFrappe();
+-      const failedCnt = res?.failed?.length || 0;
+-      setToast({
+-        open: true,
+-        message: `Synced locally: ${res.created} created, ${res.updated} updated${failedCnt ? `, ${failedCnt} failed` : ""}.`,
+-        severity: failedCnt ? "warning" : "success",
+-      });
+-    } catch (err) {
+-      setToast({ open: true, message: getApiErrorMessage(err, "Frappe sync failed."), severity: "error" });
+-    } finally {
+-      setSyncingFrappe(false);
+-    }
+-  };
+-
+   return (
+     <Box>
+       <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={2} mb={3}>
+@@ -278,10 +260,10 @@ export default function CatalogProductsPage() {
+               color="secondary"
+               size="small"
+               startIcon={<IconRefresh size={16} />}
+-              onClick={handleSyncFrappe}
+-              disabled={syncingFrappe}
++              onClick={loadAll}
++              disabled={loading}
+             >
+-              {syncingFrappe ? "Syncing..." : "Refresh"}
++              Refresh
+             </Button>
+           )}
+           <Button
+diff --git a/admin-dashboard/src/features/dashboard/pages/DashboardPage.jsx b/admin-dashboard/src/features/dashboard/pages/DashboardPage.jsx
+index aa2e3ff..028bb29 100644
+--- a/admin-dashboard/src/features/dashboard/pages/DashboardPage.jsx
++++ b/admin-dashboard/src/features/dashboard/pages/DashboardPage.jsx
+@@ -35,11 +35,11 @@ import { Link } from "react-router-dom";
+ import { getApiErrorMessage } from "@/shared/api/client";
+ import { getDashboardStatsApi } from "@/features/dashboard/api/dashboard.api";
+ import SalesDashboardSection from "@/features/dashboard/components/SalesDashboardSection";
+-import CreateIssueModal from "@/features/frappe/components/CreateIssueModal";
++import CreateIssueModal from "@/features/workspace-tools/components/CreateIssueModal";
+ import DashboardCard from "@/shared/components/DashboardCard";
+-import FileUploader from "@/features/frappe/components/FileUploader";
+-import FrappeIssuesDashboard from "@/features/frappe/components/FrappeIssuesDashboard";
+-import FrappeTodosDashboard from "@/features/frappe/components/FrappeTodosDashboard";
++import FileUploader from "@/features/workspace-tools/components/FileUploader";
++import IssuesDashboard from "@/features/workspace-tools/components/IssuesDashboard";
++import TodosDashboard from "@/features/workspace-tools/components/TodosDashboard";
+ import SendNotification from "@/features/notifications/components/SendNotification";
+ import { useAuth } from "@/features/auth/context/AuthContext";
+ import { getRoleChipStyle } from "@/shared/rbac/rbacHelpers";
+@@ -655,7 +655,7 @@ export default function DashboardPage() {
+           </>
+         )}
+         <Grid size={{ xs: 12, lg: 6 }}>
+-          <FrappeIssuesDashboard
++          <IssuesDashboard
+             refreshTrigger={issuesRefreshTrigger}
+             headerAction={
+               <Button
+@@ -670,7 +670,7 @@ export default function DashboardPage() {
+           />
+         </Grid>
+         <Grid size={{ xs: 12, lg: 6 }}>
+-          <FrappeTodosDashboard />
++          <TodosDashboard />
+         </Grid>
+         {["admin", "superadmin"].includes(user?.role?.slug) ? (
+           <>
+diff --git a/admin-dashboard/src/features/frappe/api/frappe.api.js b/admin-dashboard/src/features/frappe/api/frappe.api.js
+deleted file mode 100644
+index dea541f..0000000
+--- a/admin-dashboard/src/features/frappe/api/frappe.api.js
++++ /dev/null
+@@ -1,85 +0,0 @@
+-import apiClient from "@/shared/api/client";
+-
+-export async function getFrappeIssuesApi(status = "Open") {
+-  const { data } = await apiClient.get("/frappe/issues/", {
+-    params: { status },
+-  });
+-  return data.issues || [];
+-}
+-
+-export async function createFrappeIssueApi(payload) {
+-  const { data } = await apiClient.post("/frappe/issues/create/", payload);
+-  return data.issue;
+-}
+-
+-export async function getFrappeTodosApi(status = "Open") {
+-  const { data } = await apiClient.get("/frappe/todos/", {
+-    params: { status },
+-  });
+-  return data.todos || [];
+-}
+-
+-export async function createFrappeTodoApi(payload) {
+-  const { data } = await apiClient.post("/frappe/todos/create/", payload);
+-  return data.todo;
+-}
+-
+-export async function sendFrappeEmailApi(payload) {
+-  const { data } = await apiClient.post("/frappe/send-email/", payload);
+-  return data;
+-}
+-
+-export async function uploadFrappeFileApi(file, onProgress) {
+-  const formData = new FormData();
+-  formData.append("file", file);
+-
+-  const { data } = await apiClient.post("/frappe/upload-file/", formData, {
+-    headers: { "Content-Type": "multipart/form-data" },
+-    onUploadProgress: (progressEvent) => {
+-      if (onProgress && progressEvent.total) {
+-        const percentCompleted = Math.round(
+-          (progressEvent.loaded * 100) / progressEvent.total
+-        );
+-        onProgress(percentCompleted);
+-      }
+-    },
+-  });
+-  return data;
+-}
+-
+-export async function pullFrappeProfileApi() {
+-  const { data } = await apiClient.get("/frappe/profile/");
+-  return data;
+-}
+-
+-export async function syncFrappeProfileApi(payload) {
+-  const { data } = await apiClient.patch("/frappe/profile/", payload);
+-  return data;
+-}
+-
+-export async function getFrappeEventsApi() {
+-  const { data } = await apiClient.get("/frappe/events/");
+-  return data.events || [];
+-}
+-
+-export async function createFrappeEventApi(payload) {
+-  const { data } = await apiClient.post("/frappe/events/create/", payload);
+-  return data.event;
+-}
+-
+-export async function updateFrappeEventApi(eventName, payload) {
+-  const { data } = await apiClient.patch(
+-    `/frappe/events/${encodeURIComponent(eventName)}/`,
+-    payload
+-  );
+-  return data.event;
+-}
+-
+-export async function deleteFrappeEventApi(eventName) {
+-  await apiClient.delete(`/frappe/events/${encodeURIComponent(eventName)}/`);
+-}
+-
+-export async function syncGoogleCalendarApi() {
+-  const { data } = await apiClient.post("/frappe/calendar/sync-google/");
+-  return data;
+-}
+diff --git a/admin-dashboard/src/features/notifications/components/SendNotification.jsx b/admin-dashboard/src/features/notifications/components/SendNotification.jsx
+index 4b66804..508cc23 100644
+--- a/admin-dashboard/src/features/notifications/components/SendNotification.jsx
++++ b/admin-dashboard/src/features/notifications/components/SendNotification.jsx
+@@ -9,7 +9,7 @@ import {
+ import { IconSend } from "@tabler/icons-react";
+ import { useState } from "react";
+ import { getApiErrorMessage } from "@/shared/api/client";
+-import { sendFrappeEmailApi } from "@/features/frappe/api/frappe.api";
++import { sendEmailApi } from "@/features/workspace-tools/api/workspaceTools.api";
+ import DashboardCard from "@/shared/components/DashboardCard";
+ 
+ export default function SendNotification() {
+@@ -26,7 +26,7 @@ export default function SendNotification() {
+     setSubmitting(true);
+     setFeedback({ type: "", text: "" });
+     try {
+-      const result = await sendFrappeEmailApi(form);
++      const result = await sendEmailApi(form);
+       setFeedback({
+         type: "success",
+         text: result.message || "Email queued successfully.",
+diff --git a/admin-dashboard/src/features/profile/pages/ProfilePage.jsx b/admin-dashboard/src/features/profile/pages/ProfilePage.jsx
+index fded965..2f3863b 100644
+--- a/admin-dashboard/src/features/profile/pages/ProfilePage.jsx
++++ b/admin-dashboard/src/features/profile/pages/ProfilePage.jsx
+@@ -21,7 +21,7 @@ import { IconLock, IconRefresh, IconShieldCheck, IconUserEdit } from "@tabler/ic
+ import { useEffect, useState } from "react";
+ import { changePasswordApi, updateMeApi } from "@/features/auth/api/auth.api";
+ import { getApiErrorMessage } from "@/shared/api/client";
+-import { pullFrappeProfileApi, syncFrappeProfileApi } from "@/features/frappe/api/frappe.api";
++import { pullProfileApi, syncProfileApi } from "@/features/workspace-tools/api/workspaceTools.api";
+ import { sessionsApi } from "@/features/users/api/sessions.api";
+ import DashboardCard from "@/shared/components/DashboardCard";
+ import { useAuth } from "@/features/auth/context/AuthContext";
+@@ -77,7 +77,7 @@ export default function ProfilePage() {
+ 
+   useEffect(() => {
+     let active = true;
+-    pullFrappeProfileApi()
++    pullProfileApi()
+       .then((res) => {
+         if (active && res?.updated) {
+           refreshProfile();
+@@ -91,11 +91,11 @@ export default function ProfilePage() {
+     };
+   }, [refreshProfile]);
+ 
+-  const handlePullFromFrappe = async () => {
++  const handlePullProfile = async () => {
+     setProfileSyncing(true);
+     setProfileFeedback({ type: "", message: "" });
+     try {
+-      const res = await pullFrappeProfileApi();
++      const res = await pullProfileApi();
+       await refreshProfile();
+       setProfileFeedback({
+         type: "success",
+@@ -156,7 +156,7 @@ export default function ProfilePage() {
+       const lastName = parts.length > 1 ? parts[parts.length - 1] : "";
+ 
+       try {
+-        await syncFrappeProfileApi({
++        await syncProfileApi({
+           first_name: firstName,
+           middle_name: middleName,
+           last_name: lastName,
+@@ -169,11 +169,11 @@ export default function ProfilePage() {
+           type: "success",
+           message: "Profile updated and stored locally.",
+         });
+-      } catch (frappeErr) {
++      } catch (syncErr) {
+         setProfileFeedback({
+           type: "warning",
+-          message: `Profile saved locally, but Frappe sync failed: ${getApiErrorMessage(
+-            frappeErr,
++          message: `Profile saved locally, but sync failed: ${getApiErrorMessage(
++            syncErr,
+             "User not found locally."
+           )}`,
+         });
+diff --git a/admin-dashboard/src/features/quotes/pages/QuotesPage.jsx b/admin-dashboard/src/features/quotes/pages/QuotesPage.jsx
+index 1d22273..3adabac 100644
+--- a/admin-dashboard/src/features/quotes/pages/QuotesPage.jsx
++++ b/admin-dashboard/src/features/quotes/pages/QuotesPage.jsx
+@@ -20,7 +20,7 @@ import {
+   TextField,
+   Typography,
+ } from "@mui/material";
+-import { IconCheck, IconCloudUpload, IconEdit, IconRefresh, IconX } from "@tabler/icons-react";
++import { IconCheck, IconEdit, IconRefresh, IconX } from "@tabler/icons-react";
+ import { useCallback, useEffect, useState } from "react";
+ import apiClient, { getApiErrorMessage } from "@/shared/api/client";
+ import DashboardCard from "@/shared/components/DashboardCard";
+@@ -47,7 +47,6 @@ export default function QuotesPage() {
+   const [statusFilter, setStatusFilter] = useState("");
+   const [loading, setLoading] = useState(true);
+   const [error, setError] = useState("");
+-  const [syncingId, setSyncingId] = useState(null);
+   const [editing, setEditing] = useState(null);
+   const [editStatus, setEditStatus] = useState("new");
+   const [editNotes, setEditNotes] = useState("");
+@@ -105,18 +104,6 @@ export default function QuotesPage() {
+     }
+   };
+ 
+-  const handleSyncFrappe = async (q) => {
+-    setSyncingId(q.id);
+-    try {
+-      await apiClient.post(`/admin/quotes/${q.id}`, {}, { baseURL: "/api" });
+-      setToast({ open: true, message: `RFQ #${q.id} synced locally RFQ.`, severity: "success" });
+-    } catch (err) {
+-      setToast({ open: true, message: getApiErrorMessage(err, "Frappe sync failed."), severity: "error" });
+-    } finally {
+-      setSyncingId(null);
+-    }
+-  };
+-
+   const openDecision = (quote, decision) => {
+     setDecisionModal({ quote, decision });
+     setDecisionReason("");
+@@ -243,16 +230,6 @@ export default function QuotesPage() {
+                           <Button size="small" variant="outlined" startIcon={<IconEdit size={14} />} onClick={() => openEdit(q)}>
+                             Update
+                           </Button>
+-                          <Button
+-                            size="small"
+-                            variant="outlined"
+-                            color="secondary"
+-                            startIcon={<IconCloudUpload size={14} />}
+-                            disabled={syncingId === q.id}
+-                            onClick={() => handleSyncFrappe(q)}
+-                          >
+-                            Frappe
+-                          </Button>
+                         </Stack>
+                       </TableCell>
+                     </TableRow>
+@@ -301,7 +278,7 @@ export default function QuotesPage() {
+           <Stack spacing={2} mt={1}>
+             <Typography variant="body2" color="text.secondary">
+               {decisionModal?.decision === "approve"
+-                ? "Approving this quote will mark it as Quote Sent and add it to the Frappe Calendar on the required delivery date (or today if none)."
++                ? "Approving this quote will mark it as Quote Sent."
+                 : "Please enter the reason for rejecting this quote request."}
+             </Typography>
+             <TextField
+diff --git a/admin-dashboard/src/features/users/pages/UsersPage.jsx b/admin-dashboard/src/features/users/pages/UsersPage.jsx
+index 5ebc866..e50d368 100644
+--- a/admin-dashboard/src/features/users/pages/UsersPage.jsx
++++ b/admin-dashboard/src/features/users/pages/UsersPage.jsx
+@@ -256,8 +256,8 @@ export default function UsersPage() {
+         fetchUsers();
+       }
+     };
+-    window.addEventListener("frappe:sync", onSync);
+-    return () => window.removeEventListener("frappe:sync", onSync);
++    window.addEventListener("data:sync", onSync);
++    return () => window.removeEventListener("data:sync", onSync);
+   }, [fetchUsers]);
+ 
+   const handleToggleStatus = async (targetUser) => {
+diff --git a/admin-dashboard/src/features/workspace-tools/api/workspaceTools.api.js b/admin-dashboard/src/features/workspace-tools/api/workspaceTools.api.js
+new file mode 100644
+index 0000000..ea8fda3
+--- /dev/null
++++ b/admin-dashboard/src/features/workspace-tools/api/workspaceTools.api.js
+@@ -0,0 +1,85 @@
++import apiClient from "@/shared/api/client";
++
++export async function getIssuesApi(status = "Open") {
++  const { data } = await apiClient.get("/workspace/issues/", {
++    params: { status },
++  });
++  return data.issues || [];
++}
++
++export async function createIssueApi(payload) {
++  const { data } = await apiClient.post("/workspace/issues/create/", payload);
++  return data.issue;
++}
++
++export async function getTodosApi(status = "Open") {
++  const { data } = await apiClient.get("/workspace/todos/", {
++    params: { status },
++  });
++  return data.todos || [];
++}
++
++export async function createTodoApi(payload) {
++  const { data } = await apiClient.post("/workspace/todos/create/", payload);
++  return data.todo;
++}
++
++export async function sendEmailApi(payload) {
++  const { data } = await apiClient.post("/workspace/send-email/", payload);
++  return data;
++}
++
++export async function uploadFileApi(file, onProgress) {
++  const formData = new FormData();
++  formData.append("file", file);
++
++  const { data } = await apiClient.post("/workspace/upload-file/", formData, {
++    headers: { "Content-Type": "multipart/form-data" },
++    onUploadProgress: (progressEvent) => {
++      if (onProgress && progressEvent.total) {
++        const percentCompleted = Math.round(
++          (progressEvent.loaded * 100) / progressEvent.total
++        );
++        onProgress(percentCompleted);
++      }
++    },
++  });
++  return data;
++}
++
++export async function pullProfileApi() {
++  const { data } = await apiClient.get("/workspace/profile/");
++  return data;
++}
++
++export async function syncProfileApi(payload) {
++  const { data } = await apiClient.patch("/workspace/profile/", payload);
++  return data;
++}
++
++export async function getEventsApi() {
++  const { data } = await apiClient.get("/workspace/events/");
++  return data.events || [];
++}
++
++export async function createEventApi(payload) {
++  const { data } = await apiClient.post("/workspace/events/create/", payload);
++  return data.event;
++}
++
++export async function updateEventApi(eventName, payload) {
++  const { data } = await apiClient.patch(
++    `/workspace/events/${encodeURIComponent(eventName)}/`,
++    payload
++  );
++  return data.event;
++}
++
++export async function deleteEventApi(eventName) {
++  await apiClient.delete(`/workspace/events/${encodeURIComponent(eventName)}/`);
++}
++
++export async function syncGoogleCalendarApi() {
++  const { data } = await apiClient.post("/workspace/calendar/sync-google/");
++  return data;
++}
+diff --git a/admin-dashboard/src/features/frappe/components/FrappeCalendarDashboard.jsx b/admin-dashboard/src/features/workspace-tools/components/CalendarDashboard.jsx
+similarity index 91%
+rename from admin-dashboard/src/features/frappe/components/FrappeCalendarDashboard.jsx
+rename to admin-dashboard/src/features/workspace-tools/components/CalendarDashboard.jsx
+index dd3f7ba..60d79ea 100644
+--- a/admin-dashboard/src/features/frappe/components/FrappeCalendarDashboard.jsx
++++ b/admin-dashboard/src/features/workspace-tools/components/CalendarDashboard.jsx
+@@ -21,7 +21,7 @@ import {
+ } from "@tabler/icons-react";
+ import { useCallback, useEffect, useState } from "react";
+ import { getApiErrorMessage } from "@/shared/api/client";
+-import { deleteFrappeEventApi, getFrappeEventsApi } from "@/features/frappe/api/frappe.api";
++import { deleteEventApi, getEventsApi } from "@/features/workspace-tools/api/workspaceTools.api";
+ import { useAuth } from "@/features/auth/context/AuthContext";
+ import CreateEventModal from "./CreateEventModal";
+ import DashboardCard from "@/shared/components/DashboardCard";
+@@ -36,7 +36,7 @@ function formatEventDate(value) {
+   });
+ }
+ 
+-export default function FrappeCalendarDashboard() {
++export default function CalendarDashboard() {
+   const { user } = useAuth();
+   const canManageEvents = Boolean(user?.role?.slug && user.role.slug !== "buyer");
+ 
+@@ -51,10 +51,10 @@ export default function FrappeCalendarDashboard() {
+     setLoading(true);
+     setError("");
+     try {
+-      const data = await getFrappeEventsApi();
++      const data = await getEventsApi();
+       setEvents(data);
+     } catch (err) {
+-      setError(getApiErrorMessage(err, "Failed to load Frappe calendar events."));
++      setError(getApiErrorMessage(err, "Failed to load calendar events."));
+     } finally {
+       setLoading(false);
+     }
+@@ -79,7 +79,7 @@ export default function FrappeCalendarDashboard() {
+     setDeletingName(ev.name);
+     setError("");
+     try {
+-      await deleteFrappeEventApi(ev.name);
++      await deleteEventApi(ev.name);
+       await loadEvents();
+     } catch (err) {
+       setError(getApiErrorMessage(err, "Failed to delete calendar event."));
+diff --git a/admin-dashboard/src/features/frappe/components/CreateEventModal.jsx b/admin-dashboard/src/features/workspace-tools/components/CreateEventModal.jsx
+similarity index 93%
+rename from admin-dashboard/src/features/frappe/components/CreateEventModal.jsx
+rename to admin-dashboard/src/features/workspace-tools/components/CreateEventModal.jsx
+index 3195b0d..4610d24 100644
+--- a/admin-dashboard/src/features/frappe/components/CreateEventModal.jsx
++++ b/admin-dashboard/src/features/workspace-tools/components/CreateEventModal.jsx
+@@ -14,7 +14,7 @@ import {
+ } from "@mui/material";
+ import { useEffect, useState } from "react";
+ import { getApiErrorMessage } from "@/shared/api/client";
+-import { createFrappeEventApi, updateFrappeEventApi } from "@/features/frappe/api/frappe.api";
++import { createEventApi, updateEventApi } from "@/features/workspace-tools/api/workspaceTools.api";
+ 
+ const INITIAL_FORM = {
+   subject: "",
+@@ -90,8 +90,8 @@ export default function CreateEventModal({ open, onClose, onCreated, event = nul
+         sync_with_google_calendar: form.sync_with_google_calendar,
+       };
+       const saved = isEdit
+-        ? await updateFrappeEventApi(event.name, payload)
+-        : await createFrappeEventApi(payload);
++        ? await updateEventApi(event.name, payload)
++        : await createEventApi(payload);
+       setForm(INITIAL_FORM);
+       onCreated?.(saved);
+       onClose();
+diff --git a/admin-dashboard/src/features/frappe/components/CreateIssueModal.jsx b/admin-dashboard/src/features/workspace-tools/components/CreateIssueModal.jsx
+similarity index 92%
+rename from admin-dashboard/src/features/frappe/components/CreateIssueModal.jsx
+rename to admin-dashboard/src/features/workspace-tools/components/CreateIssueModal.jsx
+index a3eada5..29e12ad 100644
+--- a/admin-dashboard/src/features/frappe/components/CreateIssueModal.jsx
++++ b/admin-dashboard/src/features/workspace-tools/components/CreateIssueModal.jsx
+@@ -12,7 +12,7 @@ import {
+ } from "@mui/material";
+ import { useState } from "react";
+ import { getApiErrorMessage } from "@/shared/api/client";
+-import { createFrappeIssueApi } from "@/features/frappe/api/frappe.api";
++import { createIssueApi } from "@/features/workspace-tools/api/workspaceTools.api";
+ 
+ const INITIAL_FORM = {
+   subject: "",
+@@ -41,7 +41,7 @@ export default function CreateIssueModal({ open, onClose, onCreated }) {
+     setSubmitting(true);
+     setError("");
+     try {
+-      const issue = await createFrappeIssueApi(form);
++      const issue = await createIssueApi(form);
+       setForm(INITIAL_FORM);
+       onCreated?.(issue);
+       onClose();
+diff --git a/admin-dashboard/src/features/frappe/components/CreateTodoModal.jsx b/admin-dashboard/src/features/workspace-tools/components/CreateTodoModal.jsx
+similarity index 92%
+rename from admin-dashboard/src/features/frappe/components/CreateTodoModal.jsx
+rename to admin-dashboard/src/features/workspace-tools/components/CreateTodoModal.jsx
+index 1ab0233..6edea60 100644
+--- a/admin-dashboard/src/features/frappe/components/CreateTodoModal.jsx
++++ b/admin-dashboard/src/features/workspace-tools/components/CreateTodoModal.jsx
+@@ -12,7 +12,7 @@ import {
+ } from "@mui/material";
+ import { useState } from "react";
+ import { getApiErrorMessage } from "@/shared/api/client";
+-import { createFrappeTodoApi } from "@/features/frappe/api/frappe.api";
++import { createTodoApi } from "@/features/workspace-tools/api/workspaceTools.api";
+ 
+ const INITIAL_FORM = {
+   description: "",
+@@ -46,7 +46,7 @@ export default function CreateTodoModal({ open, onClose, onCreated }) {
+         priority: form.priority,
+         ...(form.date ? { date: form.date } : {}),
+       };
+-      const todo = await createFrappeTodoApi(payload);
++      const todo = await createTodoApi(payload);
+       setForm(INITIAL_FORM);
+       onCreated?.(todo);
+       onClose();
+diff --git a/admin-dashboard/src/features/frappe/components/FileUploader.jsx b/admin-dashboard/src/features/workspace-tools/components/FileUploader.jsx
+similarity index 91%
+rename from admin-dashboard/src/features/frappe/components/FileUploader.jsx
+rename to admin-dashboard/src/features/workspace-tools/components/FileUploader.jsx
+index 186a991..bd163be 100644
+--- a/admin-dashboard/src/features/frappe/components/FileUploader.jsx
++++ b/admin-dashboard/src/features/workspace-tools/components/FileUploader.jsx
+@@ -9,7 +9,7 @@ import {
+ import { IconUpload } from "@tabler/icons-react";
+ import { useState } from "react";
+ import { getApiErrorMessage } from "@/shared/api/client";
+-import { uploadFrappeFileApi } from "@/features/frappe/api/frappe.api";
++import { uploadFileApi } from "@/features/workspace-tools/api/workspaceTools.api";
+ import DashboardCard from "@/shared/components/DashboardCard";
+ 
+ export default function FileUploader() {
+@@ -34,7 +34,7 @@ export default function FileUploader() {
+     setResult(null);
+     setError("");
+     try {
+-      const data = await uploadFrappeFileApi(file, setProgress);
++      const data = await uploadFileApi(file, setProgress);
+       setResult(data);
+       setFile(null);
+     } catch (err) {
+diff --git a/admin-dashboard/src/features/frappe/components/FrappeIssuesDashboard.jsx b/admin-dashboard/src/features/workspace-tools/components/IssuesDashboard.jsx
+similarity index 83%
+rename from admin-dashboard/src/features/frappe/components/FrappeIssuesDashboard.jsx
+rename to admin-dashboard/src/features/workspace-tools/components/IssuesDashboard.jsx
+index 4cde8fa..93aedcf 100644
+--- a/admin-dashboard/src/features/frappe/components/FrappeIssuesDashboard.jsx
++++ b/admin-dashboard/src/features/workspace-tools/components/IssuesDashboard.jsx
+@@ -13,10 +13,10 @@ import {
+ import { IconRefresh } from "@tabler/icons-react";
+ import { useCallback, useEffect, useState } from "react";
+ import { getApiErrorMessage } from "@/shared/api/client";
+-import { getFrappeIssuesApi } from "@/features/frappe/api/frappe.api";
++import { getIssuesApi } from "@/features/workspace-tools/api/workspaceTools.api";
+ import DashboardCard from "@/shared/components/DashboardCard";
+ 
+-export default function FrappeIssuesDashboard({ refreshTrigger = 0, headerAction = null }) {
++export default function IssuesDashboard({ refreshTrigger = 0, headerAction = null }) {
+   const [issues, setIssues] = useState([]);
+   const [loading, setLoading] = useState(true);
+   const [error, setError] = useState("");
+@@ -25,10 +25,10 @@ export default function FrappeIssuesDashboard({ refreshTrigger = 0, headerAction
+     setLoading(true);
+     setError("");
+     try {
+-      const data = await getFrappeIssuesApi("Open");
++      const data = await getIssuesApi("Open");
+       setIssues(data);
+     } catch (err) {
+-      setError(getApiErrorMessage(err, "Failed to load Frappe issues."));
++      setError(getApiErrorMessage(err, "Failed to load issues."));
+     } finally {
+       setLoading(false);
+     }
+@@ -45,8 +45,8 @@ export default function FrappeIssuesDashboard({ refreshTrigger = 0, headerAction
+         loadIssues();
+       }
+     };
+-    window.addEventListener("frappe:sync", onSync);
+-    return () => window.removeEventListener("frappe:sync", onSync);
++    window.addEventListener("data:sync", onSync);
++    return () => window.removeEventListener("data:sync", onSync);
+   }, [loadIssues]);
+ 
+   return (
+diff --git a/admin-dashboard/src/features/frappe/components/FrappeTodosDashboard.jsx b/admin-dashboard/src/features/workspace-tools/components/TodosDashboard.jsx
+similarity index 88%
+rename from admin-dashboard/src/features/frappe/components/FrappeTodosDashboard.jsx
+rename to admin-dashboard/src/features/workspace-tools/components/TodosDashboard.jsx
+index 81c40f2..06ddc34 100644
+--- a/admin-dashboard/src/features/frappe/components/FrappeTodosDashboard.jsx
++++ b/admin-dashboard/src/features/workspace-tools/components/TodosDashboard.jsx
+@@ -14,7 +14,7 @@ import {
+ import { IconPlus, IconRefresh } from "@tabler/icons-react";
+ import { useCallback, useEffect, useState } from "react";
+ import { getApiErrorMessage } from "@/shared/api/client";
+-import { getFrappeTodosApi } from "@/features/frappe/api/frappe.api";
++import { getTodosApi } from "@/features/workspace-tools/api/workspaceTools.api";
+ import CreateTodoModal from "./CreateTodoModal";
+ import DashboardCard from "@/shared/components/DashboardCard";
+ 
+@@ -29,7 +29,7 @@ function stripHtml(text) {
+   return String(text).replace(/<[^>]*>/g, "").trim();
+ }
+ 
+-export default function FrappeTodosDashboard() {
++export default function TodosDashboard() {
+   const [todos, setTodos] = useState([]);
+   const [loading, setLoading] = useState(true);
+   const [error, setError] = useState("");
+@@ -39,7 +39,7 @@ export default function FrappeTodosDashboard() {
+     setLoading(true);
+     setError("");
+     try {
+-      const data = await getFrappeTodosApi("Open");
++      const data = await getTodosApi("Open");
+       setTodos(data);
+     } catch (err) {
+       setError(getApiErrorMessage(err, "Failed to load ToDos."));
+@@ -59,8 +59,8 @@ export default function FrappeTodosDashboard() {
+         loadTodos();
+       }
+     };
+-    window.addEventListener("frappe:sync", onSync);
+-    return () => window.removeEventListener("frappe:sync", onSync);
++    window.addEventListener("data:sync", onSync);
++    return () => window.removeEventListener("data:sync", onSync);
+   }, [loadTodos]);
+ 
+   return (
+diff --git a/admin-dashboard/src/features/frappe/pages/CalendarPage.jsx b/admin-dashboard/src/features/workspace-tools/pages/CalendarPage.jsx
+similarity index 94%
+rename from admin-dashboard/src/features/frappe/pages/CalendarPage.jsx
+rename to admin-dashboard/src/features/workspace-tools/pages/CalendarPage.jsx
+index 2402b72..07b23af 100644
+--- a/admin-dashboard/src/features/frappe/pages/CalendarPage.jsx
++++ b/admin-dashboard/src/features/workspace-tools/pages/CalendarPage.jsx
+@@ -32,17 +32,17 @@ import {
+ import { useCallback, useEffect, useMemo, useState } from "react";
+ import { getApiErrorMessage } from "@/shared/api/client";
+ import {
+-  deleteFrappeEventApi,
+-  getFrappeEventsApi,
++  deleteEventApi,
++  getEventsApi,
+   syncGoogleCalendarApi,
+-} from "@/features/frappe/api/frappe.api";
+-import CreateEventModal from "@/features/frappe/components/CreateEventModal";
++} from "@/features/workspace-tools/api/workspaceTools.api";
++import CreateEventModal from "@/features/workspace-tools/components/CreateEventModal";
+ import DashboardCard from "@/shared/components/DashboardCard";
+ import { useAuth } from "@/features/auth/context/AuthContext";
+ 
+ const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+ 
+-function parseFrappeDate(value) {
++function parseDate(value) {
+   if (!value) return null;
+   const parsed = new Date(String(value).replace(" ", "T"));
+   return Number.isNaN(parsed.getTime()) ? null : parsed;
+@@ -56,7 +56,7 @@ function toDateKey(date) {
+ }
+ 
+ function formatTime(value) {
+-  const parsed = parseFrappeDate(value);
++  const parsed = parseDate(value);
+   if (!parsed) return "";
+   return parsed.toLocaleTimeString(undefined, {
+     hour: "2-digit",
+@@ -65,7 +65,7 @@ function formatTime(value) {
+ }
+ 
+ function formatFullDateTime(value) {
+-  const parsed = parseFrappeDate(value);
++  const parsed = parseDate(value);
+   if (!parsed) return "N/A";
+   return parsed.toLocaleString(undefined, {
+     dateStyle: "medium",
+@@ -104,7 +104,7 @@ export default function CalendarPage() {
+     setLoading(true);
+     setError("");
+     try {
+-      const data = await getFrappeEventsApi();
++      const data = await getEventsApi();
+       setEvents(data);
+     } catch (err) {
+       setError(getApiErrorMessage(err, "Failed to load calendar events."));
+@@ -124,8 +124,8 @@ export default function CalendarPage() {
+         loadEvents();
+       }
+     };
+-    window.addEventListener("frappe:sync", onSync);
+-    return () => window.removeEventListener("frappe:sync", onSync);
++    window.addEventListener("data:sync", onSync);
++    return () => window.removeEventListener("data:sync", onSync);
+   }, [loadEvents]);
+ 
+   const monthDays = useMemo(() => {
+@@ -157,9 +157,9 @@ export default function CalendarPage() {
+   const eventsByDay = useMemo(() => {
+     const map = {};
+     for (const ev of events) {
+-      const start = parseFrappeDate(ev.starts_on);
++      const start = parseDate(ev.starts_on);
+       if (!start) continue;
+-      const end = parseFrappeDate(ev.ends_on) || start;
++      const end = parseDate(ev.ends_on) || start;
+       const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
+       const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
+ 
+@@ -240,7 +240,7 @@ export default function CalendarPage() {
+     setDeleting(true);
+     setError("");
+     try {
+-      await deleteFrappeEventApi(selectedEvent.name);
++      await deleteEventApi(selectedEvent.name);
+       setSelectedEvent(null);
+       await loadEvents();
+     } catch (err) {
+diff --git a/admin-dashboard/src/features/workspaces/pages/InventoryPage.jsx b/admin-dashboard/src/features/workspaces/pages/InventoryPage.jsx
+index e42f415..1975e16 100644
+--- a/admin-dashboard/src/features/workspaces/pages/InventoryPage.jsx
++++ b/admin-dashboard/src/features/workspaces/pages/InventoryPage.jsx
+@@ -64,12 +64,12 @@ export default function InventoryPage() {
+     setLoading(true);
+     setError("");
+     try {
+-      const [frappeRes, stockRes] = await Promise.allSettled([
++      const [itemsRes, stockRes] = await Promise.allSettled([
+         workspacesApi.getInventory(),
+         inventoryApi.listStockLevels(),
+       ]);
+-      if (frappeRes.status === "fulfilled") {
+-        setData(frappeRes.value);
++      if (itemsRes.status === "fulfilled") {
++        setData(itemsRes.value);
+       }
+       if (stockRes.status === "fulfilled") {
+         setStockLevels(stockRes.value?.stock_levels || []);
+@@ -171,7 +171,7 @@ export default function InventoryPage() {
+             Warehouse &amp; Inventory
+           </Typography>
+           <Typography variant="body2" color="text.secondary">
+-            Live warehouses, stock levels, and recent stock movements loaded locally/ERPNext
++            Live warehouses, stock levels, and recent stock movements loaded locally
+           </Typography>
+         </Box>
+         <Stack direction="row" spacing={1}>
+@@ -225,7 +225,7 @@ export default function InventoryPage() {
+       {notices.length > 0 && (
+         <Alert severity="info" sx={{ mb: 2 }}>
+           {notices[0]}
+-          {notices.length > 1 ? ` (+${notices.length - 1} more Frappe permission notice(s))` : ""}
++          {notices.length > 1 ? ` (+${notices.length - 1} more permission notice(s))` : ""}
+         </Alert>
+       )}
+ 
+@@ -317,7 +317,7 @@ export default function InventoryPage() {
+                             </Typography>
+                           </TableCell>
+                           <TableCell align="right">
+-                            <Chip size="small" label="ERPNext" color="primary" variant="outlined" />
++                            <Chip size="small" label="Local" color="primary" variant="outlined" />
+                           </TableCell>
+                         </TableRow>
+                       ))
+diff --git a/admin-dashboard/src/features/workspaces/pages/MaterialsPage.jsx b/admin-dashboard/src/features/workspaces/pages/MaterialsPage.jsx
+index 232dae6..94d44fb 100644
+--- a/admin-dashboard/src/features/workspaces/pages/MaterialsPage.jsx
++++ b/admin-dashboard/src/features/workspaces/pages/MaterialsPage.jsx
+@@ -120,7 +120,7 @@ export default function MaterialsPage() {
+             Materials &amp; Suppliers
+           </Typography>
+           <Typography variant="body2" color="text.secondary">
+-            Raw materials, consumables, supplier directory, and procurement requests locally/ERPNext
++            Raw materials, consumables, supplier directory, and procurement requests locally
+           </Typography>
+         </Box>
+         <Stack direction="row" spacing={1}>
+@@ -189,7 +189,7 @@ export default function MaterialsPage() {
+       {notices.length > 0 && (
+         <Alert severity="info" sx={{ mb: 2 }}>
+           {notices[0]}
+-          {notices.length > 1 ? ` (+${notices.length - 1} more Frappe permission notice(s))` : ""}
++          {notices.length > 1 ? ` (+${notices.length - 1} more permission notice(s))` : ""}
+         </Alert>
+       )}
+ 
+diff --git a/admin-dashboard/src/features/workspaces/pages/SkusPage.jsx b/admin-dashboard/src/features/workspaces/pages/SkusPage.jsx
+index d8bd675..1901884 100644
+--- a/admin-dashboard/src/features/workspaces/pages/SkusPage.jsx
++++ b/admin-dashboard/src/features/workspaces/pages/SkusPage.jsx
+@@ -183,7 +183,7 @@ export default function SkusPage() {
+             SKU Catalog
+           </Typography>
+           <Typography variant="body2" color="text.secondary">
+-            Product SKUs, raw materials, and consumables synced directly locally/ERPNext
++            Product SKUs, raw materials, and consumables stored locally
+           </Typography>
+         </Box>
+         <Stack direction="row" spacing={1}>
+diff --git a/admin-dashboard/src/layouts/full/header/Header.jsx b/admin-dashboard/src/layouts/full/header/Header.jsx
+index 7fc28bf..ba7ed6e 100644
+--- a/admin-dashboard/src/layouts/full/header/Header.jsx
++++ b/admin-dashboard/src/layouts/full/header/Header.jsx
+@@ -89,7 +89,7 @@ export default function Header({ toggleMobileSidebar }) {
+           new Set(items.filter((n) => n.id > lastSeenTopIdRef.current).map((n) => n.category))
+         );
+         if (newCategories.length > 0) {
+-          window.dispatchEvent(new CustomEvent("frappe:sync", { detail: { categories: newCategories } }));
++          window.dispatchEvent(new CustomEvent("data:sync", { detail: { categories: newCategories } }));
+         }
+       }
+       if (topId !== null) {
+diff --git a/server/accounts/email_service.py b/server/accounts/email_service.py
+index 6245a48..109eabb 100644
+--- a/server/accounts/email_service.py
++++ b/server/accounts/email_service.py
+@@ -1,4 +1,4 @@
+-"""Standalone Django email helper (replaces legacy Frappe email calls)."""
++"""Standalone Django email helper."""
+ from __future__ import annotations
+ 
+ import logging
+diff --git a/server/accounts/local_workspace_views.py b/server/accounts/local_workspace_views.py
+index a28762a..68374b8 100644
+--- a/server/accounts/local_workspace_views.py
++++ b/server/accounts/local_workspace_views.py
+@@ -1,4 +1,4 @@
+-"""Standalone local Django views backed by SQLite (zero Frappe/ERPNext calls)."""
++"""Standalone local Django views backed by SQLite."""
+ from __future__ import annotations
+ 
+ import uuid
+diff --git a/server/accounts/otp_views.py b/server/accounts/otp_views.py
+index fc45eef..547ccdf 100644
+--- a/server/accounts/otp_views.py
++++ b/server/accounts/otp_views.py
+@@ -14,10 +14,6 @@ from rest_framework_simplejwt.tokens import RefreshToken
+ from rbac.audit import log_audit_event
+ from rbac.models import AuditLog, Role
+ 
+-def create_frappe_user(*args, **kwargs):
+-    return None, None
+-
+-
+ def notify_superadmins_role_change(*args, **kwargs):
+     return None
+ from .models import EmailOTP, InAppNotification, User
+@@ -143,7 +139,7 @@ class SendOTPView(APIView):
+         _, sent, error_detail = generate_and_send_otp(email, purpose)
+         if not sent:
+             return Response(
+-                {"error": error_detail or "Failed to send OTP email via Frappe."},
++                {"error": error_detail or "Failed to send OTP email."},
+                 status=status.HTTP_502_BAD_GATEWAY,
+             )
+         return Response({"status": "ok", "message": f"OTP sent to {email}."})
+@@ -217,13 +213,6 @@ class RegisterWithOTPView(APIView):
+         otp_obj.is_used = True
+         otp_obj.save(update_fields=["is_used"])
+ 
+-        create_frappe_user(
+-            email=user.email,
+-            full_name=user.full_name,
+-            username=user.username,
+-            phone=user.phone,
+-            enabled=user.is_active,
+-        )
+ 
+         log_audit_event(
+             actor=user,
+@@ -385,12 +374,6 @@ class AssignStaffWithOTPView(APIView):
+                 phone=serializer.validated_data["phone"].strip(),
+                 role=target_role,
+             )
+-            create_frappe_user(
+-                email=target_user.email,
+-                full_name=target_user.full_name,
+-                phone=target_user.phone,
+-                enabled=target_user.is_active,
+-            )
+             log_audit_event(
+                 actor=request.user,
+                 action=AuditLog.ACTION_USER_CREATED,
+diff --git a/server/accounts/urls.py b/server/accounts/urls.py
+index a579e8d..3c685ef 100644
+--- a/server/accounts/urls.py
++++ b/server/accounts/urls.py
+@@ -70,18 +70,18 @@ urlpatterns = [
+     path("notifications/", NotificationListView.as_view(), name="notifications-list"),
+     path("notifications/<int:pk>/read/", NotificationMarkReadView.as_view(), name="notifications-mark-read"),
+     path("notifications/mark-all-read/", NotificationMarkAllReadView.as_view(), name="notifications-mark-all-read"),
+-    # Standalone local endpoints (no Frappe/ERPNext)
+-    path("frappe/issues/", LocalIssuesView.as_view(), name="local-issues"),
+-    path("frappe/issues/create/", LocalCreateIssueView.as_view(), name="local-issue-create"),
+-    path("frappe/todos/", LocalTodosView.as_view(), name="local-todos"),
+-    path("frappe/todos/create/", LocalCreateTodoView.as_view(), name="local-todo-create"),
+-    path("frappe/send-email/", LocalEmailView.as_view(), name="local-send-email"),
+-    path("frappe/upload-file/", LocalFileUploadView.as_view(), name="local-upload-file"),
+-    path("frappe/profile/", LocalProfileView.as_view(), name="local-profile-sync"),
+-    path("frappe/events/", LocalEventsView.as_view(), name="local-events"),
+-    path("frappe/events/create/", LocalCreateEventView.as_view(), name="local-event-create"),
+-    path("frappe/events/<str:event_name>/", LocalEventDetailView.as_view(), name="local-event-detail"),
+-    path("frappe/calendar/sync-google/", LocalCalendarSyncView.as_view(), name="local-calendar-sync-google"),
++    # Standalone local endpoints
++    path("workspace/issues/", LocalIssuesView.as_view(), name="local-issues"),
++    path("workspace/issues/create/", LocalCreateIssueView.as_view(), name="local-issue-create"),
++    path("workspace/todos/", LocalTodosView.as_view(), name="local-todos"),
++    path("workspace/todos/create/", LocalCreateTodoView.as_view(), name="local-todo-create"),
++    path("workspace/send-email/", LocalEmailView.as_view(), name="local-send-email"),
++    path("workspace/upload-file/", LocalFileUploadView.as_view(), name="local-upload-file"),
++    path("workspace/profile/", LocalProfileView.as_view(), name="local-profile-sync"),
++    path("workspace/events/", LocalEventsView.as_view(), name="local-events"),
++    path("workspace/events/create/", LocalCreateEventView.as_view(), name="local-event-create"),
++    path("workspace/events/<str:event_name>/", LocalEventDetailView.as_view(), name="local-event-detail"),
++    path("workspace/calendar/sync-google/", LocalCalendarSyncView.as_view(), name="local-calendar-sync-google"),
+     path("google/connect/", GoogleCalendarConnectView.as_view(), name="google-calendar-connect"),
+     path("google/callback/", GoogleCalendarCallbackView.as_view(), name="google-calendar-callback"),
+     path("workspaces/inventory/", LocalInventoryWorkspaceView.as_view(), name="workspace-inventory"),
+diff --git a/server/accounts/views.py b/server/accounts/views.py
+index 17f90e0..61642a0 100644
+--- a/server/accounts/views.py
++++ b/server/accounts/views.py
+@@ -19,20 +19,10 @@ from rbac.permissions import HasPermission
+ from rbac.serializers import AuditLogSerializer
+ 
+ from .filters import UserFilter
+-def create_frappe_user(*args, **kwargs):
+-    return None, None
+-
+-
+-def delete_or_disable_frappe_user(*args, **kwargs):
+-    return "skipped", None
+-
+-
+ def notify_superadmins_role_change(*args, **kwargs):
+     return None
+ 
+ 
+-def set_frappe_user_enabled(*args, **kwargs):
+-    return True, None
+ from .models import InAppNotification, User
+ from .notifications import create_notification_for_roles
+ from .throttles import LoginRateThrottle
+@@ -89,13 +79,6 @@ class RegisterView(APIView):
+         serializer.is_valid(raise_exception=True)
+         user = serializer.save()
+         user = User.objects.select_related("role").prefetch_related("role__permissions").get(pk=user.pk)
+-        create_frappe_user(
+-            email=user.email,
+-            full_name=user.full_name,
+-            username=user.username,
+-            phone=user.phone,
+-            enabled=user.is_active,
+-        )
+         tokens = _issue_tokens_for_user(user)
+         log_audit_event(
+             actor=user,
+@@ -336,13 +319,6 @@ class UserViewSet(viewsets.ModelViewSet):
+         serializer.is_valid(raise_exception=True)
+         user = serializer.save()
+         user = self.get_queryset().get(pk=user.pk)
+-        _, frappe_error = create_frappe_user(
+-            email=user.email,
+-            full_name=user.full_name,
+-            username=user.username,
+-            phone=user.phone,
+-            enabled=user.is_active,
+-        )
+         log_audit_event(
+             actor=request.user,
+             action=AuditLog.ACTION_USER_CREATED,
+@@ -352,8 +328,6 @@ class UserViewSet(viewsets.ModelViewSet):
+             details={
+                 "role": user.role.slug if user.role else None,
+                 "is_active": user.is_active,
+-                "frappe_sync": "failed" if frappe_error else "created",
+-                **({"frappe_error": frappe_error} if frappe_error else {}),
+             },
+             request=request,
+         )
+@@ -389,7 +363,6 @@ class UserViewSet(viewsets.ModelViewSet):
+             request=request,
+         )
+         if old_is_active != user.is_active:
+-            set_frappe_user_enabled(user.email, user.is_active)
+             log_audit_event(
+                 actor=request.user,
+                 action=AuditLog.ACTION_USER_STATUS_CHANGED,
+@@ -440,7 +413,6 @@ class UserViewSet(viewsets.ModelViewSet):
+         target_email = instance.email
+         target_role = instance.role.slug if instance.role else None
+         instance.delete()
+-        frappe_outcome, frappe_error = delete_or_disable_frappe_user(target_email)
+         log_audit_event(
+             actor=request.user,
+             action=AuditLog.ACTION_USER_DELETED,
+@@ -449,8 +421,6 @@ class UserViewSet(viewsets.ModelViewSet):
+             target_label=target_email,
+             details={
+                 "role": target_role,
+-                "frappe_sync": frappe_outcome,
+-                **({"frappe_error": frappe_error} if frappe_error else {}),
+             },
+             request=request,
+         )
+@@ -468,8 +438,6 @@ class UserViewSet(viewsets.ModelViewSet):
+         new_is_active = serializer.validated_data["is_active"]
+         target_user.is_active = new_is_active
+         target_user.save(update_fields=["is_active", "updated_at"])
+-        if old_is_active != new_is_active:
+-            set_frappe_user_enabled(target_user.email, new_is_active)
+         target_user = self.get_queryset().get(pk=target_user.pk)
+ 
+         log_audit_event(
+diff --git a/server/catalog/migrations/0003_product_code_brand_categories.py b/server/catalog/migrations/0003_product_code_brand_categories.py
+new file mode 100644
+index 0000000..3065fb2
+--- /dev/null
++++ b/server/catalog/migrations/0003_product_code_brand_categories.py
+@@ -0,0 +1,22 @@
++from django.db import migrations, models
++import django.db.models.deletion
++
++
++class Migration(migrations.Migration):
++    dependencies = [("catalog", "0002_attribute_productfamily_attributevalue_and_more")]
++    operations = [
++        migrations.CreateModel(
++            name="ProductCodeSequence",
++            fields=[
++                ("id", models.BigAutoField(auto_created=True, primary_key=True, serialize=False, verbose_name="ID")),
++                ("prefix", models.CharField(max_length=10, unique=True)),
++                ("last_number", models.PositiveIntegerField(default=0)),
++            ],
++        ),
++        migrations.AddField("product", "product_code", models.CharField(blank=True, max_length=40, null=True)),
++        migrations.AlterField("product", "brand", models.ForeignKey(
++            blank=True, null=True, on_delete=django.db.models.deletion.PROTECT,
++            related_name="products", to="catalog.brand")),
++        migrations.AddField("product", "additional_categories", models.ManyToManyField(
++            blank=True, related_name="additional_products", to="catalog.category")),
++    ]
+diff --git a/server/catalog/migrations/0004_fill_product_codes.py b/server/catalog/migrations/0004_fill_product_codes.py
+new file mode 100644
+index 0000000..4406ec8
+--- /dev/null
++++ b/server/catalog/migrations/0004_fill_product_codes.py
+@@ -0,0 +1,17 @@
++from django.db import migrations
++
++
++def fill(apps, schema_editor):
++    Product = apps.get_model("catalog", "Product")
++    Sequence = apps.get_model("catalog", "ProductCodeSequence")
++    number = 0
++    for product in Product.objects.order_by("id"):
++        number += 1
++        product.product_code = f"PCB-{number:04d}"
++        product.save(update_fields=["product_code"])
++    Sequence.objects.update_or_create(prefix="PCB", defaults={"last_number": number})
++
++
++class Migration(migrations.Migration):
++    dependencies = [("catalog", "0003_product_code_brand_categories")]
++    operations = [migrations.RunPython(fill, migrations.RunPython.noop)]
+diff --git a/server/catalog/migrations/0005_product_code_unique.py b/server/catalog/migrations/0005_product_code_unique.py
+new file mode 100644
+index 0000000..d74b784
+--- /dev/null
++++ b/server/catalog/migrations/0005_product_code_unique.py
+@@ -0,0 +1,8 @@
++from django.db import migrations, models
++
++
++class Migration(migrations.Migration):
++    dependencies = [("catalog", "0004_fill_product_codes")]
++    operations = [
++        migrations.AlterField("product", "product_code", models.CharField(blank=True, max_length=40, unique=True)),
++    ]
+diff --git a/server/catalog/urls.py b/server/catalog/urls.py
+index cd952a2..25fcb14 100644
+--- a/server/catalog/urls.py
++++ b/server/catalog/urls.py
+@@ -9,7 +9,6 @@ from .views import (
+     ProductFamilyViewSet,
+     BrandViewSet,
+     CatalogSummaryView,
+-    CatalogSyncFrappeView,
+     CategoryViewSet,
+     ProductImageUploadView,
+     ProductViewSet,
+@@ -27,7 +26,6 @@ router.register("products", ProductViewSet, basename="catalog-product")
+ urlpatterns = [
+     path("summary/", CatalogSummaryView.as_view(), name="catalog-summary"),
+     path("public/products/", PublicCatalogProductsView.as_view(), name="catalog-public-products"),
+-    path("products/sync-frappe/", CatalogSyncFrappeView.as_view(), name="catalog-sync-frappe"),
+     path("upload-image/", ProductImageUploadView.as_view(), name="catalog-upload-image"),
+     path("", include(router.urls)),
+ ]
+\ No newline at end of file
+diff --git a/server/catalog/views/__init__.py b/server/catalog/views/__init__.py
+index 171c6ca..b448d02 100644
+--- a/server/catalog/views/__init__.py
++++ b/server/catalog/views/__init__.py
+@@ -2,4 +2,3 @@ from .reference import CategoryViewSet, BrandViewSet, AttributeViewSet, Attribut
+ from .product import ProductViewSet, CatalogSummaryView
+ from .public import PublicCatalogProductsView
+ from .image_upload import ProductImageUploadView
+-from .frappe_sync import CatalogSyncFrappeView
+diff --git a/server/catalog/views/frappe_sync.py b/server/catalog/views/frappe_sync.py
+deleted file mode 100644
+index 02c09a4..0000000
+--- a/server/catalog/views/frappe_sync.py
++++ /dev/null
+@@ -1,90 +0,0 @@
+-from __future__ import annotations
+-
+-import requests
+-from rest_framework import status
+-from rest_framework.response import Response
+-from rest_framework.views import APIView
+-
+-from rbac.permissions import HasPermission
+-from rbac.audit import log_audit_event
+-from rbac.models import AuditLog
+-
+-from ..models import Product
+-
+-def _get_frappe_config():
+-    return None
+-
+-
+-def _extract_frappe_error(exc):
+-    return str(exc)
+-
+-
+-class CatalogSyncFrappeView(APIView):
+-    """Sync all Django catalog Products into Frappe ERPNext as Item records."""
+-
+-    permission_classes = [HasPermission("sku.manage")]
+-
+-    def post(self, request):
+-        config = _get_frappe_config()
+-        if not config:
+-            return Response(
+-                {"error": "Frappe integration is not configured."},
+-                status=status.HTTP_400_BAD_REQUEST,
+-            )
+-
+-        frappe_url, api_key, api_secret = config
+-        headers = {
+-            "Authorization": f"token {api_key}:{api_secret}",
+-            "Content-Type": "application/json",
+-            "Accept": "application/json",
+-        }
+-
+-        created, updated, failed = 0, 0, []
+-        products = Product.objects.select_related("brand", "category").all()
+-
+-        for p in products:
+-            payload = {
+-                "item_code": p.sku,
+-                "item_name": p.name,
+-                "item_group": "Products",
+-                "stock_uom": p.unit or "Nos",
+-                "is_stock_item": 1,
+-                "standard_rate": float(p.price),
+-                "description": f"{p.brand.name if p.brand else ''} · {p.category.name}" + (f"\n{p.description}" if p.description else ""),
+-            }
+-            try:
+-                chk = requests.get(f"{frappe_url}/api/resource/Item/{p.sku}", headers=headers, timeout=8)
+-                if chk.status_code == 200:
+-                    r = requests.put(
+-                        f"{frappe_url}/api/resource/Item/{p.sku}",
+-                        json={"item_name": p.name, "standard_rate": float(p.price), "description": payload["description"]},
+-                        headers=headers,
+-                        timeout=8,
+-                    )
+-                    r.raise_for_status()
+-                    updated += 1
+-                else:
+-                    r = requests.post(
+-                        f"{frappe_url}/api/resource/Item",
+-                        json=payload,
+-                        headers=headers,
+-                        timeout=8,
+-                    )
+-                    r.raise_for_status()
+-                    created += 1
+-            except requests.RequestException as exc:
+-                failed.append({"sku": p.sku, "error": _extract_frappe_error(exc)})
+-
+-        log_audit_event(
+-            actor=request.user,
+-            action=AuditLog.ACTION_PRODUCT_UPDATED,
+-            target_type="frappe_sync",
+-            target_id="catalog",
+-            target_label="Catalog -> Frappe Items Sync",
+-            details={"created": created, "updated": updated, "failed": len(failed)},
+-            request=request,
+-        )
+-        return Response(
+-            {"created": created, "updated": updated, "failed": failed},
+-            status=status.HTTP_200_OK,
+-        )
+diff --git a/server/orders/logistics.py b/server/orders/logistics.py
+index 830d9c0..1e4f510 100644
+--- a/server/orders/logistics.py
++++ b/server/orders/logistics.py
+@@ -166,22 +166,6 @@ def add_shipment_event(
+                 changed_by=actor,
+                 note=f"{source}: {clean_status}" + (f" ({clean_loc})" if clean_loc else ""),
+             )
+-            if mapped == Order.Status.DELIVERED:
+-                import threading
+-
+-                def _close_in_frappe(order_num: str) -> None:
+-                    try:
+-                        from accounts.frappe_client import update_frappe_sales_order_status
+-
+-                        update_frappe_sales_order_status(order_num, "Closed")
+-                    except Exception:
+-                        pass
+-
+-                threading.Thread(
+-                    target=_close_in_frappe,
+-                    args=(order.order_number,),
+-                    daemon=True,
+-                ).start()
+     return shipment
+ 
+ 
+diff --git a/server/orders/views.py b/server/orders/views.py
+index 6d20822..e58b942 100644
+--- a/server/orders/views.py
++++ b/server/orders/views.py
+@@ -221,28 +221,6 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
+                 message=f"Your order status changed to {new_status.replace('_', ' ').title()}.",
+                 link="/orders",
+             )
+-        frappe_status_map = {
+-            Order.Status.DELIVERED: "Closed",
+-            Order.Status.CANCELLED: "Closed",
+-            Order.Status.PAYMENT_REJECTED: "On Hold",
+-        }
+-        target_frappe_status = frappe_status_map.get(new_status)
+-        if target_frappe_status:
+-            import threading
+-
+-            def _update_frappe_status(order_num: str, target_st: str) -> None:
+-                try:
+-                    from accounts.frappe_client import update_frappe_sales_order_status
+-
+-                    update_frappe_sales_order_status(order_num, target_st)
+-                except Exception:
+-                    pass
+-
+-            threading.Thread(
+-                target=_update_frappe_status,
+-                args=(order.order_number, target_frappe_status),
+-                daemon=True,
+-            ).start()
+         if new_status in {
+             Order.Status.CONFIRMED,
+             Order.Status.PROCESSING,
+@@ -407,28 +385,6 @@ class PaymentVerifyView(APIView):
+                 message=f"Payment for order {order.order_number} (₹{payment.amount}) was {decision}d.",
+                 link="/orders",
+             )
+-        import threading
+-
+-        if decision == "approve":
+-            def _submit_in_frappe(order_num: str) -> None:
+-                try:
+-                    from accounts.frappe_client import submit_frappe_sales_order
+-
+-                    submit_frappe_sales_order(order_num)
+-                except Exception:
+-                    pass
+-
+-            threading.Thread(target=_submit_in_frappe, args=(order.order_number,), daemon=True).start()
+-        else:
+-            def _hold_in_frappe(order_num: str) -> None:
+-                try:
+-                    from accounts.frappe_client import update_frappe_sales_order_status
+-
+-                    update_frappe_sales_order_status(order_num, "On Hold")
+-                except Exception:
+-                    pass
+-
+-            threading.Thread(target=_hold_in_frappe, args=(order.order_number,), daemon=True).start()
+         payment.refresh_from_db()
+         return Response(PaymentSerializer(payment).data, status=status.HTTP_200_OK)
+ 
+diff --git a/server/rbac/audit.py b/server/rbac/audit.py
+index 3682ecd..333caf8 100644
+--- a/server/rbac/audit.py
++++ b/server/rbac/audit.py
+@@ -31,7 +31,7 @@ def log_audit_event(
+     details: dict[str, Any] | None = None,
+     request=None,
+ ) -> AuditLog:
+-    """Persist an audit log entry and mirror it asynchronously to Frappe Activity Log."""
++    """Persist an audit log entry."""
+     auth_actor = actor if getattr(actor, "is_authenticated", False) else None
+     entry = AuditLog.objects.create(
+         actor=auth_actor,
+diff --git a/server/shop/views.py b/server/shop/views.py
+index 6b0b2b1..fb69675 100644
+--- a/server/shop/views.py
++++ b/server/shop/views.py
+@@ -9,7 +9,6 @@ from __future__ import annotations
+ import hashlib
+ import hmac
+ import os
+-import threading
+ import uuid
+ from decimal import Decimal
+ 
+@@ -330,9 +329,9 @@ class ShopProductsView(APIView):
+         )
+         cat = (request.query_params.get("category") or "").strip()
+         if cat and cat != "all":
+-            qs = qs.filter(
+-                Q(category__slug=cat) | Q(category__name__iexact=cat)
+-                | Q(additional_categories__slug=cat)
++            qs = qs.filter(
++                Q(category__slug=cat) | Q(category__name__iexact=cat)
++                | Q(additional_categories__slug=cat)
+             ).distinct()
+         brand = (request.query_params.get("brand") or "").strip()
+         if brand:
+@@ -718,19 +717,6 @@ class ShopOrdersView(APIView):
+                         phone=ship_snap["phone"].strip(),
+                     )
+ 
+-        # Best-effort background sync to Frappe Sales Order (never blocks checkout)
+-        def _sync_to_frappe(order_id: int) -> None:
+-            try:
+-                from accounts.frappe_client import create_frappe_sales_order
+-
+-                saved_order = Order.objects.prefetch_related("items").filter(pk=order_id).first()
+-                if saved_order:
+-                    create_frappe_sales_order(saved_order)
+-            except Exception:
+-                pass
+-
+-        threading.Thread(target=_sync_to_frappe, args=(order.id,), daemon=True).start()
+-
+         body = {"order": _serialize_order(order)}
+         if payment_session:
+             body["paymentSession"] = payment_session
+@@ -1086,18 +1072,6 @@ def _serialize_quote(q: QuoteRequest) -> dict:
+     }
+ 
+ 
+-def _push_quote_to_frappe(quote_id: int) -> tuple[dict | None, str | None]:
+-    q = QuoteRequest.objects.select_related("product").filter(pk=quote_id).first()
+-    if not q:
+-        return None, "Quote not found."
+-    try:
+-        from accounts.frappe_client import create_frappe_rfq
+-
+-        return create_frappe_rfq(q)
+-    except Exception as exc:
+-        return None, str(exc)
+-
+-
+ class ShopQuotesView(APIView):
+     """Public endpoint for buyers/guests to submit a Request for Quotation (RFQ),
+     and for logged-in buyers to view their past quote requests."""
+@@ -1147,9 +1121,6 @@ class ShopQuotesView(APIView):
+             specifications=specifications,
+         )
+ 
+-        # Async push to Frappe desk as an Issue
+-        threading.Thread(target=_push_quote_to_frappe, args=(quote.pk,), daemon=True).start()
+-
+         return Response(
+             {"quote": _serialize_quote(quote), "message": "Quote request submitted."},
+             status=status.HTTP_201_CREATED,
+@@ -1170,7 +1141,7 @@ class AdminQuotesView(APIView):
+ 
+ 
+ class AdminQuoteDetailView(APIView):
+-    """Staff/Admin update status/notes or sync a Quote Request to Frappe."""
++    """Staff/Admin update status/notes."""
+ 
+     permission_classes = [HasPermission("orders.manage")]
+ 
+@@ -1190,35 +1161,7 @@ class AdminQuoteDetailView(APIView):
+             fields.append("internal_notes")
+             quote.save(update_fields=fields)
+ 
+-            def _add_calendar_event(q_id: int) -> None:
+-                try:
+-                    from datetime import date
+-                    from accounts.frappe_client import create_frappe_event
+-
+-                    q = QuoteRequest.objects.filter(pk=q_id).first()
+-                    if not q:
+-                        return
+-                    ev_date = (
+-                        q.required_by.isoformat()
+-                        if hasattr(q.required_by, "isoformat")
+-                        else str(q.required_by)
+-                    ) if q.required_by else date.today().isoformat()
+-                    desc_parts = [f"Company: {q.company}", f"Item: {q.part_number} x {q.quantity}"]
+-                    if reason:
+-                        desc_parts.append(f"Note: {reason}")
+-                    elif q.specifications:
+-                        desc_parts.append(f"Specs: {q.specifications}")
+-                    create_frappe_event(
+-                        subject=f"RFQ #{q.pk} Accepted: {q.part_number} x {q.quantity}",
+-                        starts_on=f"{ev_date} 09:00:00",
+-                        ends_on=f"{ev_date} 10:00:00",
+-                        description="\n".join(desc_parts),
+-                    )
+-                except Exception:
+-                    pass
+-
+-            threading.Thread(target=_add_calendar_event, args=(quote.pk,), daemon=True).start()
+-            return Response({"quote": _serialize_quote(quote), "message": "Quote approved and added to calendar."})
++            return Response({"quote": _serialize_quote(quote), "message": "Quote approved."})
+ 
+         if decision == "reject":
+             quote.status = QuoteRequest.Status.CLOSED
+@@ -1240,14 +1183,8 @@ class AdminQuoteDetailView(APIView):
+         quote.save(update_fields=fields)
+         return Response({"quote": _serialize_quote(quote)})
+ 
+-    def post(self, request, pk: int):
+-        res, err = _push_quote_to_frappe(pk)
+-        if err:
+-            return Response({"message": f"Frappe sync failed: {err}"}, status=status.HTTP_502_BAD_GATEWAY)
+-        return Response({"message": "Quote synced to Frappe Issue.", "frappe": res})
+-
+ class ShopSendOtpView(APIView):
+-    """Send a 6-digit email OTP for buyer login/signup via Frappe email."""
++    """Send a 6-digit email OTP for buyer login/signup via email."""
+ 
+     permission_classes = [AllowAny]
+ 
+@@ -1270,7 +1207,7 @@ class ShopSendOtpView(APIView):
+         otp, sent, err = generate_and_send_otp(email=email, purpose=purpose)
+         if not sent:
+             return Response(
+-                {"message": err or "Could not send OTP email. Check Frappe email configuration."},
++                {"message": err or "Could not send OTP email. Check email configuration."},
+                 status=status.HTTP_502_BAD_GATEWAY,
+             )
+         return Response({"message": f"OTP sent to {email}.", "expiresInSeconds": 600})

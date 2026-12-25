@@ -15,7 +15,7 @@ import ProfilePage from "@/features/profile/pages/ProfilePage";
 const UsersPage = lazy(() => import("@/features/users/pages/UsersPage"));
 const RolesPage = lazy(() => import("@/features/roles/pages/RolesPage"));
 const AuditLogsPage = lazy(() => import("@/features/audit/pages/AuditLogsPage"));
-const CalendarPage = lazy(() => import("@/features/frappe/pages/CalendarPage"));
+const CalendarPage = lazy(() => import("@/features/workspace-tools/pages/CalendarPage"));
 const InventoryPage = lazy(() => import("@/features/workspaces/pages/InventoryPage"));
 const UnifiedSkusPage = lazy(() => import("@/features/workspaces/pages/UnifiedSkusPage"));
 const MaterialsPage = lazy(() => import("@/features/workspaces/pages/MaterialsPage"));

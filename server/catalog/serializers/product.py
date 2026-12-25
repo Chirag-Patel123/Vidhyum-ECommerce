@@ -7,8 +7,7 @@ from rest_framework import serializers
 
 from inventory.models import StockLevel, StockMovement, Warehouse
 
-from .models import Attribute, AttributeValue, Brand, Category, Product, ProductFamily, ProductImage
-
+from ..models import Category, Product, ProductImage
 
 def _get_default_warehouse() -> Warehouse:
     wh = Warehouse.objects.filter(is_active=True).order_by("id").first()
@@ -21,54 +20,14 @@ def _get_default_warehouse() -> Warehouse:
     return wh
 
 
-class CategorySerializer(serializers.ModelSerializer):
-    product_count = serializers.IntegerField(read_only=True, default=0)
-
-    class Meta:
-        model = Category
-        fields = ["id", "name", "slug", "parent", "description", "image_url", "sort_order", "is_active", "product_count"]
-        read_only_fields = ["id", "slug"]
-
-
-class BrandSerializer(serializers.ModelSerializer):
-    product_count = serializers.IntegerField(read_only=True, default=0)
-
-    class Meta:
-        model = Brand
-        fields = ["id", "name", "slug", "is_active", "product_count"]
-        read_only_fields = ["id", "slug"]
-
-
-class AttributeValueSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = AttributeValue
-        fields = ["id", "attribute", "value"]
-
-
-class AttributeSerializer(serializers.ModelSerializer):
-    values = AttributeValueSerializer(many=True, read_only=True)
-
-    class Meta:
-        model = Attribute
-        fields = ["id", "name", "values"]
-
-
-class ProductFamilySerializer(serializers.ModelSerializer):
-    class Meta:
-        model = ProductFamily
-        fields = ["id", "name"]
-
-
-class ProductImageSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = ProductImage
-        fields = ["id", "url", "alt_text", "is_primary", "sort_order"]
-
-
 class ProductSerializer(serializers.ModelSerializer):
-    brand_name = serializers.CharField(source="brand.name", read_only=True)
+    brand_name = serializers.CharField(source="brand.name", read_only=True, default="")
     category_name = serializers.CharField(source="category.name", read_only=True)
     family_name = serializers.CharField(source="family.name", read_only=True, default="")
+    product_code = serializers.CharField(required=False, allow_blank=True, max_length=40)
+    additional_categories = serializers.PrimaryKeyRelatedField(
+        many=True, required=False, queryset=Category.objects.all()
+    )
     variant_label = serializers.SerializerMethodField()
     primary_image_url = serializers.SerializerMethodField()
     stock_quantity = serializers.SerializerMethodField()
@@ -87,6 +46,7 @@ class ProductSerializer(serializers.ModelSerializer):
         model = Product
         fields = [
             "id",
+            "product_code",
             "sku",
             "name",
             "slug",
@@ -94,6 +54,7 @@ class ProductSerializer(serializers.ModelSerializer):
             "brand_name",
             "category",
             "category_name",
+            "additional_categories",
             "family",
             "family_name",
             "attribute_values",
@@ -109,6 +70,9 @@ class ProductSerializer(serializers.ModelSerializer):
             "review_count",
             "is_popular",
             "is_active",
+            "item_type",
+            "selling_method",
+            "supply_method",
             "sort_order",
             "primary_image_url",
             "stock_quantity",
@@ -128,6 +92,19 @@ class ProductSerializer(serializers.ModelSerializer):
     def get_variant_label(self, obj: Product) -> str:
         values = sorted(obj.attribute_values.all(), key=lambda v: v.attribute.name)
         return ", ".join(f"{v.attribute.name}: {v.value}" for v in values)
+
+    def validate_product_code(self, value):
+        code = value.strip().upper()
+        if not code:
+            if self.instance:
+                raise serializers.ValidationError("Product Code cannot be blank.")
+            return code
+        others = Product.objects.filter(product_code__iexact=code)
+        if self.instance:
+            others = others.exclude(pk=self.instance.pk)
+        if others.exists():
+            raise serializers.ValidationError("This Product Code is already in use.")
+        return code
 
     def _validate_variant(self, attrs):
         if "family" not in attrs and "attribute_values" not in attrs:
@@ -152,6 +129,34 @@ class ProductSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {"attribute_values": f"Variant {other.sku} already has these values."}
                 )
+
+    def _validate_type(self, attrs):
+        def current(field, default):
+            return attrs.get(field, getattr(self.instance, field, default))
+
+        selling = current("selling_method", "direct")
+        supply = current("supply_method", "stocked")
+        if selling == "quotation" and supply == "stocked":
+            raise serializers.ValidationError({"supply_method": "Quotation products must be Made-to-Order."})
+        if supply != "made_to_order":
+            return
+        stock = attrs.get("set_stock", attrs.get("initial_stock"))
+        if stock is None:
+            stock = self.instance.stock_quantity if self.instance else 0
+        if stock > 0:
+            raise serializers.ValidationError(
+                {"supply_method": "Made-to-Order needs zero stock. Clear the stock first."}
+            )
+
+    def _validate_publish(self, attrs):
+        """An image is needed at the moment a product becomes Published."""
+        if not attrs.get("is_active") or (self.instance and self.instance.is_active):
+            return
+        has_image = (attrs.get("image_url") or "").strip() or (
+            self.instance and self.instance.images.exists()
+        )
+        if not has_image:
+            raise serializers.ValidationError({"is_active": "Add a product image before publishing."})
 
     def _agg_stock(self, obj: Product) -> tuple[int, int, int]:
         levels = list(obj.stock_levels.all())
@@ -187,6 +192,8 @@ class ProductSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         self._validate_variant(attrs)
+        self._validate_type(attrs)
+        self._validate_publish(attrs)
         price = attrs.get("price", getattr(self.instance, "price", None))
         original_price = attrs.get("original_price", getattr(self.instance, "original_price", None))
         if price is not None and Decimal(str(price)) <= 0:
@@ -205,6 +212,7 @@ class ProductSerializer(serializers.ModelSerializer):
 
         with transaction.atomic():
             product = super().create(validated_data)
+            product.additional_categories.remove(product.category_id)
             if image_url:
                 ProductImage.objects.create(
                     product=product,
@@ -242,8 +250,14 @@ class ProductSerializer(serializers.ModelSerializer):
         request = self.context.get("request")
         actor = request.user if request and request.user.is_authenticated else None
 
+        if set_stock is not None and instance.stock_levels.count() > 1:
+            raise serializers.ValidationError(
+                {"set_stock": "Stock is in several warehouses. Change it from the Warehouse screen."}
+            )
+
         with transaction.atomic():
             product = super().update(instance, validated_data)
+            product.additional_categories.remove(product.category_id)
             if image_url is not None:
                 cleaned = image_url.strip()
                 if cleaned:

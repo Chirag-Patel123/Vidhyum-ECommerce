@@ -1,3 +1,5 @@
+from rest_framework.serializers import ValidationError
+from catalog.serializers import ProductSerializer
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from rest_framework.test import APITestCase
@@ -44,3 +46,29 @@ class VariantTests(APITestCase):
         # editing a variant without changing its values is allowed
         url = f"/api/v1/catalog/products/{Product.objects.get(sku='M-1').id}/"
         self.assertEqual(self.client.patch(url, {"price": "120"}, format="json").status_code, 200)
+
+
+class ProductDecisionTests(APITestCase):
+    def setUp(self):
+        self.main = Category.objects.create(name="LED Driver")
+        self.extra = Category.objects.create(name="Power Supply")
+
+    def make(self, sku, **extra):
+        data = {"sku": sku, "name": sku, "category": self.main.id, "price": "10", **extra}
+        serializer = ProductSerializer(data=data)
+        serializer.is_valid(raise_exception=True)
+        return serializer.save()
+
+    def test_brand_optional_and_code_automatic(self):
+        first, second = self.make("A1"), self.make("A2")
+        self.assertIsNone(first.brand)
+        self.assertNotEqual(first.product_code, second.product_code)
+
+    def test_manual_code_unique(self):
+        self.make("A1", product_code="scad-1")
+        with self.assertRaises(ValidationError):
+            self.make("A2", product_code="SCAD-1")
+
+    def test_primary_not_repeated_in_additional(self):
+        product = self.make("A1", additional_categories=[self.main.id, self.extra.id])
+        self.assertEqual(list(product.additional_categories.all()), [self.extra])

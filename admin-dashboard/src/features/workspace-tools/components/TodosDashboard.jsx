@@ -14,7 +14,7 @@ import {
 import { IconPlus, IconRefresh } from "@tabler/icons-react";
 import { useCallback, useEffect, useState } from "react";
 import { getApiErrorMessage } from "@/shared/api/client";
-import { getFrappeTodosApi } from "@/features/frappe/api/frappe.api";
+import { getTodosApi } from "@/features/workspace-tools/api/workspaceTools.api";
 import CreateTodoModal from "./CreateTodoModal";
 import DashboardCard from "@/shared/components/DashboardCard";
 
@@ -29,7 +29,7 @@ function stripHtml(text) {
   return String(text).replace(/<[^>]*>/g, "").trim();
 }
 
-export default function FrappeTodosDashboard() {
+export default function TodosDashboard() {
   const [todos, setTodos] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -39,7 +39,7 @@ export default function FrappeTodosDashboard() {
     setLoading(true);
     setError("");
     try {
-      const data = await getFrappeTodosApi("Open");
+      const data = await getTodosApi("Open");
       setTodos(data);
     } catch (err) {
       setError(getApiErrorMessage(err, "Failed to load ToDos."));
@@ -59,8 +59,8 @@ export default function FrappeTodosDashboard() {
         loadTodos();
       }
     };
-    window.addEventListener("frappe:sync", onSync);
-    return () => window.removeEventListener("frappe:sync", onSync);
+    window.addEventListener("data:sync", onSync);
+    return () => window.removeEventListener("data:sync", onSync);
   }, [loadTodos]);
 
   return (

@@ -19,20 +19,10 @@ from rbac.permissions import HasPermission
 from rbac.serializers import AuditLogSerializer
 
 from .filters import UserFilter
-def create_frappe_user(*args, **kwargs):
-    return None, None
-
-
-def delete_or_disable_frappe_user(*args, **kwargs):
-    return "skipped", None
-
-
 def notify_superadmins_role_change(*args, **kwargs):
     return None
 
 
-def set_frappe_user_enabled(*args, **kwargs):
-    return True, None
 from .models import InAppNotification, User
 from .notifications import create_notification_for_roles
 from .throttles import LoginRateThrottle
@@ -89,13 +79,6 @@ class RegisterView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         user = User.objects.select_related("role").prefetch_related("role__permissions").get(pk=user.pk)
-        create_frappe_user(
-            email=user.email,
-            full_name=user.full_name,
-            username=user.username,
-            phone=user.phone,
-            enabled=user.is_active,
-        )
         tokens = _issue_tokens_for_user(user)
         log_audit_event(
             actor=user,
@@ -336,13 +319,6 @@ class UserViewSet(viewsets.ModelViewSet):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
         user = self.get_queryset().get(pk=user.pk)
-        _, frappe_error = create_frappe_user(
-            email=user.email,
-            full_name=user.full_name,
-            username=user.username,
-            phone=user.phone,
-            enabled=user.is_active,
-        )
         log_audit_event(
             actor=request.user,
             action=AuditLog.ACTION_USER_CREATED,
@@ -352,8 +328,6 @@ class UserViewSet(viewsets.ModelViewSet):
             details={
                 "role": user.role.slug if user.role else None,
                 "is_active": user.is_active,
-                "frappe_sync": "failed" if frappe_error else "created",
-                **({"frappe_error": frappe_error} if frappe_error else {}),
             },
             request=request,
         )
@@ -389,7 +363,6 @@ class UserViewSet(viewsets.ModelViewSet):
             request=request,
         )
         if old_is_active != user.is_active:
-            set_frappe_user_enabled(user.email, user.is_active)
             log_audit_event(
                 actor=request.user,
                 action=AuditLog.ACTION_USER_STATUS_CHANGED,
@@ -440,7 +413,6 @@ class UserViewSet(viewsets.ModelViewSet):
         target_email = instance.email
         target_role = instance.role.slug if instance.role else None
         instance.delete()
-        frappe_outcome, frappe_error = delete_or_disable_frappe_user(target_email)
         log_audit_event(
             actor=request.user,
             action=AuditLog.ACTION_USER_DELETED,
@@ -449,8 +421,6 @@ class UserViewSet(viewsets.ModelViewSet):
             target_label=target_email,
             details={
                 "role": target_role,
-                "frappe_sync": frappe_outcome,
-                **({"frappe_error": frappe_error} if frappe_error else {}),
             },
             request=request,
         )
@@ -468,8 +438,6 @@ class UserViewSet(viewsets.ModelViewSet):
         new_is_active = serializer.validated_data["is_active"]
         target_user.is_active = new_is_active
         target_user.save(update_fields=["is_active", "updated_at"])
-        if old_is_active != new_is_active:
-            set_frappe_user_enabled(target_user.email, new_is_active)
         target_user = self.get_queryset().get(pk=target_user.pk)
 
         log_audit_event(

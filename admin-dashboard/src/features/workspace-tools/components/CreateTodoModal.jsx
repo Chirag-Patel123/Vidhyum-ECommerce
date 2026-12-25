@@ -12,7 +12,7 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { getApiErrorMessage } from "@/shared/api/client";
-import { createFrappeTodoApi } from "@/features/frappe/api/frappe.api";
+import { createTodoApi } from "@/features/workspace-tools/api/workspaceTools.api";
 
 const INITIAL_FORM = {
   description: "",
@@ -46,7 +46,7 @@ export default function CreateTodoModal({ open, onClose, onCreated }) {
         priority: form.priority,
         ...(form.date ? { date: form.date } : {}),
       };
-      const todo = await createFrappeTodoApi(payload);
+      const todo = await createTodoApi(payload);
       setForm(INITIAL_FORM);
       onCreated?.(todo);
       onClose();

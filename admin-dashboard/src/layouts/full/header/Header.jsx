@@ -89,7 +89,7 @@ export default function Header({ toggleMobileSidebar }) {
           new Set(items.filter((n) => n.id > lastSeenTopIdRef.current).map((n) => n.category))
         );
         if (newCategories.length > 0) {
-          window.dispatchEvent(new CustomEvent("frappe:sync", { detail: { categories: newCategories } }));
+          window.dispatchEvent(new CustomEvent("data:sync", { detail: { categories: newCategories } }));
         }
       }
       if (topId !== null) {

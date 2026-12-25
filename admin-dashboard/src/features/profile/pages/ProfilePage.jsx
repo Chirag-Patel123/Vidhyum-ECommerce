@@ -21,7 +21,7 @@ import { IconLock, IconRefresh, IconShieldCheck, IconUserEdit } from "@tabler/ic
 import { useEffect, useState } from "react";
 import { changePasswordApi, updateMeApi } from "@/features/auth/api/auth.api";
 import { getApiErrorMessage } from "@/shared/api/client";
-import { pullFrappeProfileApi, syncFrappeProfileApi } from "@/features/frappe/api/frappe.api";
+import { pullProfileApi, syncProfileApi } from "@/features/workspace-tools/api/workspaceTools.api";
 import { sessionsApi } from "@/features/users/api/sessions.api";
 import DashboardCard from "@/shared/components/DashboardCard";
 import { useAuth } from "@/features/auth/context/AuthContext";
@@ -77,7 +77,7 @@ export default function ProfilePage() {
 
   useEffect(() => {
     let active = true;
-    pullFrappeProfileApi()
+    pullProfileApi()
       .then((res) => {
         if (active && res?.updated) {
           refreshProfile();
@@ -91,11 +91,11 @@ export default function ProfilePage() {
     };
   }, [refreshProfile]);
 
-  const handlePullFromFrappe = async () => {
+  const handlePullProfile = async () => {
     setProfileSyncing(true);
     setProfileFeedback({ type: "", message: "" });
     try {
-      const res = await pullFrappeProfileApi();
+      const res = await pullProfileApi();
       await refreshProfile();
       setProfileFeedback({
         type: "success",
@@ -156,7 +156,7 @@ export default function ProfilePage() {
       const lastName = parts.length > 1 ? parts[parts.length - 1] : "";
 
       try {
-        await syncFrappeProfileApi({
+        await syncProfileApi({
           first_name: firstName,
           middle_name: middleName,
           last_name: lastName,
@@ -169,11 +169,11 @@ export default function ProfilePage() {
           type: "success",
           message: "Profile updated and stored locally.",
         });
-      } catch (frappeErr) {
+      } catch (syncErr) {
         setProfileFeedback({
           type: "warning",
-          message: `Profile saved locally, but Frappe sync failed: ${getApiErrorMessage(
-            frappeErr,
+          message: `Profile saved locally, but sync failed: ${getApiErrorMessage(
+            syncErr,
             "User not found locally."
           )}`,
         });

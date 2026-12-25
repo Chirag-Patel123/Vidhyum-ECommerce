@@ -64,12 +64,12 @@ export default function InventoryPage() {
     setLoading(true);
     setError("");
     try {
-      const [frappeRes, stockRes] = await Promise.allSettled([
+      const [itemsRes, stockRes] = await Promise.allSettled([
         workspacesApi.getInventory(),
         inventoryApi.listStockLevels(),
       ]);
-      if (frappeRes.status === "fulfilled") {
-        setData(frappeRes.value);
+      if (itemsRes.status === "fulfilled") {
+        setData(itemsRes.value);
       }
       if (stockRes.status === "fulfilled") {
         setStockLevels(stockRes.value?.stock_levels || []);
@@ -171,7 +171,7 @@ export default function InventoryPage() {
             Warehouse &amp; Inventory
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Live warehouses, stock levels, and recent stock movements loaded locally/ERPNext
+            Live warehouses, stock levels, and recent stock movements loaded locally
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
@@ -225,7 +225,7 @@ export default function InventoryPage() {
       {notices.length > 0 && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {notices[0]}
-          {notices.length > 1 ? ` (+${notices.length - 1} more Frappe permission notice(s))` : ""}
+          {notices.length > 1 ? ` (+${notices.length - 1} more permission notice(s))` : ""}
         </Alert>
       )}
 
@@ -317,7 +317,7 @@ export default function InventoryPage() {
                             </Typography>
                           </TableCell>
                           <TableCell align="right">
-                            <Chip size="small" label="ERPNext" color="primary" variant="outlined" />
+                            <Chip size="small" label="Local" color="primary" variant="outlined" />
                           </TableCell>
                         </TableRow>
                       ))

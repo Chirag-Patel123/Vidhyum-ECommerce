@@ -221,28 +221,6 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                 message=f"Your order status changed to {new_status.replace('_', ' ').title()}.",
                 link="/orders",
             )
-        frappe_status_map = {
-            Order.Status.DELIVERED: "Closed",
-            Order.Status.CANCELLED: "Closed",
-            Order.Status.PAYMENT_REJECTED: "On Hold",
-        }
-        target_frappe_status = frappe_status_map.get(new_status)
-        if target_frappe_status:
-            import threading
-
-            def _update_frappe_status(order_num: str, target_st: str) -> None:
-                try:
-                    from accounts.frappe_client import update_frappe_sales_order_status
-
-                    update_frappe_sales_order_status(order_num, target_st)
-                except Exception:
-                    pass
-
-            threading.Thread(
-                target=_update_frappe_status,
-                args=(order.order_number, target_frappe_status),
-                daemon=True,
-            ).start()
         if new_status in {
             Order.Status.CONFIRMED,
             Order.Status.PROCESSING,
@@ -407,28 +385,6 @@ class PaymentVerifyView(APIView):
                 message=f"Payment for order {order.order_number} (₹{payment.amount}) was {decision}d.",
                 link="/orders",
             )
-        import threading
-
-        if decision == "approve":
-            def _submit_in_frappe(order_num: str) -> None:
-                try:
-                    from accounts.frappe_client import submit_frappe_sales_order
-
-                    submit_frappe_sales_order(order_num)
-                except Exception:
-                    pass
-
-            threading.Thread(target=_submit_in_frappe, args=(order.order_number,), daemon=True).start()
-        else:
-            def _hold_in_frappe(order_num: str) -> None:
-                try:
-                    from accounts.frappe_client import update_frappe_sales_order_status
-
-                    update_frappe_sales_order_status(order_num, "On Hold")
-                except Exception:
-                    pass
-
-            threading.Thread(target=_hold_in_frappe, args=(order.order_number,), daemon=True).start()
         payment.refresh_from_db()
         return Response(PaymentSerializer(payment).data, status=status.HTTP_200_OK)
 

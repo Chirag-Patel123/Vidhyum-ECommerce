@@ -120,7 +120,7 @@ export default function MaterialsPage() {
             Materials &amp; Suppliers
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Raw materials, consumables, supplier directory, and procurement requests locally/ERPNext
+            Raw materials, consumables, supplier directory, and procurement requests locally
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
@@ -189,7 +189,7 @@ export default function MaterialsPage() {
       {notices.length > 0 && (
         <Alert severity="info" sx={{ mb: 2 }}>
           {notices[0]}
-          {notices.length > 1 ? ` (+${notices.length - 1} more Frappe permission notice(s))` : ""}
+          {notices.length > 1 ? ` (+${notices.length - 1} more permission notice(s))` : ""}
         </Alert>
       )}
 

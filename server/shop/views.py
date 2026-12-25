@@ -9,7 +9,6 @@ from __future__ import annotations
 import hashlib
 import hmac
 import os
-import threading
 import uuid
 from decimal import Decimal
 
@@ -330,7 +329,10 @@ class ShopProductsView(APIView):
         )
         cat = (request.query_params.get("category") or "").strip()
         if cat and cat != "all":
-            qs = qs.filter(Q(category__slug=cat) | Q(category__name__iexact=cat))
+            qs = qs.filter(
+                Q(category__slug=cat) | Q(category__name__iexact=cat)
+                | Q(additional_categories__slug=cat)
+            ).distinct()
         brand = (request.query_params.get("brand") or "").strip()
         if brand:
             qs = qs.filter(Q(brand__slug=slugify(brand)) | Q(brand__name__iexact=brand))
@@ -715,19 +717,6 @@ class ShopOrdersView(APIView):
                         phone=ship_snap["phone"].strip(),
                     )
 
-        # Best-effort background sync to Frappe Sales Order (never blocks checkout)
-        def _sync_to_frappe(order_id: int) -> None:
-            try:
-                from accounts.frappe_client import create_frappe_sales_order
-
-                saved_order = Order.objects.prefetch_related("items").filter(pk=order_id).first()
-                if saved_order:
-                    create_frappe_sales_order(saved_order)
-            except Exception:
-                pass
-
-        threading.Thread(target=_sync_to_frappe, args=(order.id,), daemon=True).start()
-
         body = {"order": _serialize_order(order)}
         if payment_session:
             body["paymentSession"] = payment_session
@@ -1083,18 +1072,6 @@ def _serialize_quote(q: QuoteRequest) -> dict:
     }
 
 
-def _push_quote_to_frappe(quote_id: int) -> tuple[dict | None, str | None]:
-    q = QuoteRequest.objects.select_related("product").filter(pk=quote_id).first()
-    if not q:
-        return None, "Quote not found."
-    try:
-        from accounts.frappe_client import create_frappe_rfq
-
-        return create_frappe_rfq(q)
-    except Exception as exc:
-        return None, str(exc)
-
-
 class ShopQuotesView(APIView):
     """Public endpoint for buyers/guests to submit a Request for Quotation (RFQ),
     and for logged-in buyers to view their past quote requests."""
@@ -1144,9 +1121,6 @@ class ShopQuotesView(APIView):
             specifications=specifications,
         )
 
-        # Async push to Frappe desk as an Issue
-        threading.Thread(target=_push_quote_to_frappe, args=(quote.pk,), daemon=True).start()
-
         return Response(
             {"quote": _serialize_quote(quote), "message": "Quote request submitted."},
             status=status.HTTP_201_CREATED,
@@ -1167,7 +1141,7 @@ class AdminQuotesView(APIView):
 
 
 class AdminQuoteDetailView(APIView):
-    """Staff/Admin update status/notes or sync a Quote Request to Frappe."""
+    """Staff/Admin update status/notes."""
 
     permission_classes = [HasPermission("orders.manage")]
 
@@ -1187,35 +1161,7 @@ class AdminQuoteDetailView(APIView):
             fields.append("internal_notes")
             quote.save(update_fields=fields)
 
-            def _add_calendar_event(q_id: int) -> None:
-                try:
-                    from datetime import date
-                    from accounts.frappe_client import create_frappe_event
-
-                    q = QuoteRequest.objects.filter(pk=q_id).first()
-                    if not q:
-                        return
-                    ev_date = (
-                        q.required_by.isoformat()
-                        if hasattr(q.required_by, "isoformat")
-                        else str(q.required_by)
-                    ) if q.required_by else date.today().isoformat()
-                    desc_parts = [f"Company: {q.company}", f"Item: {q.part_number} x {q.quantity}"]
-                    if reason:
-                        desc_parts.append(f"Note: {reason}")
-                    elif q.specifications:
-                        desc_parts.append(f"Specs: {q.specifications}")
-                    create_frappe_event(
-                        subject=f"RFQ #{q.pk} Accepted: {q.part_number} x {q.quantity}",
-                        starts_on=f"{ev_date} 09:00:00",
-                        ends_on=f"{ev_date} 10:00:00",
-                        description="\n".join(desc_parts),
-                    )
-                except Exception:
-                    pass
-
-            threading.Thread(target=_add_calendar_event, args=(quote.pk,), daemon=True).start()
-            return Response({"quote": _serialize_quote(quote), "message": "Quote approved and added to calendar."})
+            return Response({"quote": _serialize_quote(quote), "message": "Quote approved."})
 
         if decision == "reject":
             quote.status = QuoteRequest.Status.CLOSED
@@ -1237,14 +1183,8 @@ class AdminQuoteDetailView(APIView):
         quote.save(update_fields=fields)
         return Response({"quote": _serialize_quote(quote)})
 
-    def post(self, request, pk: int):
-        res, err = _push_quote_to_frappe(pk)
-        if err:
-            return Response({"message": f"Frappe sync failed: {err}"}, status=status.HTTP_502_BAD_GATEWAY)
-        return Response({"message": "Quote synced to Frappe Issue.", "frappe": res})
-
 class ShopSendOtpView(APIView):
-    """Send a 6-digit email OTP for buyer login/signup via Frappe email."""
+    """Send a 6-digit email OTP for buyer login/signup via email."""
 
     permission_classes = [AllowAny]
 
@@ -1267,7 +1207,7 @@ class ShopSendOtpView(APIView):
         otp, sent, err = generate_and_send_otp(email=email, purpose=purpose)
         if not sent:
             return Response(
-                {"message": err or "Could not send OTP email. Check Frappe email configuration."},
+                {"message": err or "Could not send OTP email. Check email configuration."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
         return Response({"message": f"OTP sent to {email}.", "expiresInSeconds": 600})

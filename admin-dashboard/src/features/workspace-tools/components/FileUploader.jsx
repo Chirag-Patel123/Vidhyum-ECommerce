@@ -9,7 +9,7 @@ import {
 import { IconUpload } from "@tabler/icons-react";
 import { useState } from "react";
 import { getApiErrorMessage } from "@/shared/api/client";
-import { uploadFrappeFileApi } from "@/features/frappe/api/frappe.api";
+import { uploadFileApi } from "@/features/workspace-tools/api/workspaceTools.api";
 import DashboardCard from "@/shared/components/DashboardCard";
 
 export default function FileUploader() {
@@ -34,7 +34,7 @@ export default function FileUploader() {
     setResult(null);
     setError("");
     try {
-      const data = await uploadFrappeFileApi(file, setProgress);
+      const data = await uploadFileApi(file, setProgress);
       setResult(data);
       setFile(null);
     } catch (err) {

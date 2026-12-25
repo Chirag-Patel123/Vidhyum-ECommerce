@@ -12,7 +12,7 @@ import {
 } from "@mui/material";
 import { useState } from "react";
 import { getApiErrorMessage } from "@/shared/api/client";
-import { createFrappeIssueApi } from "@/features/frappe/api/frappe.api";
+import { createIssueApi } from "@/features/workspace-tools/api/workspaceTools.api";
 
 const INITIAL_FORM = {
   subject: "",
@@ -41,7 +41,7 @@ export default function CreateIssueModal({ open, onClose, onCreated }) {
     setSubmitting(true);
     setError("");
     try {
-      const issue = await createFrappeIssueApi(form);
+      const issue = await createIssueApi(form);
       setForm(INITIAL_FORM);
       onCreated?.(issue);
       onClose();

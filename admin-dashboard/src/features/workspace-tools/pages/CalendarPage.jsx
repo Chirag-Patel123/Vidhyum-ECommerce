@@ -32,17 +32,17 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { getApiErrorMessage } from "@/shared/api/client";
 import {
-  deleteFrappeEventApi,
-  getFrappeEventsApi,
+  deleteEventApi,
+  getEventsApi,
   syncGoogleCalendarApi,
-} from "@/features/frappe/api/frappe.api";
-import CreateEventModal from "@/features/frappe/components/CreateEventModal";
+} from "@/features/workspace-tools/api/workspaceTools.api";
+import CreateEventModal from "@/features/workspace-tools/components/CreateEventModal";
 import DashboardCard from "@/shared/components/DashboardCard";
 import { useAuth } from "@/features/auth/context/AuthContext";
 
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
-function parseFrappeDate(value) {
+function parseDate(value) {
   if (!value) return null;
   const parsed = new Date(String(value).replace(" ", "T"));
   return Number.isNaN(parsed.getTime()) ? null : parsed;
@@ -56,7 +56,7 @@ function toDateKey(date) {
 }
 
 function formatTime(value) {
-  const parsed = parseFrappeDate(value);
+  const parsed = parseDate(value);
   if (!parsed) return "";
   return parsed.toLocaleTimeString(undefined, {
     hour: "2-digit",
@@ -65,7 +65,7 @@ function formatTime(value) {
 }
 
 function formatFullDateTime(value) {
-  const parsed = parseFrappeDate(value);
+  const parsed = parseDate(value);
   if (!parsed) return "N/A";
   return parsed.toLocaleString(undefined, {
     dateStyle: "medium",
@@ -104,7 +104,7 @@ export default function CalendarPage() {
     setLoading(true);
     setError("");
     try {
-      const data = await getFrappeEventsApi();
+      const data = await getEventsApi();
       setEvents(data);
     } catch (err) {
       setError(getApiErrorMessage(err, "Failed to load calendar events."));
@@ -124,8 +124,8 @@ export default function CalendarPage() {
         loadEvents();
       }
     };
-    window.addEventListener("frappe:sync", onSync);
-    return () => window.removeEventListener("frappe:sync", onSync);
+    window.addEventListener("data:sync", onSync);
+    return () => window.removeEventListener("data:sync", onSync);
   }, [loadEvents]);
 
   const monthDays = useMemo(() => {
@@ -157,9 +157,9 @@ export default function CalendarPage() {
   const eventsByDay = useMemo(() => {
     const map = {};
     for (const ev of events) {
-      const start = parseFrappeDate(ev.starts_on);
+      const start = parseDate(ev.starts_on);
       if (!start) continue;
-      const end = parseFrappeDate(ev.ends_on) || start;
+      const end = parseDate(ev.ends_on) || start;
       const cursor = new Date(start.getFullYear(), start.getMonth(), start.getDate());
       const endDay = new Date(end.getFullYear(), end.getMonth(), end.getDate());
 
@@ -240,7 +240,7 @@ export default function CalendarPage() {
     setDeleting(true);
     setError("");
     try {
-      await deleteFrappeEventApi(selectedEvent.name);
+      await deleteEventApi(selectedEvent.name);
       setSelectedEvent(null);
       await loadEvents();
     } catch (err) {

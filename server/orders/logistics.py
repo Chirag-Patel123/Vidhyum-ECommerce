@@ -166,22 +166,6 @@ def add_shipment_event(
                 changed_by=actor,
                 note=f"{source}: {clean_status}" + (f" ({clean_loc})" if clean_loc else ""),
             )
-            if mapped == Order.Status.DELIVERED:
-                import threading
-
-                def _close_in_frappe(order_num: str) -> None:
-                    try:
-                        from accounts.frappe_client import update_frappe_sales_order_status
-
-                        update_frappe_sales_order_status(order_num, "Closed")
-                    except Exception:
-                        pass
-
-                threading.Thread(
-                    target=_close_in_frappe,
-                    args=(order.order_number,),
-                    daemon=True,
-                ).start()
     return shipment
 
 

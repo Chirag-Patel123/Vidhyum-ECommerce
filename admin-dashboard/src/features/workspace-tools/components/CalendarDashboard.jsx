@@ -21,7 +21,7 @@ import {
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useState } from "react";
 import { getApiErrorMessage } from "@/shared/api/client";
-import { deleteFrappeEventApi, getFrappeEventsApi } from "@/features/frappe/api/frappe.api";
+import { deleteEventApi, getEventsApi } from "@/features/workspace-tools/api/workspaceTools.api";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import CreateEventModal from "./CreateEventModal";
 import DashboardCard from "@/shared/components/DashboardCard";
@@ -36,7 +36,7 @@ function formatEventDate(value) {
   });
 }
 
-export default function FrappeCalendarDashboard() {
+export default function CalendarDashboard() {
   const { user } = useAuth();
   const canManageEvents = Boolean(user?.role?.slug && user.role.slug !== "buyer");
 
@@ -51,10 +51,10 @@ export default function FrappeCalendarDashboard() {
     setLoading(true);
     setError("");
     try {
-      const data = await getFrappeEventsApi();
+      const data = await getEventsApi();
       setEvents(data);
     } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to load Frappe calendar events."));
+      setError(getApiErrorMessage(err, "Failed to load calendar events."));
     } finally {
       setLoading(false);
     }
@@ -79,7 +79,7 @@ export default function FrappeCalendarDashboard() {
     setDeletingName(ev.name);
     setError("");
     try {
-      await deleteFrappeEventApi(ev.name);
+      await deleteEventApi(ev.name);
       await loadEvents();
     } catch (err) {
       setError(getApiErrorMessage(err, "Failed to delete calendar event."));

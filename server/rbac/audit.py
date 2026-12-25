@@ -31,7 +31,7 @@ def log_audit_event(
     details: dict[str, Any] | None = None,
     request=None,
 ) -> AuditLog:
-    """Persist an audit log entry and mirror it asynchronously to Frappe Activity Log."""
+    """Persist an audit log entry."""
     auth_actor = actor if getattr(actor, "is_authenticated", False) else None
     entry = AuditLog.objects.create(
         actor=auth_actor,

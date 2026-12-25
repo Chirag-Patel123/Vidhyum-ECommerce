@@ -52,10 +52,6 @@ export const catalogApi = {
     const { data } = await apiClient.post(`/catalog/products/${id}/toggle-active/`);
     return data;
   },
-  async syncFrappe() {
-    const { data } = await apiClient.post("/catalog/products/sync-frappe/");
-    return data;
-  },
   async uploadImage(file) {
     const formData = new FormData();
     formData.append("file", file);

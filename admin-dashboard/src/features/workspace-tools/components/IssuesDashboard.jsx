@@ -13,10 +13,10 @@ import {
 import { IconRefresh } from "@tabler/icons-react";
 import { useCallback, useEffect, useState } from "react";
 import { getApiErrorMessage } from "@/shared/api/client";
-import { getFrappeIssuesApi } from "@/features/frappe/api/frappe.api";
+import { getIssuesApi } from "@/features/workspace-tools/api/workspaceTools.api";
 import DashboardCard from "@/shared/components/DashboardCard";
 
-export default function FrappeIssuesDashboard({ refreshTrigger = 0, headerAction = null }) {
+export default function IssuesDashboard({ refreshTrigger = 0, headerAction = null }) {
   const [issues, setIssues] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -25,10 +25,10 @@ export default function FrappeIssuesDashboard({ refreshTrigger = 0, headerAction
     setLoading(true);
     setError("");
     try {
-      const data = await getFrappeIssuesApi("Open");
+      const data = await getIssuesApi("Open");
       setIssues(data);
     } catch (err) {
-      setError(getApiErrorMessage(err, "Failed to load Frappe issues."));
+      setError(getApiErrorMessage(err, "Failed to load issues."));
     } finally {
       setLoading(false);
     }
@@ -45,8 +45,8 @@ export default function FrappeIssuesDashboard({ refreshTrigger = 0, headerAction
         loadIssues();
       }
     };
-    window.addEventListener("frappe:sync", onSync);
-    return () => window.removeEventListener("frappe:sync", onSync);
+    window.addEventListener("data:sync", onSync);
+    return () => window.removeEventListener("data:sync", onSync);
   }, [loadIssues]);
 
   return (

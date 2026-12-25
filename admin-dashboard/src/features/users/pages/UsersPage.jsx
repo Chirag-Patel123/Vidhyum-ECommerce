@@ -256,8 +256,8 @@ export default function UsersPage() {
         fetchUsers();
       }
     };
-    window.addEventListener("frappe:sync", onSync);
-    return () => window.removeEventListener("frappe:sync", onSync);
+    window.addEventListener("data:sync", onSync);
+    return () => window.removeEventListener("data:sync", onSync);
   }, [fetchUsers]);
 
   const handleToggleStatus = async (targetUser) => {

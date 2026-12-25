@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Button, MenuItem, Stack, TextField, Typography } from "@mui/material";
+import { Button, MenuItem, Stack, TextField } from "@mui/material";
 import { getApiErrorMessage } from "@/shared/api/client";
+import { FormField } from "@/shared/components/FormLayout";
 import { catalogApi } from "../api/catalog.api";
 
 export default function VariantFields({ form, setForm, onError }) {
@@ -72,41 +73,61 @@ export default function VariantFields({ form, setForm, onError }) {
     }
   };
 
-  const addBox = (label) => (
-    <Stack direction="row" spacing={1.5}>
-      <TextField autoFocus label={label} fullWidth size="small" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} />
+  const addBox = (placeholder) => (
+    <Stack direction="row" spacing={1.5} mt={1}>
+      <TextField autoFocus placeholder={placeholder} fullWidth size="small" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onKeyDown} />
       <Button size="small" variant="contained" onClick={save}>Save</Button>
       <Button size="small" onClick={() => open(null)}>Cancel</Button>
     </Stack>
   );
 
+  const side = { whiteSpace: "nowrap", width: 130, flexShrink: 0 };
+  const hint = (value) => <span style={{ opacity: 0.45 }}>{value}</span>;
+
   return (
-    <Stack spacing={1.5}>
-      <Typography variant="subtitle2">Variant (optional)</Typography>
-      <Stack direction="row" spacing={1.5}>
-        <TextField select label="Variant group" fullWidth size="small" value={families.length ? form.family : ""} onChange={(e) => setForm((f) => ({ ...f, family: e.target.value }))}>
-          <MenuItem value="">None (single product)</MenuItem>
-          {families.map((fam) => <MenuItem key={fam.id} value={fam.id}>{fam.name}</MenuItem>)}
-        </TextField>
-        <Button size="small" sx={{ whiteSpace: "nowrap" }} onClick={() => open("family")}>New group</Button>
-      </Stack>
-      {adding === "family" && addBox("New group name (e.g. C-Curve MCB)")}
-      {attributes.map((a) => (
-        <Stack key={a.id} spacing={1.5}>
+    <>
+      <FormField label="Variant Group" htmlFor="family">
         <Stack direction="row" spacing={1.5}>
-          <TextField select label={a.name} fullWidth size="small" value={a.values.find((v) => form.attribute_values.includes(v.id))?.id || ""} onChange={(e) => choose(a, e.target.value)}>
-            <MenuItem value="">Not set</MenuItem>
-            {a.values.map((v) => <MenuItem key={v.id} value={v.id}>{v.value}</MenuItem>)}
+          <TextField
+            id="family"
+            select
+            fullWidth
+            size="small"
+            value={families.length ? form.family : ""}
+            onChange={(e) => setForm((f) => ({ ...f, family: e.target.value }))}
+            SelectProps={{ displayEmpty: true, renderValue: (v) => families.find((x) => x.id === v)?.name || hint("None (single product)") }}
+          >
+            <MenuItem value="">None (single product)</MenuItem>
+            {families.map((fam) => <MenuItem key={fam.id} value={fam.id}>{fam.name}</MenuItem>)}
           </TextField>
-          <Button size="small" sx={{ whiteSpace: "nowrap" }} onClick={() => open(a.id)}>Add value</Button>
+          <Button variant="outlined" sx={side} onClick={() => open("family")}>New group</Button>
         </Stack>
-        {adding === a.id && addBox(`New value for ${a.name}`)}
-        </Stack>
+        {adding === "family" && addBox("e.g. 12V LED Driver Series")}
+      </FormField>
+      {attributes.map((a) => (
+        <FormField key={a.id} label={a.name} htmlFor={`attr-${a.id}`}>
+          <Stack direction="row" spacing={1.5}>
+            <TextField
+              id={`attr-${a.id}`}
+              select
+              fullWidth
+              size="small"
+              value={a.values.find((v) => form.attribute_values.includes(v.id))?.id || ""}
+              onChange={(e) => choose(a, e.target.value)}
+              SelectProps={{ displayEmpty: true, renderValue: (id) => a.values.find((v) => v.id === id)?.value || hint(`Select ${a.name}`) }}
+            >
+              <MenuItem value="">Not set</MenuItem>
+              {a.values.map((v) => <MenuItem key={v.id} value={v.id}>{v.value}</MenuItem>)}
+            </TextField>
+            <Button variant="outlined" sx={side} onClick={() => open(a.id)}>Add value</Button>
+          </Stack>
+          {adding === a.id && addBox(`New value for ${a.name}`)}
+        </FormField>
       ))}
-      <Button size="small" sx={{ alignSelf: "flex-start" }} onClick={() => open("attribute")}>
-        New attribute
-      </Button>
-      {adding === "attribute" && addBox("New attribute name (e.g. Poles)")}
-    </Stack>
+      <FormField label="More Attributes">
+        <Button size="small" onClick={() => open("attribute")}>+ New attribute</Button>
+        {adding === "attribute" && addBox("e.g. Voltage")}
+      </FormField>
+    </>
   );
 }

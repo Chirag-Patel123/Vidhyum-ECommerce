@@ -35,11 +35,11 @@ import { Link } from "react-router-dom";
 import { getApiErrorMessage } from "@/shared/api/client";
 import { getDashboardStatsApi } from "@/features/dashboard/api/dashboard.api";
 import SalesDashboardSection from "@/features/dashboard/components/SalesDashboardSection";
-import CreateIssueModal from "@/features/frappe/components/CreateIssueModal";
+import CreateIssueModal from "@/features/workspace-tools/components/CreateIssueModal";
 import DashboardCard from "@/shared/components/DashboardCard";
-import FileUploader from "@/features/frappe/components/FileUploader";
-import FrappeIssuesDashboard from "@/features/frappe/components/FrappeIssuesDashboard";
-import FrappeTodosDashboard from "@/features/frappe/components/FrappeTodosDashboard";
+import FileUploader from "@/features/workspace-tools/components/FileUploader";
+import IssuesDashboard from "@/features/workspace-tools/components/IssuesDashboard";
+import TodosDashboard from "@/features/workspace-tools/components/TodosDashboard";
 import SendNotification from "@/features/notifications/components/SendNotification";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getRoleChipStyle } from "@/shared/rbac/rbacHelpers";
@@ -655,7 +655,7 @@ export default function DashboardPage() {
           </>
         )}
         <Grid size={{ xs: 12, lg: 6 }}>
-          <FrappeIssuesDashboard
+          <IssuesDashboard
             refreshTrigger={issuesRefreshTrigger}
             headerAction={
               <Button
@@ -670,7 +670,7 @@ export default function DashboardPage() {
           />
         </Grid>
         <Grid size={{ xs: 12, lg: 6 }}>
-          <FrappeTodosDashboard />
+          <TodosDashboard />
         </Grid>
         {["admin", "superadmin"].includes(user?.role?.slug) ? (
           <>

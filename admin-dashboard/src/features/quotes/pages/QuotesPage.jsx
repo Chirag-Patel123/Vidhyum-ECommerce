@@ -20,7 +20,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
-import { IconCheck, IconCloudUpload, IconEdit, IconRefresh, IconX } from "@tabler/icons-react";
+import { IconCheck, IconEdit, IconRefresh, IconX } from "@tabler/icons-react";
 import { useCallback, useEffect, useState } from "react";
 import apiClient, { getApiErrorMessage } from "@/shared/api/client";
 import DashboardCard from "@/shared/components/DashboardCard";
@@ -47,7 +47,6 @@ export default function QuotesPage() {
   const [statusFilter, setStatusFilter] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [syncingId, setSyncingId] = useState(null);
   const [editing, setEditing] = useState(null);
   const [editStatus, setEditStatus] = useState("new");
   const [editNotes, setEditNotes] = useState("");
@@ -102,18 +101,6 @@ export default function QuotesPage() {
       setToast({ open: true, message: getApiErrorMessage(err, "Failed to update quote."), severity: "error" });
     } finally {
       setSaving(false);
-    }
-  };
-
-  const handleSyncFrappe = async (q) => {
-    setSyncingId(q.id);
-    try {
-      await apiClient.post(`/admin/quotes/${q.id}`, {}, { baseURL: "/api" });
-      setToast({ open: true, message: `RFQ #${q.id} synced locally RFQ.`, severity: "success" });
-    } catch (err) {
-      setToast({ open: true, message: getApiErrorMessage(err, "Frappe sync failed."), severity: "error" });
-    } finally {
-      setSyncingId(null);
     }
   };
 
@@ -243,16 +230,6 @@ export default function QuotesPage() {
                           <Button size="small" variant="outlined" startIcon={<IconEdit size={14} />} onClick={() => openEdit(q)}>
                             Update
                           </Button>
-                          <Button
-                            size="small"
-                            variant="outlined"
-                            color="secondary"
-                            startIcon={<IconCloudUpload size={14} />}
-                            disabled={syncingId === q.id}
-                            onClick={() => handleSyncFrappe(q)}
-                          >
-                            Frappe
-                          </Button>
                         </Stack>
                       </TableCell>
                     </TableRow>
@@ -301,7 +278,7 @@ export default function QuotesPage() {
           <Stack spacing={2} mt={1}>
             <Typography variant="body2" color="text.secondary">
               {decisionModal?.decision === "approve"
-                ? "Approving this quote will mark it as Quote Sent and add it to the Frappe Calendar on the required delivery date (or today if none)."
+                ? "Approving this quote will mark it as Quote Sent."
                 : "Please enter the reason for rejecting this quote request."}
             </Typography>
             <TextField

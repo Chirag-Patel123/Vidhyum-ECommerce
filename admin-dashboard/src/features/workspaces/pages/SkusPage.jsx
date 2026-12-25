@@ -183,7 +183,7 @@ export default function SkusPage() {
             SKU Catalog
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Product SKUs, raw materials, and consumables synced directly locally/ERPNext
+            Product SKUs, raw materials, and consumables stored locally
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
