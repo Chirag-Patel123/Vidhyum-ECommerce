@@ -34,6 +34,7 @@ import {
   IconPlus,
   IconRefresh,
   IconSearch,
+  IconVersions,
   IconTrash,
   } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -43,6 +44,7 @@ import DashboardCard from "@/shared/components/DashboardCard";
 import { exportToCsv } from "@/shared/utils/exportCsv";
 import { catalogApi } from "../api/catalog.api";
 import ProductFormDialog from "../components/ProductFormDialog";
+import VariantGeneratorDialog from "../components/VariantGeneratorDialog";
 import { EMPTY_FORM } from "../utils/productForm";
 
 
@@ -59,6 +61,7 @@ export default function CatalogProductsPage() {
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
+  const [variantsOf, setVariantsOf] = useState(null);
   const [lowStockOnly, setLowStockOnly] = useState(false);
 
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -455,6 +458,7 @@ export default function CatalogProductsPage() {
                       </TableCell>
                       {canManage && (
                         <TableCell align="right">
+                          <Tooltip title="Variants"><IconButton size="small" onClick={() => setVariantsOf(p)}><IconVersions size={16} /></IconButton></Tooltip>
                           <Tooltip title="Edit Product"><IconButton size="small" onClick={() => openEdit(p)}><IconEdit size={16} /></IconButton></Tooltip>
                           <Tooltip title="Delete Product"><IconButton size="small" color="error" onClick={() => setDeleteTarget(p)}><IconTrash size={16} /></IconButton></Tooltip>
                         </TableCell>
@@ -467,6 +471,8 @@ export default function CatalogProductsPage() {
           </TableContainer>
         )}
       </DashboardCard>
+
+      <VariantGeneratorDialog product={variantsOf} products={products} onClose={() => setVariantsOf(null)} onSaved={loadAll} />
 
       <ProductFormDialog
         open={dialogOpen}

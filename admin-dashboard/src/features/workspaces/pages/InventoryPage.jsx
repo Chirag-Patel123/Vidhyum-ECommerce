@@ -34,6 +34,7 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/features/auth/context/AuthContext";
+import WarehousesCard from "../components/WarehousesCard";
 import { getApiErrorMessage } from "@/shared/api/client";
 import { inventoryApi } from "@/features/workspaces/api/inventory.api";
 import { workspacesApi } from "@/features/workspaces/api/workspaces.api";
@@ -52,12 +53,16 @@ export default function InventoryPage() {
   const [adjustDelta, setAdjustDelta] = useState("");
   const [adjustType, setAdjustType] = useState("adjustment");
   const [adjustReorder, setAdjustReorder] = useState("");
+  const [place, setPlace] = useState({ rack: "", shelf: "", bin: "" });
   const [adjustNote, setAdjustNote] = useState("");
   const [adjustSaving, setAdjustSaving] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [selectedWh, setSelectedWh] = useState(null);
+  const [binsOpen, setBinsOpen] = useState(false);
+  const [whListOpen, setWhListOpen] = useState(false);
+  const [whAddOpen, setWhAddOpen] = useState(false);
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
 
   const loadData = useCallback(async (showToast = false) => {
@@ -94,6 +99,7 @@ export default function InventoryPage() {
     setAdjustDelta("");
     setAdjustType("adjustment");
     setAdjustReorder(String(sl.reorder_level ?? 0));
+    setPlace({ rack: sl.rack || "", shelf: sl.shelf || "", bin: sl.bin || "" });
     setAdjustNote("");
   };
 
@@ -101,7 +107,8 @@ export default function InventoryPage() {
     if (!adjustTarget) return;
     const delta = parseInt(adjustDelta || "0", 10);
     const reorderChanged = adjustReorder !== String(adjustTarget.reorder_level ?? 0);
-    if (Number.isNaN(delta) || (!delta && !reorderChanged)) {
+    const placeChanged = ["rack", "shelf", "bin"].some((f) => place[f] !== (adjustTarget[f] || ""));
+    if (Number.isNaN(delta) || (!delta && !reorderChanged && !placeChanged)) {
       setToast({ open: true, message: "Change the quantity or the reorder level.", severity: "error" });
       return;
     }
@@ -111,6 +118,7 @@ export default function InventoryPage() {
         delta,
         movement_type: adjustType,
         reorder_level: adjustReorder,
+        ...place,
         note: adjustNote,
       });
       const updated = res?.stock_level;
@@ -215,6 +223,9 @@ export default function InventoryPage() {
           >
             Refresh
           </Button>
+          {canManage && (
+            <Button variant="contained" onClick={() => setWhAddOpen(true)}>Add Warehouse</Button>
+          )}
         </Stack>
       </Stack>
 
@@ -232,6 +243,7 @@ export default function InventoryPage() {
 
       <Grid container spacing={3} mb={3}>
         <Grid size={{ xs: 12, sm: 4 }}>
+          <Box onClick={() => setWhListOpen(true)} sx={{ cursor: "pointer" }} title="Click to see warehouses">
           <DashboardCard title="Warehouses">
             <Stack direction="row" alignItems="center" justifyContent="space-between">
               <Typography variant="h3" fontWeight={700}>
@@ -240,8 +252,10 @@ export default function InventoryPage() {
               <IconBuildingWarehouse size={32} color="#5D87FF" />
             </Stack>
           </DashboardCard>
+          </Box>
         </Grid>
         <Grid size={{ xs: 12, sm: 4 }}>
+          <Box onClick={() => setBinsOpen(true)} sx={{ cursor: "pointer" }} title="Click to see stock levels">
           <DashboardCard title="Tracked SKUs">
             <Stack direction="row" alignItems="center" justifyContent="space-between">
               <Typography variant="h3" fontWeight={700}>
@@ -250,6 +264,7 @@ export default function InventoryPage() {
               <IconPackages size={32} color="#13DEB9" />
             </Stack>
           </DashboardCard>
+          </Box>
         </Grid>
         <Grid size={{ xs: 12, sm: 4 }}>
           <DashboardCard title="Recent Stock Entries">
@@ -269,102 +284,6 @@ export default function InventoryPage() {
         </Box>
       ) : (
         <Grid container spacing={3}>
-          <Grid size={{ xs: 12, lg: 6 }}>
-            <DashboardCard
-              title="Warehouses"
-              subtitle="Click any warehouse row to inspect details"
-              action={
-                <TextField
-                  size="small"
-                  placeholder="Filter warehouses..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  InputProps={{
-                    startAdornment: <IconSearch size={16} style={{ marginRight: 6, opacity: 0.6 }} />,
-                  }}
-                />
-              }
-            >
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700 }}>Warehouse Name</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }} align="right">
-                        Source
-                      </TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {filteredWarehouses.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={2} align="center">
-                          <Typography variant="body2" color="text.secondary" py={2}>
-                            No matching warehouses found.
-                          </Typography>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredWarehouses.map((wh) => (
-                        <TableRow
-                          key={wh.name}
-                          hover
-                          onClick={() => setSelectedWh(wh)}
-                          sx={{ cursor: "pointer" }}
-                        >
-                          <TableCell>
-                            <Typography variant="subtitle2" fontWeight={600}>
-                              {wh.name}
-                            </Typography>
-                          </TableCell>
-                          <TableCell align="right">
-                            <Chip size="small" label="Local" color="primary" variant="outlined" />
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </DashboardCard>
-          </Grid>
-
-          <Grid size={{ xs: 12, lg: 6 }}>
-            <DashboardCard title="Stock Levels (Bin)">
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700 }}>Item</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Warehouse</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }} align="right">
-                        Qty
-                      </TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {bins.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} align="center">
-                          <Typography variant="body2" color="text.secondary" py={2}>
-                            No stock bin records found yet.
-                          </Typography>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      bins.map((b, idx) => (
-                        <TableRow key={`${b.item_code}-${b.warehouse}-${idx}`} hover>
-                          <TableCell>{b.item_code}</TableCell>
-                          <TableCell>{b.warehouse}</TableCell>
-                          <TableCell align="right">{b.actual_qty}</TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </DashboardCard>
-          </Grid>
         </Grid>
       )}
 
@@ -448,7 +367,7 @@ export default function InventoryPage() {
                       <TableRow key={sl.id} hover>
                         <TableCell sx={{ fontWeight: 600 }}>{sl.product_sku}</TableCell>
                         <TableCell>{sl.product_name}</TableCell>
-                        <TableCell>{sl.warehouse_code}</TableCell>
+                        <TableCell>{[sl.warehouse_code, sl.rack, sl.shelf, sl.bin].filter(Boolean).join(" / ")}</TableCell>
                         <TableCell align="right">{sl.quantity}</TableCell>
                         <TableCell align="right" sx={{ fontWeight: 600 }}>
                           {sl.available_quantity}
@@ -487,6 +406,56 @@ export default function InventoryPage() {
           </TableContainer>
         </DashboardCard>
       </Box>
+
+      <WarehousesCard
+        canManage={canManage}
+        listOpen={whListOpen}
+        onCloseList={() => setWhListOpen(false)}
+        addOpen={whAddOpen}
+        onCloseAdd={() => setWhAddOpen(false)}
+        onSaved={() => loadData()}
+      />
+
+      <Dialog open={binsOpen} onClose={() => setBinsOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle sx={{ fontWeight: 700 }}>Stock Levels (Bin)</DialogTitle>
+        <DialogContent dividers>
+              <TableContainer>
+                <Table size="small">
+                  <TableHead>
+                    <TableRow>
+                      <TableCell sx={{ fontWeight: 700 }}>Item</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }}>Warehouse</TableCell>
+                      <TableCell sx={{ fontWeight: 700 }} align="right">
+                        Qty
+                      </TableCell>
+                    </TableRow>
+                  </TableHead>
+                  <TableBody>
+                    {bins.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={3} align="center">
+                          <Typography variant="body2" color="text.secondary" py={2}>
+                            No stock bin records found yet.
+                          </Typography>
+                        </TableCell>
+                      </TableRow>
+                    ) : (
+                      bins.map((b, idx) => (
+                        <TableRow key={`${b.item_code}-${b.warehouse}-${idx}`} hover>
+                          <TableCell>{b.item_code}</TableCell>
+                          <TableCell>{b.warehouse}</TableCell>
+                          <TableCell align="right">{b.actual_qty}</TableCell>
+                        </TableRow>
+                      ))
+                    )}
+                  </TableBody>
+                </Table>
+              </TableContainer>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setBinsOpen(false)}>Close</Button>
+        </DialogActions>
+      </Dialog>
 
       <Dialog open={Boolean(adjustTarget)} onClose={() => !adjustSaving && setAdjustTarget(null)} fullWidth maxWidth="xs">
         <DialogTitle sx={{ fontWeight: 700 }}>Adjust Stock</DialogTitle>
@@ -529,6 +498,12 @@ export default function InventoryPage() {
               onChange={(e) => setAdjustReorder(e.target.value)}
               helperText="Triggers an in-app bell alert when available stock falls to or below this."
             />
+            <Stack direction="row" spacing={1}>
+              {["rack", "shelf", "bin"].map((f) => (
+                <TextField key={f} size="small" fullWidth label={`${f[0].toUpperCase()}${f.slice(1)} (optional)`}
+                  value={place[f]} onChange={(e) => setPlace((p) => ({ ...p, [f]: e.target.value }))} />
+              ))}
+            </Stack>
             <TextField
               label="Note (optional)"
               size="small"

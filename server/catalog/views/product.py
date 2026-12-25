@@ -12,6 +12,8 @@ from rbac.models import AuditLog
 
 from ..models import Brand, Category, Product
 from ..serializers import ProductSerializer
+from ..services.variants import create_variants
+
 
 class ProductViewSet(viewsets.ModelViewSet):
     serializer_class = ProductSerializer
@@ -60,6 +62,11 @@ class ProductViewSet(viewsets.ModelViewSet):
         if low_stock_only:
             rows = [r for r in rows if r["is_low_stock"]]
         return Response(rows, status=status.HTTP_200_OK)
+
+    @action(detail=True, methods=["post"])
+    def variants(self, request, pk=None):
+        created = create_variants(self.get_object(), request.data.get("rows"), request)
+        return Response({"created": len(created)}, status=status.HTTP_201_CREATED)
 
     def perform_create(self, serializer):
         product = serializer.save()

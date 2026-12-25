@@ -24,6 +24,12 @@ class Warehouse(TimeStampedModel):
     address = models.TextField(blank=True, default="")
     is_active = models.BooleanField(default=True)
 
+    class Type(models.TextChoices):
+        OWN = "own", "SCAD Warehouse"
+        PARTNER = "partner", "Partner Warehouse"
+
+    warehouse_type = models.CharField(max_length=20, choices=Type.choices, default=Type.OWN)
+
     class Meta:
         ordering = ["name"]
 
@@ -35,6 +41,10 @@ class StockLevel(TimeStampedModel):
     """Units of one product in one warehouse."""
 
     product = models.ForeignKey("catalog.Product", on_delete=models.CASCADE, related_name="stock_levels")
+    # Optional place inside the warehouse.
+    rack = models.CharField(max_length=40, blank=True, default="")
+    shelf = models.CharField(max_length=40, blank=True, default="")
+    bin = models.CharField(max_length=40, blank=True, default="")
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="stock_levels")
     quantity = models.PositiveIntegerField(default=0, help_text="Physically on the shelf.")
     reserved_quantity = models.PositiveIntegerField(default=0, help_text="Promised to open orders.")

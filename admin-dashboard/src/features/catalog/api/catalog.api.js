@@ -17,6 +17,10 @@ export const catalogApi = {
     const { data } = await apiClient.get("/catalog/attributes/");
     return data;
   },
+  async createVariants(productId, rows) {
+    const { data } = await apiClient.post(`/catalog/products/${productId}/variants/`, { rows });
+    return data;
+  },
   async saveAttribute({ id, ...payload }) {
     const { data } = id
       ? await apiClient.patch(`/catalog/attributes/${id}/`, payload)

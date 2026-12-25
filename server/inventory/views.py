@@ -24,6 +24,9 @@ def _serialize_stock_level(sl: StockLevel) -> dict:
         "warehouse_id": sl.warehouse_id,
         "warehouse_code": sl.warehouse.code,
         "warehouse_name": sl.warehouse.name,
+        "rack": sl.rack,
+        "shelf": sl.shelf,
+        "bin": sl.bin,
         "quantity": sl.quantity,
         "reserved_quantity": sl.reserved_quantity,
         "available_quantity": available,
@@ -96,7 +99,10 @@ class StockAdjustView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
-        if delta == 0 and request.data.get("reorder_level") in (None, ""):
+        places = {
+            f: str(request.data.get(f) or "").strip()[:40] for f in ("rack", "shelf", "bin") if f in request.data
+        }
+        if delta == 0 and request.data.get("reorder_level") in (None, "") and not places:
             return Response(
                 {"detail": "Change the quantity or the reorder level."},
                 status=status.HTTP_400_BAD_REQUEST,
@@ -126,6 +132,9 @@ class StockAdjustView(APIView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+            for field, value in places.items():
+                setattr(sl, field, value)
+
             new_qty = sl.quantity + delta
             if new_qty < sl.reserved_quantity:
                 return Response(
@@ -142,7 +151,7 @@ class StockAdjustView(APIView):
                     update_fields.append("reorder_level")
                 except (TypeError, ValueError):
                     pass
-            sl.save(update_fields=update_fields)
+            sl.save(update_fields=[*update_fields, *places])
 
             movement = None if delta == 0 else StockMovement.objects.create(
                 product=sl.product,
