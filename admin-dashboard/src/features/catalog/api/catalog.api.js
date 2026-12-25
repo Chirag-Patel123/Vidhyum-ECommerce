@@ -9,8 +9,16 @@ export const catalogApi = {
     const { data } = await apiClient.get("/catalog/categories/");
     return data;
   },
+  async createCategory(name) {
+    const { data } = await apiClient.post("/catalog/categories/", { name });
+    return data;
+  },
   async getBrands() {
     const { data } = await apiClient.get("/catalog/brands/");
+    return data;
+  },
+  async createBrand(name) {
+    const { data } = await apiClient.post("/catalog/brands/", { name });
     return data;
   },
   async getAttributes() {

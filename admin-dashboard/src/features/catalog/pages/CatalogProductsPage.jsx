@@ -11,6 +11,7 @@ import {
   DialogTitle,
   Grid2 as Grid,
   IconButton,
+  InputAdornment,
   MenuItem,
   Snackbar,
   Stack,
@@ -35,7 +36,8 @@ import {
   IconRefresh,
   IconSearch,
   IconTrash,
-  } from "@tabler/icons-react";
+    IconX,
+} from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getApiErrorMessage } from "@/shared/api/client";
@@ -64,6 +66,8 @@ export default function CatalogProductsPage() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
+  const [customCategory, setCustomCategory] = useState("");
+  const [customBrand, setCustomBrand] = useState("");
   const [saving, setSaving] = useState(false);
   const [uploadingImage, setUploadingImage] = useState(false);
   const [saveError, setSaveError] = useState("");
@@ -117,6 +121,8 @@ export default function CatalogProductsPage() {
   const openCreate = () => {
     setEditing(null);
     setSaveError("");
+    setCustomCategory("");
+    setCustomBrand("");
     setForm({
       ...EMPTY_FORM,
       category: categories[0]?.id || "",
@@ -127,6 +133,8 @@ export default function CatalogProductsPage() {
   const openEdit = (p) => {
     setEditing(p);
     setSaveError("");
+    setCustomCategory("");
+    setCustomBrand("");
     setForm({
       product_code: p.product_code,
       sku: p.sku,
@@ -158,6 +166,20 @@ export default function CatalogProductsPage() {
     setSaving(true);
     setSaveError("");
     try {
+      const imageUrl = (form.image_url || "").trim();
+      if (!imageUrl) {
+        setSaveError("Product image is required (upload an image or enter an image URL).");
+        setSaving(false);
+        return;
+      }
+
+      const description = (form.description || "").trim();
+      if (!description) {
+        setSaveError("Product description is required.");
+        setSaving(false);
+        return;
+      }
+
       const parsedSpecs = {};
       String(form.specsText || "")
         .split("\n")
@@ -166,24 +188,67 @@ export default function CatalogProductsPage() {
           if (idx > 0) {
             const k = line.slice(0, idx).trim();
             const v = line.slice(idx + 1).trim();
-            if (k) parsedSpecs[k] = v;
+            if (k && v) parsedSpecs[k] = v;
           }
         });
+      if (Object.keys(parsedSpecs).length === 0) {
+        setSaveError("Please enter at least one technical specification (Key: Value).");
+        setSaving(false);
+        return;
+      }
+      let categoryId = form.category;
+      if (categoryId === CUSTOM_OPTION) {
+        const newCatName = customCategory.trim();
+        if (!newCatName) {
+          setSaveError("Please enter a new category name.");
+          setSaving(false);
+          return;
+        }
+        const existingCat = categories.find(
+          (c) => (c.name || "").trim().toLowerCase() === newCatName.toLowerCase()
+        );
+        if (existingCat) {
+          categoryId = existingCat.id;
+        } else {
+          const createdCat = await catalogApi.createCategory(newCatName);
+          categoryId = createdCat.id;
+          setCategories((prev) => [...prev, createdCat]);
+        }
+      }
+
+      let brandId = form.brand;
+      if (brandId === CUSTOM_OPTION) {
+        const newBrandName = customBrand.trim();
+        if (!newBrandName) {
+          setSaveError("Please enter a new brand name.");
+          setSaving(false);
+          return;
+        }
+        const existingBrand = brands.find(
+          (b) => (b.name || "").trim().toLowerCase() === newBrandName.toLowerCase()
+        );
+        if (existingBrand) {
+          brandId = existingBrand.id;
+        } else {
+          const createdBrand = await catalogApi.createBrand(newBrandName);
+          brandId = createdBrand.id;
+          setBrands((prev) => [...prev, createdBrand]);
+        }
+      }
+
       const payload = {
         sku: form.sku.trim().toUpperCase(),
         name: form.name.trim(),
-        brand: form.brand ? Number(form.brand) : null,
-        additional_categories: form.additional_categories.filter((id) => id !== Number(form.category)),
-        ...(form.product_code.trim() && { product_code: form.product_code.trim() }),
+        brand: Number(form.brand),
         category: Number(form.category),
         family: form.family ? Number(form.family) : null,
         attribute_values: form.attribute_values,
         price: Number(form.price),
         original_price: form.original_price ? Number(form.original_price) : null,
         unit: form.unit || "Nos",
-        description: form.description || "",
+        description,
         specs: parsedSpecs,
-        image_url: form.image_url || "",
+        image_url: imageUrl,
         is_active: Boolean(form.is_active),
         selling_method: form.selling_method,
         supply_method: form.supply_method,
@@ -473,21 +538,85 @@ export default function CatalogProductsPage() {
         )}
       </DashboardCard>
 
-      <ProductFormDialog
-        open={dialogOpen}
-        editing={editing}
-        form={form}
-        setForm={setForm}
-        categories={categories}
-        brands={brands}
-        saving={saving}
-        error={saveError}
-        onError={setSaveError}
-        uploadingImage={uploadingImage}
-        onImageUpload={handleImageUpload}
-        onClose={() => setDialogOpen(false)}
-        onSubmit={handleSave}
-      />
+      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="sm">
+        <form onSubmit={handleSave}>
+          <DialogTitle>{editing ? `Edit ${editing.sku}` : "Add New Product"}</DialogTitle>
+          <DialogContent>
+            <Stack spacing={2} mt={1}>
+              {saveError && <Alert severity="error">{saveError}</Alert>}
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <TextField label="SKU" required fullWidth size="small" value={form.sku} onChange={(e) => setForm({ ...form, sku: e.target.value })} />
+                <TextField label="Product Name" required fullWidth size="small" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+              </Stack>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <TextField select label="Category" required fullWidth size="small" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+                  {categories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+                </TextField>
+                <TextField select label="Brand" required fullWidth size="small" value={form.brand} onChange={(e) => setForm({ ...form, brand: e.target.value })}>
+                  {brands.map((b) => <MenuItem key={b.id} value={b.id}>{b.name}</MenuItem>)}
+                </TextField>
+              </Stack>
+              <VariantFields form={form} setForm={setForm} onError={setSaveError} />
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <TextField label="Selling Price (₹)" type="number" required fullWidth size="small" inputProps={{ min: 1, step: "0.01" }} value={form.price} onChange={(e) => setForm({ ...form, price: e.target.value })} />
+                <TextField label="MRP (₹, optional)" type="number" fullWidth size="small" inputProps={{ min: 0, step: "0.01" }} value={form.original_price} onChange={(e) => setForm({ ...form, original_price: e.target.value })} />
+              </Stack>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
+                <TextField label="Stock Quantity" type="number" required fullWidth size="small" inputProps={{ min: 0 }} value={form.stock} onChange={(e) => setForm({ ...form, stock: e.target.value })} />
+                <TextField label="Reorder Level" type="number" required fullWidth size="small" inputProps={{ min: 0 }} value={form.reorder_level} onChange={(e) => setForm({ ...form, reorder_level: e.target.value })} />
+                <TextField label="Unit" fullWidth size="small" value={form.unit} onChange={(e) => setForm({ ...form, unit: e.target.value })} />
+              </Stack>
+              <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5} alignItems={{ sm: "center" }}>
+                <TextField
+                  label="Image URL (e.g. /products/image.png)"
+                  fullWidth
+                  size="small"
+                  value={form.image_url}
+                  onChange={(e) => setForm({ ...form, image_url: e.target.value })}
+                />
+                <Button
+                  component="label"
+                  variant="outlined"
+                  startIcon={<IconUpload size={16} />}
+                  disabled={uploadingImage}
+                  sx={{ whiteSpace: "nowrap", textTransform: "none", fontWeight: 600 }}
+                >
+                  {uploadingImage ? "Uploading..." : "Upload Image"}
+                  <input
+                    type="file"
+                    hidden
+                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    onChange={handleImageUpload}
+                  />
+                </Button>
+                {form.image_url && (
+                  <Avatar
+                    variant="rounded"
+                    src={form.image_url}
+                    alt="Preview"
+                    sx={{ width: 42, height: 42, border: "1px solid #E5EAEF", flexShrink: 0 }}
+                  />
+                )}
+              </Stack>
+              <TextField label="Description" multiline rows={2} fullWidth size="small" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} />
+              <TextField
+                label="Technical Specifications (one per line, Key: Value)"
+                placeholder={"Current Rating: 20A\nPoles: 2P\nCurve: C-Curve\nBreaking Capacity: 10kA"}
+                multiline
+                rows={4}
+                fullWidth
+                size="small"
+                value={form.specsText}
+                onChange={(e) => setForm({ ...form, specsText: e.target.value })}
+              />
+            </Stack>
+          </DialogContent>
+          <DialogActions sx={{ px: 3, pb: 2 }}>
+            <Button onClick={() => setDialogOpen(false)} disabled={saving}>Cancel</Button>
+            <Button type="submit" variant="contained" disabled={saving}>{saving ? "Saving..." : editing ? "Save Changes" : "Create Product"}</Button>
+          </DialogActions>
+        </form>
+      </Dialog>
 
       <Dialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} fullWidth maxWidth="xs">
         <DialogTitle>Delete product?</DialogTitle>
