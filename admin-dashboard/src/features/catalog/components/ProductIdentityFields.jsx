@@ -3,7 +3,7 @@ import { FormField } from "@/shared/components/FormLayout";
 
 const hint = (text) => <span style={{ opacity: 0.45 }}>{text}</span>;
 
-export default function ProductIdentityFields({ form, setForm, categories, brands }) {
+export default function ProductIdentityFields({ codeLocked, form, setForm, categories, brands }) {
   const field = (name) => ({
     id: name,
     value: form[name],
@@ -16,7 +16,7 @@ export default function ProductIdentityFields({ form, setForm, categories, brand
   return (
     <>
       <FormField label="Product Code" htmlFor="product_code">
-        <TextField placeholder="e.g. PCB-0050 (leave blank to auto-generate)" {...field("product_code")} />
+        <TextField placeholder="e.g. PCB-0050 (leave blank to auto-generate)" {...field("product_code")} disabled={codeLocked} />
       </FormField>
       <FormField label="SKU" htmlFor="sku" required>
         <TextField required placeholder="e.g. SCAD-LED-12V-001" {...field("sku")} />

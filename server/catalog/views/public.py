@@ -8,7 +8,7 @@ from rbac.permissions import HasPermission
 from rest_framework.permissions import AllowAny
 
 from ..models import Product
-from ..serializers import ProductSerializer
+from ..serializers import PublicProductSerializer
 
 class PublicCatalogProductsView(APIView):
     """Read-only public product catalog for the Vidhyum commercial storefront."""
@@ -23,5 +23,5 @@ class PublicCatalogProductsView(APIView):
             .prefetch_related("images", "stock_levels", "attribute_values__attribute")
             .order_by("sort_order", "id")
         )
-        serializer = ProductSerializer(qs, many=True)
+        serializer = PublicProductSerializer(qs, many=True)
         return Response({"products": serializer.data}, status=status.HTTP_200_OK)

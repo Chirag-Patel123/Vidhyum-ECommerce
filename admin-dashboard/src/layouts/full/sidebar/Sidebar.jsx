@@ -228,7 +228,7 @@ export default function Sidebar({
           <Stack spacing={1.5}>
             <Button
               component="a"
-              href="http://localhost:5174"
+              href="http://localhost:5173"
               target="_blank"
               rel="noopener noreferrer"
               fullWidth
@@ -268,7 +268,7 @@ export default function Sidebar({
             <Tooltip title="Open Vidhyum Store" placement="right">
               <Box
                 component="a"
-                href="http://localhost:5174"
+                href="http://localhost:5173"
                 target="_blank"
                 rel="noopener noreferrer"
                 sx={{

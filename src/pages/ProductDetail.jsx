@@ -79,12 +79,18 @@ export default function ProductDetail() {
 
             {/* Rating */}
             <div className="mb-4 flex items-center gap-2">
-              <div className="flex">
-                {[...Array(5)].map((_, i) => (
-                  <Star key={i} className={`h-4 w-4 ${i < Math.floor(product.rating) ? "fill-warning text-warning" : "text-muted"}`} />
-                ))}
-              </div>
-              <span className="text-sm text-muted-foreground">{product.rating.toFixed(1)} ({product.reviewCount} reviews)</span>
+              {product.reviewCount > 0 ? (
+                <>
+                  <div className="flex">
+                    {[...Array(5)].map((_, i) => (
+                      <Star key={i} className={`h-4 w-4 ${i < Math.floor(product.rating) ? "fill-warning text-warning" : "text-muted"}`} />
+                    ))}
+                  </div>
+                  <span className="text-sm text-muted-foreground">{product.rating.toFixed(1)} ({product.reviewCount} reviews)</span>
+                </>
+              ) : (
+                <span className="text-xs text-muted-foreground">No reviews yet</span>
+              )}
             </div>
 
             {/* Price */}

@@ -44,12 +44,18 @@ export function ProductCard({ product }) {
 
         {/* Rating */}
         <div className="mb-2 flex items-center gap-1">
-          <div className="flex">
-            {[...Array(5)].map((_, i) => (
-              <Star key={i} className={`h-3 w-3 ${i < Math.floor(product.rating) ? "fill-warning text-warning" : "text-muted"}`} />
-            ))}
-          </div>
-          <span className="text-xs text-muted-foreground">{product.reviewCount} reviews</span>
+          {product.reviewCount > 0 ? (
+            <>
+              <div className="flex">
+                {[...Array(5)].map((_, i) => (
+                  <Star key={i} className={`h-3 w-3 ${i < Math.floor(product.rating) ? "fill-warning text-warning" : "text-muted"}`} />
+                ))}
+              </div>
+              <span className="text-xs text-muted-foreground">{product.reviewCount} reviews</span>
+            </>
+          ) : (
+            <span className="text-xs text-muted-foreground">No reviews yet</span>
+          )}
         </div>
 
         {/* Specs preview */}

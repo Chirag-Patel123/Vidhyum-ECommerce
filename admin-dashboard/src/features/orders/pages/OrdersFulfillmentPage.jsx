@@ -32,7 +32,7 @@ import { LiveTrackingMap } from "@/shared/components/LiveTrackingMap";
 import { exportToCsv } from "@/shared/utils/exportCsv";
 import { ordersApi } from "../api/orders.api";
 
-const STOREFRONT_URL = (import.meta.env.VITE_BUYER_URL || "http://localhost:5174").replace(/\/$/, "");
+const STOREFRONT_URL = (import.meta.env.VITE_BUYER_URL || "http://localhost:5173").replace(/\/$/, "");
 
 const ORDER_STATUSES = [
   "pending_payment",

@@ -23,9 +23,9 @@ class ProductImageUploadView(APIView):
         from django.conf import settings
 
         ext = Path(upload.name).suffix.lower()
-        if ext not in {".png", ".jpg", ".jpeg", ".webp", ".svg"}:
+        if ext not in {".png", ".jpg", ".jpeg", ".webp"}:
             return Response(
-                {"detail": "Unsupported file type. Use PNG, JPG, JPEG, WEBP, or SVG."},
+                {"detail": "Unsupported file type. Use PNG, JPG, JPEG, or WEBP."},
                 status=status.HTTP_400_BAD_REQUEST,
             )
         if upload.size > 5 * 1024 * 1024:

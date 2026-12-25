@@ -3,11 +3,13 @@ import { IconUpload } from "@tabler/icons-react";
 import { FormDialog, FormField, FormSection } from "@/shared/components/FormLayout";
 import ProductIdentityFields from "./ProductIdentityFields";
 import VariantFields from "./VariantFields";
+import { useAuth } from "@/features/auth/context/AuthContext";
 
 export default function ProductFormDialog({
   open, editing, form, setForm, categories, brands, saving, error, onError,
   uploadingImage, onImageUpload, onClose, onSubmit,
 }) {
+  const { hasPermission } = useAuth();
   const set = (name) => (e) => setForm((f) => ({ ...f, [name]: e.target.value }));
 
   return (
@@ -22,7 +24,7 @@ export default function ProductFormDialog({
       onSubmit={onSubmit}
     >
       <FormSection title="Basic Information">
-        <ProductIdentityFields form={form} setForm={setForm} categories={categories} brands={brands} />
+        <ProductIdentityFields codeLocked={Boolean(editing) && !hasPermission("sku.edit_code")} form={form} setForm={setForm} categories={categories} brands={brands} />
         <FormField label="Description" htmlFor="description">
           <TextField id="description" multiline rows={3} placeholder="e.g. Compact 12V constant-current driver for LED lighting" fullWidth size="small" value={form.description} onChange={set("description")} />
         </FormField>
@@ -105,7 +107,7 @@ export default function ProductFormDialog({
                   <input
                     type="file"
                     hidden
-                    accept="image/png,image/jpeg,image/webp,image/svg+xml"
+                    accept="image/png,image/jpeg,image/webp"
                     onChange={onImageUpload}
                   />
                 </Button>

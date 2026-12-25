@@ -99,6 +99,10 @@ class ProductSerializer(serializers.ModelSerializer):
             if self.instance:
                 raise serializers.ValidationError("Product Code cannot be blank.")
             return code
+        if self.instance and code != self.instance.product_code:
+            request = self.context.get("request")
+            if not (request and request.user.has_rbac_permission("sku.edit_code")):
+                raise serializers.ValidationError("You do not have permission to change the Product Code.")
         others = Product.objects.filter(product_code__iexact=code)
         if self.instance:
             others = others.exclude(pk=self.instance.pk)
@@ -261,14 +265,15 @@ class ProductSerializer(serializers.ModelSerializer):
             if image_url is not None:
                 cleaned = image_url.strip()
                 if cleaned:
-                    ProductImage.objects.filter(product=product).delete()
-                    ProductImage.objects.create(
-                        product=product,
-                        url=cleaned,
-                        alt_text=product.name,
-                        is_primary=True,
-                        sort_order=0,
-                    )
+                    # Replace only the primary image; other gallery images stay.
+                    primary = ProductImage.objects.filter(product=product).order_by("-is_primary", "sort_order", "id").first()
+                    if not primary:
+                        ProductImage.objects.create(
+                            product=product, url=cleaned, alt_text=product.name, is_primary=True, sort_order=0
+                        )
+                    elif primary.url != cleaned:
+                        primary.url, primary.is_primary = cleaned, True
+                        primary.save()
             if set_stock is not None or set_reorder_level is not None:
                 wh = _get_default_warehouse()
                 sl, _ = StockLevel.objects.select_for_update().get_or_create(
@@ -298,3 +303,13 @@ class ProductSerializer(serializers.ModelSerializer):
                         )
                 sl.save()
         return product
+
+
+class PublicProductSerializer(ProductSerializer):
+    """Shop visitors must not see stock numbers."""
+
+    class Meta(ProductSerializer.Meta):
+        fields = [
+            f for f in ProductSerializer.Meta.fields
+            if f not in {"stock_quantity", "available_quantity", "reorder_level", "is_low_stock"}
+        ]

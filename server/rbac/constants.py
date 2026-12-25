@@ -80,6 +80,12 @@ SYSTEM_PERMISSIONS = [
         "description": "Create, update, and retire product SKUs.",
     },
     {
+        "code": "sku.edit_code",
+        "name": "Edit Product Code",
+        "module": "sku",
+        "description": "Change the Product Code of an existing product.",
+    },
+    {
         "code": "materials.view",
         "name": "View Materials",
         "module": "materials",
@@ -161,6 +167,7 @@ SYSTEM_ROLES = [
             "inventory.manage",
             "sku.view",
             "sku.manage",
+            "sku.edit_code",
             "materials.view",
             "materials.manage",
             "finance.view",
@@ -197,6 +204,7 @@ SYSTEM_ROLES = [
             "dashboard.view",
             "sku.view",
             "sku.manage",
+            "sku.edit_code",
             "inventory.view",
             "materials.view",
         ],
