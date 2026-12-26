@@ -179,6 +179,29 @@ export default function InventoryPage() {
     loadData(false);
   }, [loadData]);
 
+  useEffect(() => {
+    const handleAction = (e) => {
+      switch (e.detail) {
+        case "inward":
+          setInwardOpen(true);
+          break;
+        case "outward":
+          setOutwardOpen(true);
+          break;
+        case "transfer":
+          setTransferOpen(true);
+          break;
+        case "adjustment":
+          setAdjustmentOpen(true);
+          break;
+        default:
+          break;
+      }
+    };
+    window.addEventListener("inventory:action", handleAction);
+    return () => window.removeEventListener("inventory:action", handleAction);
+  }, []);
+
   const warehouses = data?.warehouses || [];
   const bins = data?.stock_bins || [];
   const entries = data?.stock_entries || [];
@@ -259,12 +282,19 @@ export default function InventoryPage() {
           >
             Refresh
           </Button>
-          <Button variant="outlined" onClick={() => setInwardOpen(true)}>Stock Inward</Button>
-          <Button variant="outlined" onClick={() => setOutwardOpen(true)}>Stock Outward</Button>
-          <Button variant="outlined" onClick={() => setTransferOpen(true)}>Stock Transfer</Button>
-          <Button variant="outlined" onClick={() => setAdjustmentOpen(true)}>Stock Adjustment</Button>
+          <Stack
+            direction="row"
+            flexWrap="wrap"
+            gap={1}
+            sx={{ display: { xs: "flex", md: "none" } }}
+          >
+            <Button variant="contained" size="small" onClick={() => setInwardOpen(true)}>Stock Inward</Button>
+            <Button variant="contained" size="small" onClick={() => setOutwardOpen(true)}>Stock Outward</Button>
+            <Button variant="contained" size="small" onClick={() => setTransferOpen(true)}>Stock Transfer</Button>
+            <Button variant="contained" size="small" onClick={() => setAdjustmentOpen(true)}>Stock Adjustment</Button>
+          </Stack>
           {canManage && (
-            <Button variant="contained" onClick={() => setWhAddOpen(true)}>Add Warehouse</Button>
+            <Button variant="contained" size="small" onClick={() => setWhAddOpen(true)}>Add Warehouse</Button>
           )}
         </Stack>
       </Stack>

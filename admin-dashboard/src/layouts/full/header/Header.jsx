@@ -24,7 +24,7 @@ import {
   IconUserPlus,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 import {
   getNotificationsApi,
   markAllNotificationsReadApi,
@@ -68,6 +68,10 @@ const ToolbarStyled = styled(Toolbar)(({ theme }) => ({
 export default function Header({ toggleMobileSidebar }) {
   const { user, hasPermission } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+  const isInventoryPage = location.pathname.startsWith("/inventory");
+  const dispatchInventoryAction = (action) =>
+    window.dispatchEvent(new CustomEvent("inventory:action", { detail: action }));
   const [notifAnchor, setNotifAnchor] = useState(null);
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -340,7 +344,41 @@ export default function Header({ toggleMobileSidebar }) {
           </Stack>
         </Menu>
 
-        <Box flexGrow={1} />
+        <Box
+          sx={{
+            flexGrow: 1,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            px: 2,
+          }}
+        >
+          {isInventoryPage && (
+            <Stack
+              direction="row"
+              spacing={1.5}
+              alignItems="center"
+              sx={{ display: { xs: "none", md: "flex" } }}
+            >
+              {[
+                { key: "inward", label: "Stock Inward" },
+                { key: "outward", label: "Stock Outward" },
+                { key: "transfer", label: "Stock Transfer" },
+                { key: "adjustment", label: "Stock Adjustment" },
+              ].map((btn) => (
+                <Button
+                  key={btn.key}
+                  variant="contained"
+                  size="small"
+                  onClick={() => dispatchInventoryAction(btn.key)}
+                  sx={{ whiteSpace: "nowrap", fontWeight: 600, px: 2 }}
+                >
+                  {btn.label}
+                </Button>
+              ))}
+            </Stack>
+          )}
+        </Box>
 
         <Stack direction="row" spacing={1.5} alignItems="center">
           <Chip
