@@ -24,6 +24,7 @@ def _serialize_stock_level(sl: StockLevel) -> dict:
         "warehouse_id": sl.warehouse_id,
         "warehouse_code": sl.warehouse.code,
         "warehouse_name": sl.warehouse.name,
+        "damaged_quantity": sl.damaged_quantity,
         "rack": sl.rack,
         "shelf": sl.shelf,
         "bin": sl.bin,

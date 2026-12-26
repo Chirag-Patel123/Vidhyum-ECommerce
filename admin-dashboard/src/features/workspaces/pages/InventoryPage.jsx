@@ -35,6 +35,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import WarehousesCard from "../components/WarehousesCard";
+import StockInwardDialog from "../components/StockInwardDialog";
 import { getApiErrorMessage } from "@/shared/api/client";
 import { inventoryApi } from "@/features/workspaces/api/inventory.api";
 import { workspacesApi } from "@/features/workspaces/api/workspaces.api";
@@ -63,6 +64,7 @@ export default function InventoryPage() {
   const [binsOpen, setBinsOpen] = useState(false);
   const [whListOpen, setWhListOpen] = useState(false);
   const [whAddOpen, setWhAddOpen] = useState(false);
+  const [inwardOpen, setInwardOpen] = useState(false);
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
 
   const loadData = useCallback(async (showToast = false) => {
@@ -223,6 +225,7 @@ export default function InventoryPage() {
           >
             Refresh
           </Button>
+          <Button variant="outlined" onClick={() => setInwardOpen(true)}>Stock Inward</Button>
           {canManage && (
             <Button variant="contained" onClick={() => setWhAddOpen(true)}>Add Warehouse</Button>
           )}
@@ -406,6 +409,14 @@ export default function InventoryPage() {
           </TableContainer>
         </DashboardCard>
       </Box>
+
+      <StockInwardDialog
+        open={inwardOpen}
+        onClose={() => setInwardOpen(false)}
+        canManage={canManage}
+        canConfirm={hasPermission("inventory.confirm_inward")}
+        onStockChanged={() => loadData()}
+      />
 
       <WarehousesCard
         canManage={canManage}

@@ -55,14 +55,13 @@ export default function CatalogProductsPage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [brands, setBrands] = useState([]);
-  const [summary, setSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [variantsOf, setVariantsOf] = useState(null);
-  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [stockPopup, setStockPopup] = useState(null); // "low" | "out"
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -77,16 +76,14 @@ export default function CatalogProductsPage() {
     setLoading(true);
     setError("");
     try {
-      const [prods, cats, brs, sum] = await Promise.all([
+      const [prods, cats, brs] = await Promise.all([
         catalogApi.listProducts(),
         catalogApi.getCategories(),
         catalogApi.getBrands(),
-        catalogApi.getSummary(),
       ]);
       setProducts(prods || []);
       setCategories(cats || []);
       setBrands(brs || []);
-      setSummary(sum || null);
     } catch (err) {
       setError(getApiErrorMessage(err, "Could not load Vidhyum catalog."));
     } finally {
@@ -98,10 +95,17 @@ export default function CatalogProductsPage() {
     loadAll();
   }, [loadAll]);
 
+  // Cards and popups follow the selected category.
+  const inCategory = products.filter(
+    (p) => !categoryFilter || [p.category, ...(p.additional_categories || [])].some((id) => String(id) === String(categoryFilter))
+  );
+  const lowStock = inCategory.filter((p) => p.is_low_stock);
+  const outOfStock = inCategory.filter((p) => p.is_active && p.supply_method === "stocked" && p.available_quantity <= 0);
+  const stockPopupRows = stockPopup === "out" ? outOfStock : lowStock;
+
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
-      if (lowStockOnly && !p.is_low_stock) return false;
       if (categoryFilter && ![p.category, ...(p.additional_categories || [])].some((id) => String(id) === String(categoryFilter))) return false;
       if (typeFilter && p.selling_method !== typeFilter && p.supply_method !== typeFilter) return false;
       if (!q) return true;
@@ -115,7 +119,7 @@ export default function CatalogProductsPage() {
         (p.variant_label || "").toLowerCase().includes(q)
       );
     });
-  }, [products, search, categoryFilter, lowStockOnly, typeFilter]);
+  }, [products, search, categoryFilter, typeFilter]);
 
   const openCreate = () => {
     setEditing(null);
@@ -309,7 +313,7 @@ export default function CatalogProductsPage() {
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <DashboardCard title="Total SKUs">
             <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700}>{summary?.total_products ?? 0}</Typography>
+              <Typography variant="h3" fontWeight={700}>{inCategory.length}</Typography>
               <IconPackages size={30} color="#5D87FF" />
             </Stack>
           </DashboardCard>
@@ -317,26 +321,30 @@ export default function CatalogProductsPage() {
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <DashboardCard title="Published Products">
             <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700} color="success.main">{summary?.active_products ?? 0}</Typography>
+              <Typography variant="h3" fontWeight={700} color="success.main">{inCategory.filter((p) => p.is_active).length}</Typography>
               <IconPackages size={30} color="#13DEB9" />
             </Stack>
           </DashboardCard>
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <Box onClick={() => setStockPopup("low")} sx={{ cursor: "pointer" }} title="Click to see products">
           <DashboardCard title="Low Stock Alerts">
             <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700} color="warning.main">{summary?.low_stock_count ?? 0}</Typography>
+              <Typography variant="h3" fontWeight={700} color="warning.main">{lowStock.length}</Typography>
               <IconAlertTriangle size={30} color="#FFAE1F" />
             </Stack>
           </DashboardCard>
+          </Box>
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+          <Box onClick={() => setStockPopup("out")} sx={{ cursor: "pointer" }} title="Click to see products">
           <DashboardCard title="Out of Stock">
             <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700} color="error.main">{summary?.out_of_stock_count ?? 0}</Typography>
+              <Typography variant="h3" fontWeight={700} color="error.main">{outOfStock.length}</Typography>
               <IconBoxOff size={30} color="#FA896B" />
             </Stack>
           </DashboardCard>
+          </Box>
         </Grid>
       </Grid>
 
@@ -344,14 +352,6 @@ export default function CatalogProductsPage() {
         title="Product Inventory"
         action={
           <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems="center">
-            <Chip
-              label={`Low Stock Only (${summary?.low_stock_count ?? 0})`}
-              color={lowStockOnly ? "warning" : "default"}
-              variant={lowStockOnly ? "filled" : "outlined"}
-              size="small"
-              icon={<IconAlertTriangle size={14} />}
-              onClick={() => setLowStockOnly((v) => !v)}
-            />
             <TextField
               select
               size="small"
@@ -457,7 +457,7 @@ export default function CatalogProductsPage() {
                         <Switch size="small" checked={Boolean(p.is_active)} disabled={!canManage} onChange={() => handleToggleActive(p)} />
                       </TableCell>
                       {canManage && (
-                        <TableCell align="right">
+                        <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
                           <Tooltip title="Variants"><IconButton size="small" onClick={() => setVariantsOf(p)}><IconVersions size={16} /></IconButton></Tooltip>
                           <Tooltip title="Edit Product"><IconButton size="small" onClick={() => openEdit(p)}><IconEdit size={16} /></IconButton></Tooltip>
                           <Tooltip title="Delete Product"><IconButton size="small" color="error" onClick={() => setDeleteTarget(p)}><IconTrash size={16} /></IconButton></Tooltip>
@@ -471,6 +471,46 @@ export default function CatalogProductsPage() {
           </TableContainer>
         )}
       </DashboardCard>
+
+      <Dialog open={Boolean(stockPopup)} onClose={() => setStockPopup(null)} fullWidth maxWidth="md">
+        <DialogTitle sx={{ fontWeight: 700 }}>
+          {stockPopup === "out" ? "Out of Stock" : "Low Stock Alerts"} ({stockPopupRows.length})
+        </DialogTitle>
+        <DialogContent dividers>
+          <TableContainer sx={{ border: 1, borderColor: "divider", borderRadius: 1, maxHeight: 420 }}>
+            <Table size="small" stickyHeader sx={{ "& td, & th": { py: 1.25, px: 1.5 }, "& th": { fontWeight: 700, whiteSpace: "nowrap", bgcolor: "grey.100" } }}>
+              <TableHead>
+                <TableRow>
+                  <TableCell>#</TableCell>
+                  <TableCell>SKU</TableCell>
+                  <TableCell>Product</TableCell>
+                  <TableCell align="center">Available</TableCell>
+                  <TableCell align="center">Reorder At</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {stockPopupRows.map((p, index) => (
+                  <TableRow key={p.id} hover>
+                    <TableCell>{index + 1}</TableCell>
+                    <TableCell sx={{ whiteSpace: "nowrap", fontWeight: 600 }}>{p.sku}</TableCell>
+                    <TableCell>{p.name}</TableCell>
+                    <TableCell align="center">
+                      <Chip size="small" variant="outlined" label={p.available_quantity} color={p.available_quantity <= 0 ? "error" : "warning"} />
+                    </TableCell>
+                    <TableCell align="center">{p.reorder_level}</TableCell>
+                  </TableRow>
+                ))}
+                {!stockPopupRows.length && (
+                  <TableRow><TableCell colSpan={5} align="center">No products.</TableCell></TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setStockPopup(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
 
       <VariantGeneratorDialog product={variantsOf} products={products} onClose={() => setVariantsOf(null)} onSaved={loadAll} />
 

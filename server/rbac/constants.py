@@ -86,6 +86,12 @@ SYSTEM_PERMISSIONS = [
         "description": "Change the Product Code of an existing product.",
     },
     {
+        "code": "inventory.confirm_inward",
+        "name": "Confirm Stock Inward",
+        "module": "inventory",
+        "description": "Confirm a stock inward entry so that stock is added.",
+    },
+    {
         "code": "materials.view",
         "name": "View Materials",
         "module": "materials",
@@ -165,6 +171,7 @@ SYSTEM_ROLES = [
             "audit.view",
             "inventory.view",
             "inventory.manage",
+            "inventory.confirm_inward",
             "sku.view",
             "sku.manage",
             "sku.edit_code",
@@ -189,6 +196,7 @@ SYSTEM_ROLES = [
             "users.view",
             "inventory.view",
             "inventory.manage",
+            "inventory.confirm_inward",
             "sku.view",
             "materials.view",
             "orders.view",

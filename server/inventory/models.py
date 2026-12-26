@@ -41,6 +41,7 @@ class StockLevel(TimeStampedModel):
     """Units of one product in one warehouse."""
 
     product = models.ForeignKey("catalog.Product", on_delete=models.CASCADE, related_name="stock_levels")
+    damaged_quantity = models.PositiveIntegerField(default=0)  # never sold
     # Optional place inside the warehouse.
     rack = models.CharField(max_length=40, blank=True, default="")
     shelf = models.CharField(max_length=40, blank=True, default="")
@@ -79,6 +80,7 @@ class StockMovement(models.Model):
         ORDER_DEDUCTION = "order_deduction", "Deducted for order"
         ORDER_RESTORE = "order_restore", "Restored from cancelled order"
         ADJUSTMENT = "adjustment", "Manual adjustment"
+        TRANSFER_OUT = "transfer_out", "Sent to another warehouse"
 
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="stock_movements")
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="stock_movements")
@@ -227,3 +229,42 @@ class MaterialRequestItem(models.Model):
 
     def __str__(self) -> str:
         return f"{self.quantity} x {self.material.code}"
+
+
+class StockInward(TimeStampedModel):
+    """A receipt of stock. Stock changes only when it is confirmed."""
+
+    class Type(models.TextChoices):
+        MANUFACTURING = "manufacturing", "Manufacturing Completed"
+        PURCHASE = "purchase", "Supplier Purchase"
+        TRANSFER = "transfer", "Partner Warehouse Receipt"
+        RETURN = "return", "Customer Return"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        CONFIRMED = "confirmed", "Confirmed"
+
+    inward_date = models.DateField()
+    inward_type = models.CharField(max_length=20, choices=Type.choices)
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="inwards")
+    source_warehouse = models.ForeignKey(Warehouse, null=True, blank=True, on_delete=models.PROTECT, related_name="+")
+    reference = models.CharField(max_length=64, blank=True, default="")
+    remarks = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    received_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, on_delete=models.SET_NULL, related_name="+")
+    confirmed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+    class Meta:
+        ordering = ["-id"]
+
+    @property
+    def number(self) -> str:
+        return f"INW-{self.pk:05d}"
+
+
+class StockInwardLine(models.Model):
+    inward = models.ForeignKey(StockInward, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
+    received = models.PositiveIntegerField()
+    accepted = models.PositiveIntegerField()
+    rejected = models.PositiveIntegerField(default=0)
