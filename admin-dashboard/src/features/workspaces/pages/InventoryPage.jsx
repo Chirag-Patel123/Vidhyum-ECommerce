@@ -36,6 +36,7 @@ import { Link } from "react-router-dom";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import WarehousesCard from "../components/WarehousesCard";
 import StockInwardDialog from "../components/StockInwardDialog";
+import StockOutwardDialog from "../components/StockOutwardDialog";
 import { getApiErrorMessage } from "@/shared/api/client";
 import { inventoryApi } from "@/features/workspaces/api/inventory.api";
 import { workspacesApi } from "@/features/workspaces/api/workspaces.api";
@@ -49,6 +50,14 @@ export default function InventoryPage() {
   const [data, setData] = useState(null);
   const [stockLevels, setStockLevels] = useState([]);
   const [stockSummary, setStockSummary] = useState({ total_skus: 0, low_stock_count: 0, out_of_stock_count: 0 });
+  const [reservations, setReservations] = useState([]);
+  const [reservationSummary, setReservationSummary] = useState({
+    active_count: 0,
+    active_units: 0,
+    released_count: 0,
+    consumed_count: 0,
+  });
+  const [resFilter, setResFilter] = useState("active");
   const [lowStockOnly, setLowStockOnly] = useState(false);
   const [adjustTarget, setAdjustTarget] = useState(null);
   const [adjustDelta, setAdjustDelta] = useState("");
@@ -65,15 +74,17 @@ export default function InventoryPage() {
   const [whListOpen, setWhListOpen] = useState(false);
   const [whAddOpen, setWhAddOpen] = useState(false);
   const [inwardOpen, setInwardOpen] = useState(false);
+  const [outwardOpen, setOutwardOpen] = useState(false);
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
 
   const loadData = useCallback(async (showToast = false) => {
     setLoading(true);
     setError("");
     try {
-      const [itemsRes, stockRes] = await Promise.allSettled([
+      const [itemsRes, stockRes, resRes] = await Promise.allSettled([
         workspacesApi.getInventory(),
         inventoryApi.listStockLevels(),
+        inventoryApi.listReservations(),
       ]);
       if (itemsRes.status === "fulfilled") {
         setData(itemsRes.value);
@@ -85,6 +96,17 @@ export default function InventoryPage() {
         );
       } else {
         setError(getApiErrorMessage(stockRes.reason, "Could not load stock levels."));
+      }
+      if (resRes.status === "fulfilled") {
+        setReservations(resRes.value?.reservations || []);
+        setReservationSummary(
+          resRes.value?.summary || {
+            active_count: 0,
+            active_units: 0,
+            released_count: 0,
+            consumed_count: 0,
+          }
+        );
       }
       if (showToast) {
         setToast({ open: true, message: "Inventory refreshed.", severity: "success" });
@@ -185,7 +207,7 @@ export default function InventoryPage() {
             Live warehouses, stock levels, and recent stock movements loaded locally
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1}>
+        <Stack direction="row" flexWrap="wrap" gap={1}>
           <Button component={Link} to="/skus" variant="outlined" size="small">
             View SKUs
           </Button>
@@ -226,6 +248,7 @@ export default function InventoryPage() {
             Refresh
           </Button>
           <Button variant="outlined" onClick={() => setInwardOpen(true)}>Stock Inward</Button>
+          <Button variant="outlined" onClick={() => setOutwardOpen(true)}>Stock Outward</Button>
           {canManage && (
             <Button variant="contained" onClick={() => setWhAddOpen(true)}>Add Warehouse</Button>
           )}
@@ -316,7 +339,7 @@ export default function InventoryPage() {
         <DashboardCard
           title={`Vidhyum Stock Levels (${filteredStockLevels.length})`}
           action={
-            <Stack direction="row" spacing={1} alignItems="center">
+            <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
               <Chip
                 label={lowStockOnly ? "Low Stock Only" : "All Stock"}
                 size="small"
@@ -343,11 +366,14 @@ export default function InventoryPage() {
             <Table stickyHeader size="small">
               <TableHead>
                 <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "#F8FAFC" } }}>
-                  <TableCell>SKU</TableCell>
                   <TableCell>Product</TableCell>
+                  <TableCell>Variant</TableCell>
+                  <TableCell>SKU</TableCell>
                   <TableCell>Warehouse</TableCell>
-                  <TableCell align="right">On Hand</TableCell>
+                  <TableCell align="right">Physical</TableCell>
+                  <TableCell align="right">Reserved</TableCell>
                   <TableCell align="right">Available</TableCell>
+                  <TableCell align="right">Damaged</TableCell>
                   <TableCell align="right">Reorder At</TableCell>
                   <TableCell>Status</TableCell>
                   {canManage && <TableCell align="right">Action</TableCell>}
@@ -356,7 +382,7 @@ export default function InventoryPage() {
               <TableBody>
                 {filteredStockLevels.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={canManage ? 8 : 7} align="center" sx={{ py: 4 }}>
+                    <TableCell colSpan={canManage ? 11 : 10} align="center" sx={{ py: 4 }}>
                       <Typography variant="body2" color="text.secondary">
                         No stock records match the current filter.
                       </Typography>
@@ -368,12 +394,28 @@ export default function InventoryPage() {
                     const isLow = sl.needs_reorder && !isOut;
                     return (
                       <TableRow key={sl.id} hover>
+                        <TableCell>
+                          <Typography variant="body2" fontWeight={600}>
+                            {sl.family_name || sl.product_name}
+                          </Typography>
+                          {sl.family_name && sl.family_name !== sl.product_name && (
+                            <Typography variant="caption" color="text.secondary">
+                              {sl.product_name}
+                            </Typography>
+                          )}
+                        </TableCell>
+                        <TableCell>{sl.variant_label || "—"}</TableCell>
                         <TableCell sx={{ fontWeight: 600 }}>{sl.product_sku}</TableCell>
-                        <TableCell>{sl.product_name}</TableCell>
                         <TableCell>{[sl.warehouse_code, sl.rack, sl.shelf, sl.bin].filter(Boolean).join(" / ")}</TableCell>
                         <TableCell align="right">{sl.quantity}</TableCell>
-                        <TableCell align="right" sx={{ fontWeight: 600 }}>
+                        <TableCell align="right" sx={{ color: sl.reserved_quantity > 0 ? "#D97706" : "text.secondary", fontWeight: sl.reserved_quantity > 0 ? 600 : 400 }}>
+                          {sl.reserved_quantity}
+                        </TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 700, color: isOut ? "#FA896B" : "#0F9D84" }}>
                           {sl.available_quantity}
+                        </TableCell>
+                        <TableCell align="right" sx={{ color: sl.damaged_quantity > 0 ? "#DC2626" : "text.secondary" }}>
+                          {sl.damaged_quantity ?? 0}
                         </TableCell>
                         <TableCell align="right">{sl.reorder_level}</TableCell>
                         <TableCell>
@@ -410,11 +452,106 @@ export default function InventoryPage() {
         </DashboardCard>
       </Box>
 
+      <Box mb={3}>
+        <DashboardCard
+          title={`Stock Reservations (${reservationSummary.active_units} units reserved across ${reservationSummary.active_count} active)`}
+          action={
+            <Stack direction="row" flexWrap="wrap" gap={1}>
+              {[
+                { key: "active", label: `Active (${reservationSummary.active_count})` },
+                { key: "consumed", label: `Dispatched (${reservationSummary.consumed_count})` },
+                { key: "released", label: `Released (${reservationSummary.released_count})` },
+                { key: "all", label: "All" },
+              ].map((opt) => (
+                <Chip
+                  key={opt.key}
+                  label={opt.label}
+                  size="small"
+                  clickable
+                  color={resFilter === opt.key ? "primary" : "default"}
+                  variant={resFilter === opt.key ? "filled" : "outlined"}
+                  onClick={() => setResFilter(opt.key)}
+                  sx={{ fontWeight: 600 }}
+                />
+              ))}
+            </Stack>
+          }
+        >
+          <TableContainer sx={{ maxHeight: 320, overflowY: "auto" }}>
+            <Table stickyHeader size="small">
+              <TableHead>
+                <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "#F8FAFC" } }}>
+                  <TableCell>Order</TableCell>
+                  <TableCell>Customer</TableCell>
+                  <TableCell>SKU</TableCell>
+                  <TableCell>Product</TableCell>
+                  <TableCell>Warehouse</TableCell>
+                  <TableCell align="right">Reserved Qty</TableCell>
+                  <TableCell>Status</TableCell>
+                  <TableCell>Note</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {reservations.filter((r) => resFilter === "all" || r.status === resFilter).length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={8} align="center" sx={{ py: 3 }}>
+                      <Typography variant="body2" color="text.secondary">
+                        No {resFilter === "all" ? "" : `${resFilter} `}stock reservations found.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  reservations
+                    .filter((r) => resFilter === "all" || r.status === resFilter)
+                    .map((r) => (
+                      <TableRow key={r.id} hover>
+                        <TableCell sx={{ fontWeight: 600 }}>{r.order_number}</TableCell>
+                        <TableCell>{r.customer_name}</TableCell>
+                        <TableCell sx={{ fontWeight: 600 }}>{r.product_sku}</TableCell>
+                        <TableCell>{r.product_name}</TableCell>
+                        <TableCell>{r.warehouse_code}</TableCell>
+                        <TableCell align="right" sx={{ fontWeight: 600 }}>{r.quantity}</TableCell>
+                        <TableCell>
+                          <Chip
+                            size="small"
+                            label={
+                              r.status === "active"
+                                ? "Reserved"
+                                : r.status === "consumed"
+                                ? "Dispatched"
+                                : "Released"
+                            }
+                            color={
+                              r.status === "active"
+                                ? "warning"
+                                : r.status === "consumed"
+                                ? "success"
+                                : "default"
+                            }
+                          />
+                        </TableCell>
+                        <TableCell>{r.note || "—"}</TableCell>
+                      </TableRow>
+                    ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DashboardCard>
+      </Box>
+
       <StockInwardDialog
         open={inwardOpen}
         onClose={() => setInwardOpen(false)}
         canManage={canManage}
         canConfirm={hasPermission("inventory.confirm_inward")}
+        onStockChanged={() => loadData()}
+      />
+
+      <StockOutwardDialog
+        open={outwardOpen}
+        onClose={() => setOutwardOpen(false)}
+        canManage={canManage}
         onStockChanged={() => loadData()}
       />
 
@@ -509,7 +646,7 @@ export default function InventoryPage() {
               onChange={(e) => setAdjustReorder(e.target.value)}
               helperText="Triggers an in-app bell alert when available stock falls to or below this."
             />
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" flexWrap="wrap" gap={1}>
               {["rack", "shelf", "bin"].map((f) => (
                 <TextField key={f} size="small" fullWidth label={`${f[0].toUpperCase()}${f.slice(1)} (optional)`}
                   value={place[f]} onChange={(e) => setPlace((p) => ({ ...p, [f]: e.target.value }))} />

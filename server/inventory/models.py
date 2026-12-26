@@ -81,10 +81,13 @@ class StockMovement(models.Model):
         ORDER_RESTORE = "order_restore", "Restored from cancelled order"
         ADJUSTMENT = "adjustment", "Manual adjustment"
         TRANSFER_OUT = "transfer_out", "Sent to another warehouse"
+        MANUFACTURING_ISSUE = "manufacturing_issue", "Manufacturing issue"
+        SUPPLIER_RETURN = "supplier_return", "Returned to supplier"
+        WRITE_OFF = "write_off", "Stock write-off"
 
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="stock_movements")
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="stock_movements")
-    movement_type = models.CharField(max_length=20, choices=Type.choices, db_index=True)
+    movement_type = models.CharField(max_length=24, choices=Type.choices, db_index=True)
     quantity_change = models.IntegerField(help_text="Positive adds stock, negative removes it.")
     balance_after = models.PositiveIntegerField(help_text="Stock level after this movement.")
     reference = models.CharField(max_length=64, blank=True, default="", help_text="e.g. the order number.")
@@ -268,3 +271,88 @@ class StockInwardLine(models.Model):
     received = models.PositiveIntegerField()
     accepted = models.PositiveIntegerField()
     rejected = models.PositiveIntegerField(default=0)
+
+
+class StockReservation(TimeStampedModel):
+    """Temporarily allocates stocked units to a confirmed/open customer order."""
+
+    class Status(models.TextChoices):
+        ACTIVE = "active", "Active"
+        RELEASED = "released", "Released"
+        CONSUMED = "consumed", "Consumed"
+
+    order = models.ForeignKey("orders.Order", on_delete=models.CASCADE, related_name="stock_reservations")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="stock_reservations")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="stock_reservations")
+    quantity = models.PositiveIntegerField()
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.ACTIVE, db_index=True)
+    released_at = models.DateTimeField(null=True, blank=True)
+    consumed_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=255, blank=True, default="")
+
+    class Meta:
+        ordering = ["-created_at", "-id"]
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="stock_reservation_qty_positive"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.order.order_number}: {self.product.sku} x{self.quantity} ({self.status})"
+
+
+class StockOutward(TimeStampedModel):
+    """An issue or dispatch of stock. Physical stock decreases when confirmed."""
+
+    class Type(models.TextChoices):
+        CUSTOMER_ORDER = "customer_order", "Customer Order"
+        MANUFACTURING = "manufacturing", "Manufacturing Issue"
+        TRANSFER = "transfer", "Warehouse Transfer"
+        SUPPLIER_RETURN = "supplier_return", "Supplier Return"
+        WRITE_OFF = "write_off", "Stock Write-off"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        CONFIRMED = "confirmed", "Confirmed"
+
+    outward_date = models.DateField()
+    outward_type = models.CharField(max_length=24, choices=Type.choices)
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="outwards")
+    destination_warehouse = models.ForeignKey(
+        Warehouse, null=True, blank=True, on_delete=models.PROTECT, related_name="+"
+    )
+    order = models.ForeignKey(
+        "orders.Order", null=True, blank=True, on_delete=models.SET_NULL, related_name="stock_outwards"
+    )
+    reference = models.CharField(max_length=64, blank=True, default="")
+    remarks = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(max_length=20, choices=Status.choices, default=Status.DRAFT)
+    issued_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    confirmed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+
+    class Meta:
+        ordering = ["-id"]
+
+    @property
+    def number(self) -> str:
+        return f"OUT-{self.pk:05d}"
+
+    def __str__(self) -> str:
+        return f"{self.number} ({self.outward_type})"
+
+
+class StockOutwardLine(models.Model):
+    outward = models.ForeignKey(StockOutward, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
+    quantity = models.PositiveIntegerField()
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=Q(quantity__gt=0), name="stock_outward_line_qty_positive"),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.product.sku} x{self.quantity}"

@@ -16,11 +16,19 @@ from .models import StockLevel, StockMovement
 
 def _serialize_stock_level(sl: StockLevel) -> dict:
     available = sl.quantity - sl.reserved_quantity
+    product = sl.product
+    family_name = product.family.name if getattr(product, "family_id", None) and product.family else ""
+    attr_vals = []
+    if hasattr(product, "attribute_values"):
+        attr_vals = [av.value for av in product.attribute_values.all()]
+    variant_label = " / ".join(attr_vals)
     return {
         "id": sl.id,
         "product_id": sl.product_id,
-        "product_sku": sl.product.sku,
-        "product_name": sl.product.name,
+        "product_sku": product.sku,
+        "product_name": product.name,
+        "family_name": family_name,
+        "variant_label": variant_label,
         "warehouse_id": sl.warehouse_id,
         "warehouse_code": sl.warehouse.code,
         "warehouse_name": sl.warehouse.name,
@@ -32,8 +40,8 @@ def _serialize_stock_level(sl: StockLevel) -> dict:
         "reserved_quantity": sl.reserved_quantity,
         "available_quantity": available,
         "reorder_level": sl.reorder_level,
-        "supply_method": sl.product.supply_method,
-        "needs_reorder": sl.product.supply_method == "stocked" and available <= sl.reorder_level,
+        "supply_method": product.supply_method,
+        "needs_reorder": product.supply_method == "stocked" and available <= sl.reorder_level,
         "updated_at": sl.updated_at.isoformat(),
     }
 
@@ -59,7 +67,8 @@ class StockLevelListView(APIView):
 
     def get(self, request):
         qs = (
-            StockLevel.objects.select_related("product", "warehouse")
+            StockLevel.objects.select_related("product", "product__family", "warehouse")
+            .prefetch_related("product__attribute_values")
             .order_by("product__sku", "warehouse__code")
         )
         items = [_serialize_stock_level(sl) for sl in qs]

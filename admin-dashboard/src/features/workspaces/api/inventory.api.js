@@ -35,6 +35,27 @@ export const inventoryApi = {
   async deleteInward(id) {
     await apiClient.delete(`/inventory/inwards/${id}/`);
   },
+  async listOutwards() {
+    const { data } = await apiClient.get("/inventory/outwards/");
+    return data;
+  },
+  async saveOutward({ id, ...payload }) {
+    const { data } = id
+      ? await apiClient.patch(`/inventory/outwards/${id}/`, payload)
+      : await apiClient.post("/inventory/outwards/", payload);
+    return data;
+  },
+  async confirmOutward(id) {
+    await apiClient.post(`/inventory/outwards/${id}/confirm/`);
+  },
+  async deleteOutward(id) {
+    await apiClient.delete(`/inventory/outwards/${id}/`);
+  },
+  async listReservations(status = "") {
+    const params = status ? { status } : undefined;
+    const { data } = await apiClient.get("/inventory/reservations/", { params });
+    return data;
+  },
   async listProducts() {
     const { data } = await apiClient.get("/catalog/products/");
     return data.products || data;

@@ -600,53 +600,14 @@ class ShopOrdersView(APIView):
                     line_total=line_total,
                     image_url=img_url,
                 )
-                if warehouse:
-                    sl, _ = StockLevel.objects.select_for_update().get_or_create(
-                        product=prod, warehouse=warehouse, defaults={"quantity": 0, "reorder_level": 10}
-                    )
-                    available = sl.quantity - sl.reserved_quantity
-                    if qty > available:
-                        transaction.set_rollback(True)
-                        return Response(
-                            {
-                                "message": (
-                                    f"Only {max(0, available)} unit(s) of {prod.name} ({prod.sku}) available in stock."
-                                )
-                            },
-                            status=status.HTTP_400_BAD_REQUEST,
-                        )
-                    deduct = qty
-                    if deduct > 0:
-                        sl.quantity -= deduct
-                        sl.save(update_fields=["quantity", "updated_at"])
-                        StockMovement.objects.create(
-                            product=prod,
-                            warehouse=warehouse,
-                            movement_type=StockMovement.Type.ORDER_DEDUCTION,
-                            quantity_change=-deduct,
-                            balance_after=sl.quantity,
-                            reference=order.order_number,
-                            note="Storefront order",
-                            created_by=request.user,
-                        )
-                        available = sl.quantity - sl.reserved_quantity
-                        if available <= sl.reorder_level:
-                            try:
-                                from accounts.models import InAppNotification
-                                from accounts.notifications import create_notification_for_roles
 
-                                create_notification_for_roles(
-                                    ["superadmin", "admin", "warehouse-manager"],
-                                    category=InAppNotification.CATEGORY_SYSTEM,
-                                    title=f"Low Stock Alert: {prod.sku}",
-                                    message=(
-                                        f"{prod.name} ({prod.sku}) in {warehouse.code} is at "
-                                        f"{available} available unit(s) (reorder level: {sl.reorder_level})."
-                                    ),
-                                    link="/inventory",
-                                )
-                            except Exception:
-                                pass
+            if warehouse:
+                from inventory.outward import reserve_order_stock
+
+                reserve_error = reserve_order_stock(order, resolved_items, warehouse, user=request.user)
+                if reserve_error:
+                    transaction.set_rollback(True)
+                    return Response({"message": reserve_error}, status=status.HTTP_400_BAD_REQUEST)
 
             payment_session = None
             rzp_order_id = ""

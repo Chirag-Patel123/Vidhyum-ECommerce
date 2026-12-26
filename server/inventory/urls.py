@@ -4,12 +4,17 @@ from django.urls import path
 
 from .warehouses import WarehouseViewSet
 from .inward import InwardViewSet
+from .outward import OutwardViewSet, StockReservationListView
 from .views import StockAdjustView, StockLevelListView, StockMovementListView
 
 urlpatterns = [
     path("inwards/", InwardViewSet.as_view({"get": "list", "post": "create"}), name="inventory-inwards"),
     path("inwards/<int:pk>/", InwardViewSet.as_view({"patch": "partial_update", "delete": "destroy"}), name="inventory-inward"),
     path("inwards/<int:pk>/confirm/", InwardViewSet.as_view({"post": "confirm"}), name="inventory-inward-confirm"),
+    path("outwards/", OutwardViewSet.as_view({"get": "list", "post": "create"}), name="inventory-outwards"),
+    path("outwards/<int:pk>/", OutwardViewSet.as_view({"patch": "partial_update", "delete": "destroy"}), name="inventory-outward"),
+    path("outwards/<int:pk>/confirm/", OutwardViewSet.as_view({"post": "confirm"}), name="inventory-outward-confirm"),
+    path("reservations/", StockReservationListView.as_view(), name="inventory-reservations"),
     path("warehouses/", WarehouseViewSet.as_view({"get": "list", "post": "create"}), name="inventory-warehouses"),
     path("warehouses/<int:pk>/", WarehouseViewSet.as_view({"patch": "partial_update"}), name="inventory-warehouse"),
     path("stock-levels/", StockLevelListView.as_view(), name="inventory-stock-levels"),

@@ -88,13 +88,28 @@ export function CartProvider({ children }) {
     if (!requireAuth("add items to your cart")) return;
     setItems((prev) => {
       const next = [...prev];
+      const skipped = [];
       for (const { product, quantity } of entries) {
+        const maxStock = typeof product.stockQuantity === "number" ? product.stockQuantity : Infinity;
         const idx = next.findIndex((i) => i.product.id === product.id);
+        const existingQty = idx >= 0 ? next[idx].quantity : 0;
+        const desiredQty = existingQty + quantity;
+        if (desiredQty > maxStock) {
+          skipped.push(`${product.name} (max ${maxStock})`);
+          continue;
+        }
         if (idx >= 0) {
-          next[idx] = { ...next[idx], quantity: next[idx].quantity + quantity };
+          next[idx] = { ...next[idx], quantity: desiredQty };
         } else {
           next.push({ product, quantity });
         }
+      }
+      if (skipped.length > 0) {
+        toast({
+          title: "Stock limit reached",
+          description: `Could not add full quantity for: ${skipped.join(", ")}.`,
+          variant: "destructive",
+        });
       }
       return next;
     });

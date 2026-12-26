@@ -18,9 +18,15 @@ export default function ProductDetail() {
   const [quantity, setQuantity] = useState(1);
   const [selectedImage, setSelectedImage] = useState(0);
 
+  const maxAvailable = product ? Math.max(0, Number(product.stockQuantity ?? 0)) : 0;
+  const isAvailable = Boolean(product?.inStock) && maxAvailable > 0;
+
   useEffect(() => {
-    if (product) addToRecentlyViewed(product);
-  }, [product, addToRecentlyViewed]);
+    if (product) {
+      addToRecentlyViewed(product);
+      setQuantity((q) => (maxAvailable > 0 ? Math.min(Math.max(1, q), maxAvailable) : 1));
+    }
+  }, [product, maxAvailable, addToRecentlyViewed]);
 
   if (!product) return (
     <div className="min-h-screen">
@@ -106,34 +112,66 @@ export default function ProductDetail() {
             </div>
 
             {/* Stock */}
-            <div className="mb-4">
-              <Badge variant={product.inStock ? "default" : "destructive"} className={product.inStock ? "bg-success" : ""}>
-                {product.inStock ? `In Stock (${product.stockQuantity} available)` : "Out of Stock"}
+            <div className="mb-4 flex flex-wrap items-center gap-2">
+              <Badge variant={isAvailable ? "default" : "destructive"} className={isAvailable ? "bg-success" : ""}>
+                {isAvailable ? "In Stock" : "Out of Stock"}
               </Badge>
+              {isAvailable && (
+                <span className="text-sm text-muted-foreground">
+                  Available: {maxAvailable} {maxAvailable === 1 ? "piece" : "pieces"}
+                </span>
+              )}
             </div>
 
             <VariantSelector product={product} products={products} />
 
             {/* Quantity */}
-            <div className="mb-4 flex items-center gap-3">
+            <div className="mb-4 flex flex-wrap items-center gap-4">
               <span className="text-sm font-medium">Quantity:</span>
               <div className="flex items-center rounded-md border">
-                <Button variant="ghost" size="icon" onClick={() => setQuantity(q => Math.max(1, q - 1))}><Minus className="h-4 w-4" /></Button>
-                <span className="w-12 text-center text-sm">{quantity}</span>
-                <Button variant="ghost" size="icon" onClick={() => setQuantity(q => q + 1)}><Plus className="h-4 w-4" /></Button>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  disabled={!isAvailable || quantity <= 1}
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  aria-label="Decrease quantity"
+                >
+                  <Minus className="h-4 w-4" />
+                </Button>
+                <span className="w-12 text-center text-sm font-medium">{isAvailable ? quantity : 0}</span>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  disabled={!isAvailable || quantity >= maxAvailable}
+                  onClick={() => setQuantity((q) => Math.min(maxAvailable, q + 1))}
+                  aria-label="Increase quantity"
+                >
+                  <Plus className="h-4 w-4" />
+                </Button>
               </div>
+              {isAvailable && (
+                <span className="text-sm font-medium">
+                  Total: ₹{(Number(product.price || 0) * quantity).toLocaleString("en-IN")}
+                </span>
+              )}
             </div>
 
             {/* Actions */}
             <div className="mb-6 flex flex-wrap gap-3">
-              <Button variant="cart" size="lg" disabled={!product.inStock} onClick={() => addItem(product, quantity)}>
+              <Button variant="cart" size="lg" disabled={!isAvailable} onClick={() => addItem(product, Math.min(quantity, maxAvailable))}>
                 <ShoppingCart className="h-4 w-4" /> Add to Cart
               </Button>
-              <Link to="/checkout">
-                <Button size="lg" disabled={!product.inStock} onClick={() => addItem(product, quantity)}>
+              {isAvailable ? (
+                <Link to="/checkout">
+                  <Button size="lg" onClick={() => addItem(product, Math.min(quantity, maxAvailable))}>
+                    Buy Now
+                  </Button>
+                </Link>
+              ) : (
+                <Button size="lg" disabled>
                   Buy Now
                 </Button>
-              </Link>
+              )}
               <Button variant="outline" size="lg" onClick={() => toggleWishlist(product.id)}>
                 <Heart className="h-4 w-4" fill={isWishlisted ? "currentColor" : "none"} />
               </Button>

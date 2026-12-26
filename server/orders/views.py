@@ -199,9 +199,16 @@ class OrderViewSet(viewsets.ReadOnlyModelViewSet):
                 Order.Status.DELIVERED,
             }:
                 _ensure_invoice(order)
+            if new_status in {Order.Status.IN_TRANSIT, Order.Status.DELIVERED}:
+                from inventory.outward import dispatch_order_outward
+
+                dispatch_order_outward(order, user=request.user)
             if new_status == Order.Status.DELIVERED:
                 mark_shipment_delivered_from_order(order)
             elif new_status in {Order.Status.PAYMENT_REJECTED, Order.Status.CANCELLED}:
+                from inventory.outward import release_order_reservation
+
+                release_order_reservation(order, user=request.user, note=f"Status changed to {new_status}")
                 _restore_order_stock(order, actor=request.user, note=f"Status changed to {new_status}")
 
         log_audit_event(
@@ -348,12 +355,19 @@ class PaymentVerifyView(APIView):
                     Order.Status.CONFIRMED,
                 }:
                     order.status = Order.Status.IN_TRANSIT
+                if order.status in {Order.Status.IN_TRANSIT, Order.Status.DELIVERED}:
+                    from inventory.outward import dispatch_order_outward
+
+                    dispatch_order_outward(order, user=request.user)
                 _ensure_invoice(order)
                 audit_action = AuditLog.ACTION_PAYMENT_VERIFIED
             else:
+                from inventory.outward import release_order_reservation
+
                 payment.status = Payment.Status.REJECTED
                 order.payment_status = Order.PaymentStatus.REJECTED
                 order.status = Order.Status.PAYMENT_REJECTED
+                release_order_reservation(order, user=request.user, note=note or "Payment rejected")
                 _restore_order_stock(order, actor=request.user, note=note or "Payment rejected")
                 audit_action = AuditLog.ACTION_PAYMENT_REJECTED
 
