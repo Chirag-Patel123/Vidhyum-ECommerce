@@ -51,6 +51,64 @@ export const inventoryApi = {
   async deleteOutward(id) {
     await apiClient.delete(`/inventory/outwards/${id}/`);
   },
+  async listTransfers() {
+    const { data } = await apiClient.get("/inventory/transfers/");
+    return data;
+  },
+  async saveTransfer({ id, ...payload }) {
+    const { data } = id
+      ? await apiClient.patch(`/inventory/transfers/${id}/`, payload)
+      : await apiClient.post("/inventory/transfers/", payload);
+    return data;
+  },
+  async deleteTransfer(id) {
+    await apiClient.delete(`/inventory/transfers/${id}/`);
+  },
+  async approveTransfer(id) {
+    const { data } = await apiClient.post(`/inventory/transfers/${id}/approve/`);
+    return data;
+  },
+  async dispatchTransfer(id, quantities) {
+    const { data } = await apiClient.post(`/inventory/transfers/${id}/dispatch/`, { quantities });
+    return data;
+  },
+  async receiveTransfer(id, receipts) {
+    const { data } = await apiClient.post(`/inventory/transfers/${id}/receive/`, { receipts });
+    return data;
+  },
+  async resolveTransfer(id, resolution_note) {
+    const { data } = await apiClient.post(`/inventory/transfers/${id}/resolve/`, { resolution_note });
+    return data;
+  },
+  async cancelTransfer(id) {
+    const { data } = await apiClient.post(`/inventory/transfers/${id}/cancel/`);
+    return data;
+  },
+  async listAdjustments() {
+    const { data } = await apiClient.get("/inventory/adjustments/");
+    return data;
+  },
+  async saveAdjustment({ id, ...payload }) {
+    const { data } = id
+      ? await apiClient.patch(`/inventory/adjustments/${id}/`, payload)
+      : await apiClient.post("/inventory/adjustments/", payload);
+    return data;
+  },
+  async deleteAdjustment(id) {
+    await apiClient.delete(`/inventory/adjustments/${id}/`);
+  },
+  async submitAdjustment(id) {
+    const { data } = await apiClient.post(`/inventory/adjustments/${id}/submit/`);
+    return data;
+  },
+  async approveAdjustment(id) {
+    const { data } = await apiClient.post(`/inventory/adjustments/${id}/approve/`);
+    return data;
+  },
+  async rejectAdjustment(id, rejection_note) {
+    const { data } = await apiClient.post(`/inventory/adjustments/${id}/reject/`, { rejection_note });
+    return data;
+  },
   async listReservations(status = "") {
     const params = status ? { status } : undefined;
     const { data } = await apiClient.get("/inventory/reservations/", { params });
@@ -60,8 +118,8 @@ export const inventoryApi = {
     const { data } = await apiClient.get("/catalog/products/");
     return data.products || data;
   },
-  async listMovements() {
-    const { data } = await apiClient.get("/inventory/movements/");
+  async listMovements(params) {
+    const { data } = await apiClient.get("/inventory/movements/", { params });
     return data;
   },
 };

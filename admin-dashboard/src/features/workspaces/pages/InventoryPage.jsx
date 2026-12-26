@@ -37,6 +37,8 @@ import { useAuth } from "@/features/auth/context/AuthContext";
 import WarehousesCard from "../components/WarehousesCard";
 import StockInwardDialog from "../components/StockInwardDialog";
 import StockOutwardDialog from "../components/StockOutwardDialog";
+import StockTransferDialog from "../components/StockTransferDialog";
+import StockAdjustmentDialog from "../components/StockAdjustmentDialog";
 import { getApiErrorMessage } from "@/shared/api/client";
 import { inventoryApi } from "@/features/workspaces/api/inventory.api";
 import { workspacesApi } from "@/features/workspaces/api/workspaces.api";
@@ -50,6 +52,10 @@ export default function InventoryPage() {
   const [data, setData] = useState(null);
   const [stockLevels, setStockLevels] = useState([]);
   const [stockSummary, setStockSummary] = useState({ total_skus: 0, low_stock_count: 0, out_of_stock_count: 0 });
+  const [movements, setMovements] = useState([]);
+  const [movementTypeFilter, setMovementTypeFilter] = useState("");
+  const [movementSearch, setMovementSearch] = useState("");
+  const [selectedMovement, setSelectedMovement] = useState(null);
   const [reservations, setReservations] = useState([]);
   const [reservationSummary, setReservationSummary] = useState({
     active_count: 0,
@@ -75,16 +81,19 @@ export default function InventoryPage() {
   const [whAddOpen, setWhAddOpen] = useState(false);
   const [inwardOpen, setInwardOpen] = useState(false);
   const [outwardOpen, setOutwardOpen] = useState(false);
+  const [transferOpen, setTransferOpen] = useState(false);
+  const [adjustmentOpen, setAdjustmentOpen] = useState(false);
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
 
   const loadData = useCallback(async (showToast = false) => {
     setLoading(true);
     setError("");
     try {
-      const [itemsRes, stockRes, resRes] = await Promise.allSettled([
+      const [itemsRes, stockRes, resRes, movRes] = await Promise.allSettled([
         workspacesApi.getInventory(),
         inventoryApi.listStockLevels(),
         inventoryApi.listReservations(),
+        inventoryApi.listMovements({ limit: 150 }),
       ]);
       if (itemsRes.status === "fulfilled") {
         setData(itemsRes.value);
@@ -107,6 +116,9 @@ export default function InventoryPage() {
             consumed_count: 0,
           }
         );
+      }
+      if (movRes.status === "fulfilled") {
+        setMovements(movRes.value?.movements || []);
       }
       if (showToast) {
         setToast({ open: true, message: "Inventory refreshed.", severity: "success" });
@@ -249,6 +261,8 @@ export default function InventoryPage() {
           </Button>
           <Button variant="outlined" onClick={() => setInwardOpen(true)}>Stock Inward</Button>
           <Button variant="outlined" onClick={() => setOutwardOpen(true)}>Stock Outward</Button>
+          <Button variant="outlined" onClick={() => setTransferOpen(true)}>Stock Transfer</Button>
+          <Button variant="outlined" onClick={() => setAdjustmentOpen(true)}>Stock Adjustment</Button>
           {canManage && (
             <Button variant="contained" onClick={() => setWhAddOpen(true)}>Add Warehouse</Button>
           )}
@@ -540,6 +554,186 @@ export default function InventoryPage() {
         </DashboardCard>
       </Box>
 
+      <Box mb={3}>
+        <DashboardCard
+          title={`Low Stock Alerts (${stockLevels.filter((s) => s.needs_reorder).length})`}
+        >
+          <TableContainer sx={{ maxHeight: 280, overflowY: "auto" }}>
+            <Table stickyHeader size="small">
+              <TableHead>
+                <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "#F8FAFC" } }}>
+                  <TableCell>SKU</TableCell>
+                  <TableCell>Product</TableCell>
+                  <TableCell>Warehouse</TableCell>
+                  <TableCell align="right">Available</TableCell>
+                  <TableCell align="right">Min Level</TableCell>
+                  <TableCell align="right">Shortfall</TableCell>
+                  <TableCell>Status</TableCell>
+                  {canManage && <TableCell align="right">Action</TableCell>}
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {stockLevels.filter((s) => s.needs_reorder).length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={canManage ? 8 : 7} align="center" sx={{ py: 3 }}>
+                      <Typography variant="body2" color="text.secondary">
+                        All stocked SKUs are above their minimum reorder levels.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  stockLevels
+                    .filter((s) => s.needs_reorder)
+                    .map((sl) => {
+                      const isOut = sl.available_quantity <= 0;
+                      const shortfall = Math.max(0, sl.reorder_level - sl.available_quantity);
+                      return (
+                        <TableRow key={`alert-${sl.id}`} hover>
+                          <TableCell sx={{ fontWeight: 600 }}>{sl.product_sku}</TableCell>
+                          <TableCell>{sl.product_name}</TableCell>
+                          <TableCell>{sl.warehouse_code}</TableCell>
+                          <TableCell align="right" sx={{ fontWeight: 700, color: isOut ? "#FA896B" : "#E59819" }}>
+                            {sl.available_quantity}
+                          </TableCell>
+                          <TableCell align="right">{sl.reorder_level}</TableCell>
+                          <TableCell align="right">{shortfall}</TableCell>
+                          <TableCell>
+                            <Chip
+                              size="small"
+                              label={isOut ? "Out of Stock" : "Low Stock"}
+                              sx={{
+                                fontWeight: 600,
+                                bgcolor: isOut ? "#FDEDE8" : "#FEF5E5",
+                                color: isOut ? "#FA896B" : "#E59819",
+                              }}
+                            />
+                          </TableCell>
+                          {canManage && (
+                            <TableCell align="right">
+                              <Button
+                                size="small"
+                                variant="outlined"
+                                onClick={() => openAdjustModal(sl)}
+                                sx={{ textTransform: "none", fontWeight: 600 }}
+                              >
+                                Update Level
+                              </Button>
+                            </TableCell>
+                          )}
+                        </TableRow>
+                      );
+                    })
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DashboardCard>
+      </Box>
+
+      <Box mb={3}>
+        <DashboardCard
+          title="Stock Movement History"
+          action={
+            <Stack direction="row" flexWrap="wrap" gap={1} alignItems="center">
+              {[
+                { key: "", label: "All" },
+                { key: "receipt", label: "Inward" },
+                { key: "order_deduction", label: "Orders" },
+                { key: "transfer_out", label: "Transfer Out" },
+                { key: "transfer_in", label: "Transfer In" },
+                { key: "adjustment", label: "Adjustment" },
+                { key: "damaged_conversion", label: "Damaged" },
+              ].map((opt) => (
+                <Chip
+                  key={opt.key || "all"}
+                  label={opt.label}
+                  size="small"
+                  clickable
+                  color={movementTypeFilter === opt.key ? "primary" : "default"}
+                  variant={movementTypeFilter === opt.key ? "filled" : "outlined"}
+                  onClick={() => setMovementTypeFilter(opt.key)}
+                  sx={{ fontWeight: 600 }}
+                />
+              ))}
+              <TextField
+                size="small"
+                placeholder="Search SKU or ref..."
+                value={movementSearch}
+                onChange={(e) => setMovementSearch(e.target.value)}
+                sx={{ minWidth: 180 }}
+              />
+            </Stack>
+          }
+        >
+          <TableContainer sx={{ maxHeight: 340, overflowY: "auto" }}>
+            <Table stickyHeader size="small">
+              <TableHead>
+                <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "#F8FAFC" } }}>
+                  <TableCell>Date &amp; Time</TableCell>
+                  <TableCell>Type</TableCell>
+                  <TableCell>SKU</TableCell>
+                  <TableCell>Warehouse</TableCell>
+                  <TableCell align="right">In</TableCell>
+                  <TableCell align="right">Out</TableCell>
+                  <TableCell align="right">Balance</TableCell>
+                  <TableCell>Reference</TableCell>
+                  <TableCell>User</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {movements
+                  .filter((m) => {
+                    if (movementTypeFilter && m.movement_type !== movementTypeFilter) return false;
+                    const q = movementSearch.trim().toLowerCase();
+                    if (!q) return true;
+                    return (
+                      (m.product_sku || "").toLowerCase().includes(q) ||
+                      (m.product_name || "").toLowerCase().includes(q) ||
+                      (m.reference || "").toLowerCase().includes(q) ||
+                      (m.note || "").toLowerCase().includes(q)
+                    );
+                  })
+                  .map((m) => (
+                    <TableRow
+                      key={m.id}
+                      hover
+                      sx={{ cursor: "pointer" }}
+                      onClick={() => setSelectedMovement(m)}
+                    >
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>
+                        {new Date(m.created_at).toLocaleString()}
+                      </TableCell>
+                      <TableCell sx={{ whiteSpace: "nowrap" }}>
+                        <Chip size="small" variant="outlined" label={m.movement_label || m.movement_type} />
+                      </TableCell>
+                      <TableCell sx={{ fontWeight: 600 }}>{m.product_sku}</TableCell>
+                      <TableCell>{m.warehouse_code}</TableCell>
+                      <TableCell align="right" sx={{ color: "#0F9D84", fontWeight: m.quantity_in ? 700 : 400 }}>
+                        {m.quantity_in || "—"}
+                      </TableCell>
+                      <TableCell align="right" sx={{ color: "#FA896B", fontWeight: m.quantity_out ? 700 : 400 }}>
+                        {m.quantity_out || "—"}
+                      </TableCell>
+                      <TableCell align="right" sx={{ fontWeight: 600 }}>{m.balance_after}</TableCell>
+                      <TableCell>{m.reference || "—"}</TableCell>
+                      <TableCell>{m.created_by}</TableCell>
+                    </TableRow>
+                  ))}
+                {movements.length === 0 && (
+                  <TableRow>
+                    <TableCell colSpan={9} align="center" sx={{ py: 3 }}>
+                      <Typography variant="body2" color="text.secondary">
+                        No stock movements recorded yet.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
+        </DashboardCard>
+      </Box>
+
       <StockInwardDialog
         open={inwardOpen}
         onClose={() => setInwardOpen(false)}
@@ -554,6 +748,41 @@ export default function InventoryPage() {
         canManage={canManage}
         onStockChanged={() => loadData()}
       />
+
+      <StockTransferDialog
+        open={transferOpen}
+        onClose={() => setTransferOpen(false)}
+        canManage={canManage}
+        onStockChanged={() => loadData()}
+      />
+
+      <StockAdjustmentDialog
+        open={adjustmentOpen}
+        onClose={() => setAdjustmentOpen(false)}
+        canManage={canManage}
+        onStockChanged={() => loadData()}
+      />
+
+      <Dialog open={Boolean(selectedMovement)} onClose={() => setSelectedMovement(null)} fullWidth maxWidth="xs">
+        <DialogTitle sx={{ fontWeight: 700 }}>Movement Details</DialogTitle>
+        <DialogContent dividers>
+          {selectedMovement && (
+            <Stack spacing={1.2}>
+              <Typography variant="body2"><strong>Type:</strong> {selectedMovement.movement_label || selectedMovement.movement_type}</Typography>
+              <Typography variant="body2"><strong>Product:</strong> {selectedMovement.product_sku} — {selectedMovement.product_name}</Typography>
+              <Typography variant="body2"><strong>Warehouse:</strong> {selectedMovement.warehouse_name || selectedMovement.warehouse_code}</Typography>
+              <Typography variant="body2"><strong>Change:</strong> {selectedMovement.quantity_change > 0 ? `+${selectedMovement.quantity_change}` : selectedMovement.quantity_change} (Balance: {selectedMovement.balance_after})</Typography>
+              <Typography variant="body2"><strong>Reference:</strong> {selectedMovement.reference || "—"}</Typography>
+              <Typography variant="body2"><strong>Note:</strong> {selectedMovement.note || "—"}</Typography>
+              <Typography variant="body2"><strong>Performed By:</strong> {selectedMovement.created_by}</Typography>
+              <Typography variant="body2"><strong>Date:</strong> {new Date(selectedMovement.created_at).toLocaleString()}</Typography>
+            </Stack>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setSelectedMovement(null)}>Close</Button>
+        </DialogActions>
+      </Dialog>
 
       <WarehousesCard
         canManage={canManage}

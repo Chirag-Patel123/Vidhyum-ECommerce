@@ -81,9 +81,11 @@ class StockMovement(models.Model):
         ORDER_RESTORE = "order_restore", "Restored from cancelled order"
         ADJUSTMENT = "adjustment", "Manual adjustment"
         TRANSFER_OUT = "transfer_out", "Sent to another warehouse"
+        TRANSFER_IN = "transfer_in", "Received from another warehouse"
         MANUFACTURING_ISSUE = "manufacturing_issue", "Manufacturing issue"
         SUPPLIER_RETURN = "supplier_return", "Returned to supplier"
         WRITE_OFF = "write_off", "Stock write-off"
+        DAMAGED_CONVERSION = "damaged_conversion", "Damaged stock conversion"
 
     product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="stock_movements")
     warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="stock_movements")
@@ -356,3 +358,147 @@ class StockOutwardLine(models.Model):
 
     def __str__(self) -> str:
         return f"{self.product.sku} x{self.quantity}"
+
+
+class StockTransfer(TimeStampedModel):
+    """Multi-SKU warehouse-to-warehouse transfer with 5-stage workflow."""
+
+    class Status(models.TextChoices):
+        REQUESTED = "requested", "Requested"
+        APPROVED = "approved", "Approved"
+        IN_TRANSIT = "in_transit", "In Transit"
+        RECEIVED = "received", "Received (Discrepancy)"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    transfer_date = models.DateField()
+    source_warehouse = models.ForeignKey(
+        Warehouse, on_delete=models.PROTECT, related_name="outgoing_transfers"
+    )
+    destination_warehouse = models.ForeignKey(
+        Warehouse, on_delete=models.PROTECT, related_name="incoming_transfers"
+    )
+    reason = models.CharField(max_length=160, blank=True, default="")
+    remarks = models.CharField(max_length=255, blank=True, default="")
+    resolution_note = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(
+        max_length=20, choices=Status.choices, default=Status.REQUESTED, db_index=True
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    dispatched_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    received_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+    completed_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    @property
+    def number(self) -> str:
+        return f"TRF-{self.pk:05d}"
+
+    def __str__(self) -> str:
+        return f"{self.number} ({self.source_warehouse.code} -> {self.destination_warehouse.code})"
+
+
+class StockTransferLine(models.Model):
+    transfer = models.ForeignKey(StockTransfer, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
+    requested_qty = models.PositiveIntegerField()
+    dispatched_qty = models.PositiveIntegerField(default=0)
+    good_qty = models.PositiveIntegerField(default=0)
+    damaged_qty = models.PositiveIntegerField(default=0)
+    missing_qty = models.PositiveIntegerField(default=0)
+    remarks = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["transfer", "product"], name="uniq_transfer_product"
+            ),
+            models.CheckConstraint(
+                condition=Q(requested_qty__gt=0), name="stock_transfer_line_qty_positive"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.transfer.number}: {self.product.sku} x{self.requested_qty}"
+
+
+class StockAdjustment(TimeStampedModel):
+    """Warehouse stock adjustment with approval workflow (Draft -> Pending -> Approved/Rejected)."""
+
+    class Type(models.TextChoices):
+        INCREASE = "increase", "Increase Stock"
+        DECREASE = "decrease", "Decrease Stock"
+        GOOD_TO_DAMAGED = "good_to_damaged", "Good to Damaged"
+        DAMAGED_TO_GOOD = "damaged_to_good", "Damaged to Good"
+
+    class Status(models.TextChoices):
+        DRAFT = "draft", "Draft"
+        PENDING_APPROVAL = "pending_approval", "Pending Approval"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+
+    adjustment_date = models.DateField()
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="adjustments")
+    adjustment_type = models.CharField(max_length=24, choices=Type.choices)
+    reason = models.CharField(max_length=160)
+    remarks = models.CharField(max_length=255, blank=True, default="")
+    rejection_note = models.CharField(max_length=255, blank=True, default="")
+    status = models.CharField(
+        max_length=24, choices=Status.choices, default=Status.DRAFT, db_index=True
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    approved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    approved_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    @property
+    def number(self) -> str:
+        return f"ADJ-{self.pk:05d}"
+
+    def __str__(self) -> str:
+        return f"{self.number} ({self.adjustment_type})"
+
+
+class StockAdjustmentLine(models.Model):
+    adjustment = models.ForeignKey(StockAdjustment, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
+    system_qty = models.PositiveIntegerField(default=0)
+    actual_qty = models.PositiveIntegerField(default=0)
+    difference = models.IntegerField(default=0)
+    condition_qty = models.PositiveIntegerField(
+        default=0, help_text="Units converted between Good and Damaged."
+    )
+    remarks = models.CharField(max_length=200, blank=True, default="")
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["adjustment", "product"], name="uniq_adjustment_product"
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.adjustment.number}: {self.product.sku}"
