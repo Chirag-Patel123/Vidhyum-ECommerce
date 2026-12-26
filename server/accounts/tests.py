@@ -66,7 +66,7 @@ class AuthAndUserManagementAPITests(APITestCase):
     def test_login_includes_role_permissions_and_rejects_inactive_user(self):
         data = self._login("superadmin@example.com", "SuperAdmin@12345")
         self.assertEqual(data["user"]["role"]["slug"], "superadmin")
-        self.assertEqual(len(data["user"]["permissions"]), 24)
+        self.assertEqual(len(data["user"]["permissions"]), 25)
 
         inactive = User.objects.get(email="sofia.martinez@example.com")
         self.assertFalse(inactive.is_active)

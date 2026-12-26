@@ -2,12 +2,17 @@ from __future__ import annotations
 
 from django.urls import path
 
+from .workflows import AdjustmentAction, AdjustmentList, TransferAction, TransferList
 from .warehouses import WarehouseViewSet
 from .inward import InwardViewSet
 from .outward import OutwardViewSet, StockReservationListView
 from .views import StockAdjustView, StockLevelListView, StockMovementListView
 
 urlpatterns = [
+    path("transfers/", TransferList.as_view()),
+    path("transfers/<int:pk>/<str:action>/", TransferAction.as_view()),
+    path("adjustments/", AdjustmentList.as_view()),
+    path("adjustments/<int:pk>/<str:action>/", AdjustmentAction.as_view()),
     path("inwards/", InwardViewSet.as_view({"get": "list", "post": "create"}), name="inventory-inwards"),
     path("inwards/<int:pk>/", InwardViewSet.as_view({"patch": "partial_update", "delete": "destroy"}), name="inventory-inward"),
     path("inwards/<int:pk>/confirm/", InwardViewSet.as_view({"post": "confirm"}), name="inventory-inward-confirm"),

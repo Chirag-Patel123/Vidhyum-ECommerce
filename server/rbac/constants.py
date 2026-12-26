@@ -92,6 +92,12 @@ SYSTEM_PERMISSIONS = [
         "description": "Confirm a stock inward entry so that stock is added.",
     },
     {
+        "code": "inventory.approve",
+        "name": "Approve Stock Requests",
+        "module": "inventory",
+        "description": "Approve transfers and adjustments, and settle shortages.",
+    },
+    {
         "code": "materials.view",
         "name": "View Materials",
         "module": "materials",
@@ -172,6 +178,7 @@ SYSTEM_ROLES = [
             "inventory.view",
             "inventory.manage",
             "inventory.confirm_inward",
+            "inventory.approve",
             "sku.view",
             "sku.manage",
             "sku.edit_code",
@@ -197,6 +204,7 @@ SYSTEM_ROLES = [
             "inventory.view",
             "inventory.manage",
             "inventory.confirm_inward",
+            "inventory.approve",
             "sku.view",
             "materials.view",
             "orders.view",

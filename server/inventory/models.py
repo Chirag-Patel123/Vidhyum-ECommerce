@@ -81,6 +81,7 @@ class StockMovement(models.Model):
         ORDER_RESTORE = "order_restore", "Restored from cancelled order"
         ADJUSTMENT = "adjustment", "Manual adjustment"
         TRANSFER_OUT = "transfer_out", "Sent to another warehouse"
+        TRANSFER_IN = "transfer_in", "Received from another warehouse"
         MANUFACTURING_ISSUE = "manufacturing_issue", "Manufacturing issue"
         SUPPLIER_RETURN = "supplier_return", "Returned to supplier"
         WRITE_OFF = "write_off", "Stock write-off"
@@ -356,3 +357,67 @@ class StockOutwardLine(models.Model):
 
     def __str__(self) -> str:
         return f"{self.product.sku} x{self.quantity}"
+
+
+def _user():
+    return models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+
+
+class WarehouseStaff(models.Model):
+    """The one warehouse a staff member works for."""
+    user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="warehouse_staff")
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.CASCADE, related_name="staff")
+
+
+class StockTransfer(TimeStampedModel):
+    source = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="+")
+    destination = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="+")
+    status = models.CharField(max_length=20, default="requested", db_index=True)
+    reason = models.CharField(max_length=255, blank=True, default="")
+    remarks = models.CharField(max_length=255, blank=True, default="")
+    requested_by = _user()
+    approved_by = _user()
+    dispatched_by = _user()
+    received_by = _user()
+    dispatched_at = models.DateTimeField(null=True, blank=True)
+    received_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-id"]
+
+    @property
+    def number(self) -> str:
+        return f"TRF-{self.pk:05d}"
+
+
+class StockTransferLine(models.Model):
+    transfer = models.ForeignKey(StockTransfer, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
+    requested = models.PositiveIntegerField()
+    dispatched = models.PositiveIntegerField(default=0)
+    good = models.PositiveIntegerField(default=0)
+    damaged = models.PositiveIntegerField(default=0)
+    missing = models.PositiveIntegerField(default=0)
+    written_off = models.PositiveIntegerField(default=0)
+
+
+class StockAdjustment(TimeStampedModel):
+    warehouse = models.ForeignKey(Warehouse, on_delete=models.PROTECT, related_name="+")
+    reason = models.CharField(max_length=255)
+    status = models.CharField(max_length=20, default="pending", db_index=True)
+    created_by = _user()
+    approved_by = _user()
+
+    class Meta:
+        ordering = ["-id"]
+
+    @property
+    def number(self) -> str:
+        return f"ADJ-{self.pk:05d}"
+
+
+class StockAdjustmentLine(models.Model):
+    adjustment = models.ForeignKey(StockAdjustment, on_delete=models.CASCADE, related_name="lines")
+    product = models.ForeignKey("catalog.Product", on_delete=models.PROTECT, related_name="+")
+    system_quantity = models.PositiveIntegerField()
+    actual_quantity = models.PositiveIntegerField()

@@ -22,6 +22,7 @@ const Menuitems = [
   { id: "skus", title: "Products", icon: IconPackages, href: "/skus", permission: "sku.view" },
   { id: "attributes", title: "Attributes", icon: IconPackages, href: "/attributes", permission: "sku.view" },
   { id: "inventory", title: "Warehouse & Inventory", icon: IconBuildingWarehouse, href: "/inventory", permission: "inventory.view" },
+  { id: "stock-requests", title: "Transfers & Adjustments", icon: IconBuildingWarehouse, href: "/stock-requests", permission: "inventory.view" },
   { id: "materials", title: "Raw Materials", icon: IconBox, href: "/materials", permission: "materials.view" },
 
   { navlabel: true, subheader: "SALES" },

@@ -10,7 +10,8 @@ const __dirname = path.dirname(__filename);
 export default defineConfig({
   plugins: [react()],
   server: {
-        watch: { ignored: ["**/server/**", "**/admin-dashboard/**"] },
+        watch: { ignored: ["**/server/**", "**/admin-dashboard/**","**/*.zip"] },
+        
     proxy: {
       "/api": {
         target: globalThis.process?.env?.VITE_PROXY_TARGET || "http://localhost:8001",

@@ -69,3 +69,8 @@ class MaterialRequestAdmin(admin.ModelAdmin):
     list_display = ("request_number", "status", "requested_by", "required_by")
     list_filter = ("status",)
     inlines = [MaterialRequestItemInline]
+
+
+from .models import WarehouseStaff
+
+admin.site.register(WarehouseStaff)

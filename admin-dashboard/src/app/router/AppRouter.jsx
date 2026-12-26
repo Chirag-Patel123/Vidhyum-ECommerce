@@ -16,6 +16,7 @@ const UsersPage = lazy(() => import("@/features/users/pages/UsersPage"));
 const RolesPage = lazy(() => import("@/features/roles/pages/RolesPage"));
 const AuditLogsPage = lazy(() => import("@/features/audit/pages/AuditLogsPage"));
 const CalendarPage = lazy(() => import("@/features/workspace-tools/pages/CalendarPage"));
+const StockRequestsPage = lazy(() => import("@/features/workspaces/pages/StockRequestsPage"));
 const InventoryPage = lazy(() => import("@/features/workspaces/pages/InventoryPage"));
 const AttributesPage = lazy(() => import("@/features/catalog/pages/AttributesPage"));
 const UnifiedSkusPage = lazy(() => import("@/features/workspaces/pages/UnifiedSkusPage"));
@@ -105,6 +106,7 @@ export default function Router() {
 
           {/* Role-Specific Operational Workspaces */}
           <Route element={<PermissionGuard requiredPermission="inventory.view" />}>
+            <Route path="/stock-requests" element={<LazyPage><StockRequestsPage /></LazyPage>} />
             <Route
               path="/inventory"
               element={
