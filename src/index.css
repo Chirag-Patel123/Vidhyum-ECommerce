@@ -5,7 +5,27 @@
 @tailwind utilities;
 
 @layer base {
+  /* =====================================================================
+     GLOBAL STOREFRONT SKIN CONFIGURATION
+     Change colors, fonts, radius, layout width, or shadows here to
+     re-skin the entire buyer storefront from one place.
+     (Colors use HSL triples: H S% L% so Tailwind opacity modifiers work.)
+     ===================================================================== */
   :root {
+    /* Typography */
+    --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-heading: 'Inter', system-ui, -apple-system, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+    --skin-font-size: 16px;
+
+    /* Layout & Surfaces */
+    --skin-container-max: 1600px;
+    --skin-header-accent-height: 4px;
+    --skin-dropdown-shadow: 0 18px 38px rgba(15, 23, 42, 0.14);
+    --skin-card-shadow: 0 2px 10px rgba(15, 23, 42, 0.05);
+    --radius: 0.375rem;
+
+    /* Core Brand & Theme Colors */
     --background: 210 20% 98%;
     --foreground: 220 30% 12%;
 
@@ -36,6 +56,7 @@
 
     --radius: 0.375rem;
 
+    /* Status & Industrial Accents */
     --success: 142 60% 40%;
     --success-foreground: 0 0% 100%;
     --warning: 38 92% 50%;
@@ -88,14 +109,22 @@
     max-width: 100%;
   }
 
+  html {
+    font-size: var(--skin-font-size);
+  }
+
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: var(--font-sans);
   }
 
   h1, h2, h3, h4, h5, h6 {
-    font-family: 'Inter', system-ui, sans-serif;
+    font-family: var(--font-heading);
     @apply font-semibold tracking-tight;
+  }
+
+  code, pre {
+    font-family: var(--font-mono);
   }
 }
 

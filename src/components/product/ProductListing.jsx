@@ -32,7 +32,7 @@ export function ProductListing({ products, title, initialCategory, searchQuery =
   const [filters, setFilters] = useState(startFilters);
   const [sort, setSort] = useState(SORTERS[initialSort] ? initialSort : "popular");
   const [page, setPage] = useState(1);
-  const [open, setOpen] = useState(isDesktop);
+  const [open, setOpen] = useState(false);
 
   useEffect(() => {
     setFilters(startFilters());
@@ -63,7 +63,23 @@ export function ProductListing({ products, title, initialCategory, searchQuery =
 
   return (
     <div className="min-h-screen">
-      <Header filter={{ open, count, onToggle: () => setOpen((o) => !o) }} />
+      <Header
+        filter={{
+          open,
+          count,
+          onToggle: () => setOpen((o) => !o),
+          onClose: () => setOpen(false),
+          panel: (
+            <ProductFilters
+              groups={groups}
+              filters={filters}
+              onChange={change}
+              onClear={() => change(startFilters())}
+              priceLimit={priceLimit}
+            />
+          ),
+        }}
+      />
       <div className="mx-auto max-w-[1600px] px-3 py-5 sm:px-8">
         <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -84,18 +100,6 @@ export function ProductListing({ products, title, initialCategory, searchQuery =
         </div>
 
         <div className="flex items-start gap-5">
-          {open && (
-            <aside aria-label="Filters" className="fixed inset-0 z-[60] overflow-y-auto bg-card p-5 lg:sticky lg:inset-auto lg:top-[157px] lg:z-auto lg:max-h-[calc(100vh-173px)] lg:overscroll-contain lg:w-60 lg:shrink-0 lg:rounded-md lg:border">
-              <div className="mb-3 flex items-center justify-between lg:hidden">
-                <h3 className="font-semibold">Filters</h3>
-                <button type="button" aria-label="Close filters" className="p-2" onClick={() => setOpen(false)}>
-                  <X className="h-5 w-5" />
-                </button>
-              </div>
-              <ProductFilters groups={groups} filters={filters} onChange={change} onClear={() => change(startFilters())} priceLimit={priceLimit} />
-            </aside>
-          )}
-
           <div className="min-w-0 flex-1">
             {shown.length > 0 ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(280px,1fr))] sm:gap-4">
