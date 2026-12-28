@@ -3,6 +3,7 @@ from __future__ import annotations
 from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
+from .business_dashboard import BusinessDashboardView
 from .views import (
     FinanceSummaryView,
     LogisticsStatusView,
@@ -21,6 +22,7 @@ router.register("", OrderViewSet, basename="order")
 urlpatterns = [
     path("finance/summary/", FinanceSummaryView.as_view(), name="finance-summary"),
     path("sales/analytics/", SalesAnalyticsView.as_view(), name="sales-analytics"),
+    path("business-dashboard/", BusinessDashboardView.as_view(), name="business-dashboard"),
     path("logistics/status/", LogisticsStatusView.as_view(), name="logistics-status"),
     path("webhooks/logistics/", LogisticsWebhookView.as_view(), name="logistics-webhook"),
     path("<int:pk>/shipment/", OrderShipmentView.as_view(), name="order-shipment"),

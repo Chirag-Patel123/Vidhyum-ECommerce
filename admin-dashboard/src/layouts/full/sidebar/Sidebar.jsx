@@ -187,28 +187,32 @@ export default function Sidebar({
                     justifyContent: isExpanded ? "flex-start" : "center",
                     borderRadius: "9px",
                     transition: "all 0.16s ease",
-                    color: isSelected ? "#2563EB" : "text.primary",
-                    backgroundColor: isSelected ? "#EFF6FF" : "transparent",
-                    boxShadow: "none",
+                    color: isSelected ? "#FFFFFF" : "text.primary",
+                    background: isSelected
+                      ? "linear-gradient(90deg, #6C4CF1 0%, #5638D8 100%)"
+                      : "transparent",
+                    boxShadow: isSelected
+                      ? "0 6px 14px rgba(108, 76, 241, 0.28)"
+                      : "none",
                     "&.Mui-selected": {
-                      backgroundColor: "#EFF6FF",
-                      color: "#1D4ED8",
+                      background: "linear-gradient(90deg, #6C4CF1 0%, #5638D8 100%)",
+                      color: "#FFFFFF",
                       "& .MuiListItemIcon-root": {
-                        color: "#1D4ED8",
+                        color: "#FFFFFF",
                       },
                       "&:hover": {
-                        backgroundColor: "#DBEAFE",
-                        color: "#1E40AF",
+                        background: "linear-gradient(90deg, #5F40E3 0%, #4C30C4 100%)",
+                        color: "#FFFFFF",
                         "& .MuiListItemIcon-root": {
-                          color: "#1E40AF",
+                          color: "#FFFFFF",
                         },
                       },
                     },
                     "&:hover": {
-                      backgroundColor: isSelected ? "action.selected" : "action.hover",
-                      color: isSelected ? "primary.main" : "text.primary",
+                      backgroundColor: isSelected ? undefined : "#F1EEFE",
+                      color: isSelected ? "#FFFFFF" : "#5638D8",
                       "& .MuiListItemIcon-root": {
-                        color: isSelected ? "primary.main" : "text.secondary",
+                        color: isSelected ? "#FFFFFF" : "#6C4CF1",
                       },
                     },
                   }}
@@ -217,7 +221,7 @@ export default function Sidebar({
                     sx={{
                       minWidth: isExpanded ? 34 : 0,
                       justifyContent: "center",
-                      color: isSelected ? "#2563EB" : "text.secondary",
+                      color: isSelected ? "#FFFFFF" : "text.secondary",
                     }}
                   >
                     <Icon size={20} stroke={1.75} />

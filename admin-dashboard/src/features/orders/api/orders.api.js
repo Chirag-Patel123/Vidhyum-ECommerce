@@ -25,6 +25,10 @@ export const ordersApi = {
     const { data } = await apiClient.get("/orders/sales/analytics/", { params: { days } });
     return data;
   },
+  async getBusinessDashboard(days = "90", granularity = "month") {
+    const { data } = await apiClient.get("/orders/business-dashboard/", { params: { days, granularity } });
+    return data;
+  },
   async verifyPayment(paymentId, decision, note = "") {
     const { data } = await apiClient.post(`/orders/payments/${paymentId}/verify/`, { decision, note });
     return data;

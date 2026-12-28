@@ -22,7 +22,6 @@ const InventoryPage = lazy(() => import("@/features/workspaces/pages/InventoryPa
 const MasterDataPage = lazy(() => import("@/features/catalog/pages/MasterDataPage"));
 const AttributesPage = lazy(() => import("@/features/catalog/pages/AttributesPage"));
 const UnifiedSkusPage = lazy(() => import("@/features/workspaces/pages/UnifiedSkusPage"));
-const MaterialsPage = lazy(() => import("@/features/workspaces/pages/MaterialsPage"));
 const UnifiedOrdersPage = lazy(() => import("@/features/workspaces/pages/UnifiedOrdersPage"));
 const FinancePage = lazy(() => import("@/features/finance/pages/FinancePage"));
 const QuotesPage = lazy(() => import("@/features/quotes/pages/QuotesPage"));
@@ -154,16 +153,6 @@ export default function Router() {
               }
             />
             <Route path="/catalog" element={<Navigate to="/skus" replace />} />
-          </Route>
-          <Route element={<PermissionGuard requiredPermission="materials.view" />}>
-            <Route
-              path="/materials"
-              element={
-                <LazyPage>
-                  <MaterialsPage />
-                </LazyPage>
-              }
-            />
           </Route>
           <Route element={<PermissionGuard requiredPermission="orders.view" />}>
             <Route

@@ -14,10 +14,10 @@ export const baselightTheme = createTheme({
     error: DefaultColors.error,
     grey: DefaultColors.grey,
     text: DefaultColors.text,
-    divider: "#E2E8F0",
+    divider: "#E8EBF4",
     background: {
       ...DefaultColors.background,
-      default: "#F8FAFC",
+      default: "#F5F6FB",
       paper: "#FFFFFF",
     },
     action: {
@@ -34,7 +34,7 @@ export const baselightTheme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         body: {
-          backgroundColor: "#F8FAFC",
+          backgroundColor: "#F5F6FB",
           color: DefaultColors.text.primary,
           margin: 0,
         },
@@ -46,9 +46,9 @@ export const baselightTheme = createTheme({
     MuiCard: {
       styleOverrides: {
         root: {
-          borderRadius: "7px",
+          borderRadius: "14px",
           border: `1px solid ${DefaultColors.divider}`,
-          boxShadow: "0 9px 17.5px rgba(0, 0, 0, 0.05)",
+          boxShadow: "0 4px 16px rgba(108, 76, 241, 0.05)",
           backgroundImage: "none",
         },
       },

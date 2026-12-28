@@ -20,14 +20,6 @@ export const workspacesApi = {
   async deleteSku(itemCode) {
     await apiClient.delete(`/workspaces/skus/${encodeURIComponent(itemCode)}/`);
   },
-  async getMaterials() {
-    const { data } = await apiClient.get("/workspaces/materials/");
-    return data;
-  },
-  async createSupplier(payload) {
-    const { data } = await apiClient.post("/workspaces/materials/suppliers/create/", payload);
-    return data;
-  },
   async getOrders() {
     const { data } = await apiClient.get("/workspaces/orders/");
     return data;

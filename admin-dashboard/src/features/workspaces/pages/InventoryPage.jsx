@@ -234,9 +234,6 @@ export default function InventoryPage() {
           <Button component={Link} to="/skus" variant="outlined" size="small">
             View SKUs
           </Button>
-          <Button component={Link} to="/materials" variant="outlined" size="small">
-            View Materials
-          </Button>
           <Button
             variant="outlined"
             size="small"

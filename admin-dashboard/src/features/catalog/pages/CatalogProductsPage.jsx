@@ -120,15 +120,17 @@ export default function CatalogProductsPage() {
   const inCategory = products.filter(
     (p) => !categoryFilter || [p.category, ...(p.additional_categories || [])].some((id) => String(id) === String(categoryFilter))
   );
-  const lowStock = inCategory.filter((p) => p.is_low_stock);
-  const outOfStock = inCategory.filter((p) => p.is_active && p.supply_method === "stocked" && p.available_quantity <= 0);
+  const isOutOfStock = (p) => p.supply_method === "stocked" && Number(p.available_quantity ?? 0) <= 0;
+  const isLowStock = (p) => p.supply_method === "stocked" && Number(p.available_quantity ?? 0) > 0 && Boolean(p.is_low_stock);
+  const lowStock = inCategory.filter(isLowStock);
+  const outOfStock = inCategory.filter(isOutOfStock);
   const stockPopupRows = stockPopup === "out" ? outOfStock : lowStock;
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
-      if (lowStockOnly && !p.is_low_stock) return false;
-      if (outOfStockOnly && Number(p.stock_quantity ?? 0) > 0) return false;
+      if (lowStockOnly && !isLowStock(p)) return false;
+      if (outOfStockOnly && !isOutOfStock(p)) return false;
       if (categoryFilter && ![p.category, ...(p.additional_categories || [])].some((id) => String(id) === String(categoryFilter))) return false;
       if (typeFilter && p.selling_method !== typeFilter && p.supply_method !== typeFilter) return false;
       if (!q) return true;

@@ -18,11 +18,9 @@ from .local_workspace_views import (
     LocalFileUploadView,
     LocalInventoryWorkspaceView,
     LocalIssuesView,
-    LocalMaterialsWorkspaceView,
     LocalOrdersWorkspaceView,
     LocalProfileView,
     LocalSkuWorkspaceView,
-    LocalSupplierCreateView,
     LocalTodosView,
 )
 from .otp_views import (
@@ -86,8 +84,6 @@ urlpatterns = [
     path("google/callback/", GoogleCalendarCallbackView.as_view(), name="google-calendar-callback"),
     path("workspaces/inventory/", LocalInventoryWorkspaceView.as_view(), name="workspace-inventory"),
     path("workspaces/skus/", LocalSkuWorkspaceView.as_view(), name="workspace-skus"),
-    path("workspaces/materials/", LocalMaterialsWorkspaceView.as_view(), name="workspace-materials"),
-    path("workspaces/materials/suppliers/create/", LocalSupplierCreateView.as_view(), name="workspace-supplier-create"),
     path("workspaces/orders/", LocalOrdersWorkspaceView.as_view(), name="workspace-orders"),
     path("", include(router.urls)),
 ]

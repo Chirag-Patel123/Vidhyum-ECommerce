@@ -1,5 +1,4 @@
 import {
-  IconBox,
   IconBuildingWarehouse,
   IconCalendar,
   IconCategory,
@@ -30,7 +29,6 @@ const Menuitems = [
   { id: "inventory", title: "Warehouse & Inventory", icon: IconBuildingWarehouse, href: "/inventory", permission: "inventory.view" },
   { id: "stock-reservations", title: "Stock Reservations", icon: IconLock, href: "/stock-reservations", permission: "inventory.view" },
   { id: "stock-movements", title: "Stock Movements", icon: IconHistory, href: "/stock-movements", permission: "inventory.view" },
-  { id: "materials", title: "Raw Materials", icon: IconBox, href: "/materials", permission: "materials.view" },
 
   { navlabel: true, subheader: "SALES" },
   { id: "quotes", title: "Quotations (RFQ)", icon: IconFileDescription, href: "/quotes", permission: "orders.manage" },

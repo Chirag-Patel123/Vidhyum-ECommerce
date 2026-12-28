@@ -245,48 +245,6 @@ class GoogleCalendarCallbackView(APIView):
         )
 
 
-class LocalMaterialsWorkspaceView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def get(self, request):
-        suppliers = [
-            {"name": b.name, "supplier_name": b.name, "supplier_group": "Brand / OEM", "supplier_type": "Company"}
-            for b in Brand.objects.order_by("name")
-        ]
-        items = [
-            {
-                "item_code": sl.product.sku,
-                "item_name": sl.product.name,
-                "item_group": sl.product.category.name if sl.product.category_id else "",
-                "stock_uom": sl.product.unit or "Nos",
-                "qty": sl.quantity,
-                "reorder_level": sl.reorder_level,
-                "warehouse": sl.warehouse.name if sl.warehouse_id else "",
-            }
-            for sl in StockLevel.objects.select_related("product", "product__category", "warehouse").order_by("quantity")[:100]
-        ]
-        return Response({
-            "suppliers": suppliers,
-            "material_items": items,
-            "material_requests": [],
-            "notices": [],
-            "items": items,
-            "materials": items,
-            "low_stock": [i for i in items if i["qty"] <= i["reorder_level"]],
-        })
-
-
-class LocalSupplierCreateView(APIView):
-    permission_classes = [IsAuthenticated]
-
-    def post(self, request):
-        name = str((request.data or {}).get("supplier_name") or (request.data or {}).get("name") or "").strip()
-        if not name:
-            return Response({"detail": "Supplier name is required."}, status=status.HTTP_400_BAD_REQUEST)
-        brand, _ = Brand.objects.get_or_create(name=name)
-        return Response({"supplier": {"name": brand.name, "supplier_name": brand.name}}, status=status.HTTP_201_CREATED)
-
-
 class LocalInventoryWorkspaceView(APIView):
     permission_classes = [IsAuthenticated]
 

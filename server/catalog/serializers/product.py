@@ -193,7 +193,7 @@ class ProductSerializer(serializers.ModelSerializer):
     def get_is_low_stock(self, obj: Product) -> bool:
         on_hand, reserved, reorder = self._agg_stock(obj)
         avail = max(0, on_hand - reserved)
-        return obj.is_active and obj.supply_method == "stocked" and avail <= reorder
+        return obj.supply_method == "stocked" and 0 < avail <= reorder
 
     def get_in_stock(self, obj: Product) -> bool:
         return obj.is_active and self.get_available_quantity(obj) > 0
