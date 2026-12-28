@@ -1,7 +1,7 @@
 import { CssBaseline, ThemeProvider } from "@mui/material";
 import { BrowserRouter } from "react-router-dom";
-import { AuthProvider } from "@/features/auth/context/AuthContext";
 import Router from "@/app/router/AppRouter";
+import { AuthProvider } from "@/features/auth/context/AuthContext";
 import { baselightTheme } from "@/app/theme/theme";
 
 export default function App() {

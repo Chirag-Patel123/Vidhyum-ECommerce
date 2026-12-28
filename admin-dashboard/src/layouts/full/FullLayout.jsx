@@ -33,7 +33,7 @@ export default function FullLayout() {
 
       <PageWrapper>
         <Header toggleMobileSidebar={() => setMobileSidebarOpen(true)} />
-        <Container maxWidth="lg" sx={{ py: 3, flexGrow: 1 }}>
+        <Container maxWidth="xl" sx={{ px: { xs: 2, sm: 3, md: 4 }, py: { xs: 3, md: 4 }, flexGrow: 1 }}>
           <Box sx={{ minHeight: "calc(100vh - 140px)" }}>
             <Outlet />
           </Box>

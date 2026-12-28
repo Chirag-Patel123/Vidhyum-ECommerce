@@ -76,11 +76,20 @@ export default function Router() {
 
           {/* Person 3 RBAC Feature Routes */}
           <Route element={<PermissionGuard requiredPermission="users.view" />}>
+            <Route path="/users" element={<Navigate to="/users/staff" replace />} />
             <Route
-              path="/users"
+              path="/users/staff"
               element={
                 <LazyPage>
-                  <UsersPage />
+                  <UsersPage mode="staff" />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="/users/buyers"
+              element={
+                <LazyPage>
+                  <UsersPage mode="buyers" />
                 </LazyPage>
               }
             />

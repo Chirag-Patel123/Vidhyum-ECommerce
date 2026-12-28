@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Alert, Button, Dialog, DialogActions, DialogContent, DialogTitle, MenuItem, Stack, TextField } from '@mui/material';
+import { Alert, Box, Button, Drawer, MenuItem, Stack, TextField } from '@mui/material';
 import apiClient from '@/shared/api/client';
 
 export default function InviteDialog({ open, onClose }) {
@@ -29,10 +29,17 @@ export default function InviteDialog({ open, onClose }) {
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="xs">
-      <DialogTitle>Invite staff</DialogTitle>
-      <DialogContent>
-        <Stack spacing={2} mt={1}>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={onClose}
+      PaperProps={{ sx: { width: { xs: '100%', sm: 420 }, display: 'flex', flexDirection: 'column' } }}
+    >
+      <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider', fontWeight: 700, fontSize: '1.1rem' }}>
+        Invite Staff
+      </Box>
+      <Box sx={{ p: 3, flexGrow: 1, overflowY: 'auto' }}>
+        <Stack spacing={2}>
           {error && <Alert severity="error">{error}</Alert>}
           {result ? (
             <>
@@ -44,18 +51,18 @@ export default function InviteDialog({ open, onClose }) {
             </>
           ) : (
             <>
-              <TextField label="Email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
-              <TextField select label="Role" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
+              <TextField label="Email" type="email" size="small" value={email} onChange={(e) => setEmail(e.target.value)} />
+              <TextField select label="Role" size="small" value={roleId} onChange={(e) => setRoleId(e.target.value)}>
                 {roles.map((r) => <MenuItem key={r.id} value={r.id}>{r.name}</MenuItem>)}
               </TextField>
             </>
           )}
         </Stack>
-      </DialogContent>
-      <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+      </Box>
+      <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
+        <Button variant="outlined" onClick={onClose}>Close</Button>
         {!result && <Button variant="contained" disabled={busy || !email || !roleId} onClick={send}>Send invite</Button>}
-      </DialogActions>
-    </Dialog>
+      </Stack>
+    </Drawer>
   );
 }

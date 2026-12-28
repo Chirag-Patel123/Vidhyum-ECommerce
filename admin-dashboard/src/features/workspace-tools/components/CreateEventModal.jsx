@@ -1,12 +1,10 @@
 import {
   Alert,
+  Box,
   Button,
   Checkbox,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
+  Drawer,
   FormControlLabel,
   MenuItem,
   Stack,
@@ -108,15 +106,17 @@ export default function CreateEventModal({ open, onClose, onCreated, event = nul
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-      <DialogTitle>
-        {isEdit
-          ? "Edit Calendar Event (Calendar)"
-          : "Schedule Calendar Event (Calendar)"}
-      </DialogTitle>
-      <form onSubmit={handleSubmit}>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={handleClose}
+      PaperProps={{ component: "form", onSubmit: handleSubmit, sx: { width: { xs: "100%", sm: 480 }, display: "flex", flexDirection: "column" } }}
+    >
+      <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem", flexShrink: 0 }}>
+        {isEdit ? "Edit Calendar Event" : "Schedule Calendar Event"}
+      </Box>
+      <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
+        <Stack spacing={2}>
             {error ? <Alert severity="error">{error}</Alert> : null}
 
             <TextField
@@ -182,28 +182,27 @@ export default function CreateEventModal({ open, onClose, onCreated, event = nul
               }
               label="Sync with Google Calendar (when connected locally)"
             />
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={handleClose} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={submitting}
-            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : null}
-          >
-            {submitting
-              ? isEdit
-                ? "Saving..."
-                : "Scheduling..."
-              : isEdit
-                ? "Save Changes"
-                : "Create Event"}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+        </Stack>
+      </Box>
+      <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default", flexShrink: 0 }}>
+        <Button variant="outlined" onClick={handleClose} disabled={submitting}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="contained"
+          disabled={submitting}
+          startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : null}
+        >
+          {submitting
+            ? isEdit
+              ? "Saving..."
+              : "Scheduling..."
+            : isEdit
+              ? "Save Changes"
+              : "Create Event"}
+        </Button>
+      </Stack>
+    </Drawer>
   );
 }

@@ -1,7 +1,8 @@
 from __future__ import annotations
 
-from django.db.models import Count
-from rest_framework import viewsets
+from django.db.models import Count, ProtectedError
+from rest_framework import status, viewsets
+from rest_framework.response import Response
 
 from rbac.permissions import HasPermission
 
@@ -26,6 +27,15 @@ class CategoryViewSet(viewsets.ModelViewSet):
             return [HasPermission("sku.view")]
         return [HasPermission("sku.manage")]
 
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "Cannot delete this category because products are using it. Set it inactive instead."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
 
 class BrandViewSet(viewsets.ModelViewSet):
     serializer_class = BrandSerializer
@@ -38,6 +48,15 @@ class BrandViewSet(viewsets.ModelViewSet):
         if self.action in {"list", "retrieve"}:
             return [HasPermission("sku.view")]
         return [HasPermission("sku.manage")]
+
+    def destroy(self, request, *args, **kwargs):
+        try:
+            return super().destroy(request, *args, **kwargs)
+        except ProtectedError:
+            return Response(
+                {"detail": "Cannot delete this brand because products are using it. Set it inactive instead."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
 
 
 class AttributeViewSet(viewsets.ModelViewSet):

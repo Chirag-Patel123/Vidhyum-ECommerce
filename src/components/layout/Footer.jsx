@@ -1,8 +1,9 @@
 import { Link } from "react-router-dom";
-import { categories } from "../../data/products";
+import { categories, useLiveProducts } from "../../data/products";
 import logo from "../../assets/logo.svg";
 
 export function Footer() {
+  useLiveProducts();
   return (
     <footer className="border-t bg-white text-foreground">
       <div className="container mx-auto px-4 py-12">

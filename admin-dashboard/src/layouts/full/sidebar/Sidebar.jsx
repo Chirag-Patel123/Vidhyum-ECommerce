@@ -89,7 +89,8 @@ export default function Sidebar({
             alignItems: "center",
             justifyContent: isExpanded ? "space-between" : "center",
             minHeight: 72,
-            borderBottom: "1px solid #F1F5F9",
+            borderBottom: 1,
+            borderColor: "divider",
           }}
         >
           {isExpanded ? (
@@ -120,30 +121,47 @@ export default function Sidebar({
         </Box>
 
         {/* Navigation Items */}
-        <Box sx={{ px: isExpanded ? 2 : 1.25, py: 1, overflowY: "auto", flexGrow: 1 }}>
+        <Box
+          sx={{
+            px: isExpanded ? 2 : 1.25,
+            py: 1,
+            overflowY: "auto",
+            flexGrow: 1,
+            scrollbarWidth: "none",
+            msOverflowStyle: "none",
+            "&::-webkit-scrollbar": { display: "none" },
+          }}
+        >
           <List sx={{ pt: 0 }}>
             {visibleItems.map((item) => {
               if (item.navlabel) {
-                return isExpanded ? (
-                  <Typography
+                return (
+                  <Box
                     key={item.subheader}
-                    variant="caption"
                     sx={{
-                      display: "block",
-                      fontWeight: 700,
-                      fontSize: "11px",
-                      letterSpacing: "0.6px",
-                      color: "text.primary",
-                      mt: 2.5,
-                      mb: 1,
-                      px: 1.5,
-                      whiteSpace: "nowrap",
+                      height: 34,
+                      display: "flex",
+                      alignItems: "center",
+                      px: isExpanded ? 1.5 : 0.5,
                     }}
                   >
-                    {item.subheader}
-                  </Typography>
-                ) : (
-                  <Divider key={item.subheader} sx={{ my: 1.5 }} />
+                    {isExpanded ? (
+                      <Typography
+                        variant="caption"
+                        sx={{
+                          fontWeight: 700,
+                          fontSize: "11px",
+                          letterSpacing: "0.6px",
+                          color: "text.secondary",
+                          whiteSpace: "nowrap",
+                        }}
+                      >
+                        {item.subheader}
+                      </Typography>
+                    ) : (
+                      <Divider sx={{ width: "100%" }} />
+                    )}
+                  </Box>
                 );
               }
 
@@ -163,27 +181,34 @@ export default function Sidebar({
                   }}
                   sx={{
                     mb: 0.5,
-                    py: 1.05,
+                    height: 44,
+                    py: 0,
                     px: isExpanded ? 1.75 : 1,
                     justifyContent: isExpanded ? "flex-start" : "center",
                     borderRadius: "9px",
                     transition: "all 0.16s ease",
-                    color: isSelected ? "#ffffff" : "text.primary",
-                    backgroundColor: isSelected ? "primary.main" : "transparent",
-                    boxShadow: isSelected ? "0 4px 12px rgba(93, 135, 255, 0.28)" : "none",
+                    color: isSelected ? "#2563EB" : "text.primary",
+                    backgroundColor: isSelected ? "#EFF6FF" : "transparent",
+                    boxShadow: "none",
                     "&.Mui-selected": {
-                      backgroundColor: "primary.main",
-                      color: "#ffffff",
+                      backgroundColor: "#EFF6FF",
+                      color: "#1D4ED8",
+                      "& .MuiListItemIcon-root": {
+                        color: "#1D4ED8",
+                      },
                       "&:hover": {
-                        backgroundColor: "primary.dark",
-                        color: "#ffffff",
+                        backgroundColor: "#DBEAFE",
+                        color: "#1E40AF",
+                        "& .MuiListItemIcon-root": {
+                          color: "#1E40AF",
+                        },
                       },
                     },
                     "&:hover": {
-                      backgroundColor: isSelected ? "primary.dark" : "primary.light",
-                      color: isSelected ? "#ffffff" : "primary.main",
+                      backgroundColor: isSelected ? "action.selected" : "action.hover",
+                      color: isSelected ? "primary.main" : "text.primary",
                       "& .MuiListItemIcon-root": {
-                        color: isSelected ? "#ffffff" : "primary.main",
+                        color: isSelected ? "primary.main" : "text.secondary",
                       },
                     },
                   }}
@@ -192,7 +217,7 @@ export default function Sidebar({
                     sx={{
                       minWidth: isExpanded ? 34 : 0,
                       justifyContent: "center",
-                      color: isSelected ? "#ffffff" : "text.secondary",
+                      color: isSelected ? "#2563EB" : "text.secondary",
                     }}
                   >
                     <Icon size={20} stroke={1.75} />
@@ -202,7 +227,7 @@ export default function Sidebar({
                       primary={item.title}
                       primaryTypographyProps={{
                         fontSize: "0.875rem",
-                        fontWeight: isSelected ? 600 : 500,
+                        fontWeight: isSelected ? 700 : 500,
                         noWrap: true,
                       }}
                     />
@@ -228,7 +253,7 @@ export default function Sidebar({
           <Stack spacing={1.5}>
             <Button
               component="a"
-              href="http://localhost:5173"
+              href="http://localhost:5174"
               target="_blank"
               rel="noopener noreferrer"
               fullWidth
@@ -240,11 +265,21 @@ export default function Sidebar({
               Open Vidhyum Store
             </Button>
             <Box
+              component={NavLink}
+              to="/profile"
+              onClick={() => {
+                if (!lgUp) onSidebarClose();
+              }}
               sx={{
+                display: "block",
                 width: "100%",
                 p: 1.75,
                 borderRadius: "9px",
                 bgcolor: "primary.light",
+                textDecoration: "none",
+                cursor: "pointer",
+                transition: "filter 140ms ease",
+                "&:hover": { filter: "brightness(0.96)" },
               }}
             >
               <Typography variant="subtitle2" fontWeight={700} color="text.primary" noWrap>
@@ -268,7 +303,7 @@ export default function Sidebar({
             <Tooltip title="Open Vidhyum Store" placement="right">
               <Box
                 component="a"
-                href="http://localhost:5173"
+                href="http://localhost:5174"
                 target="_blank"
                 rel="noopener noreferrer"
                 sx={{
@@ -288,6 +323,11 @@ export default function Sidebar({
             </Tooltip>
             <Tooltip title={`${user?.full_name || "User"} (${user?.role?.name || "User"})`} placement="right">
               <Avatar
+                component={NavLink}
+                to="/profile"
+                onClick={() => {
+                  if (!lgUp) onSidebarClose();
+                }}
                 sx={{
                   width: 38,
                   height: 38,
@@ -295,6 +335,8 @@ export default function Sidebar({
                   color: "primary.main",
                   fontWeight: 700,
                   fontSize: "0.95rem",
+                  textDecoration: "none",
+                  cursor: "pointer",
                 }}
               >
                 {userInitial}
@@ -323,12 +365,11 @@ export default function Sidebar({
           PaperProps={{
             sx: {
               width: desktopDrawerWidth,
+              zIndex: 1250,
               boxSizing: "border-box",
               borderRight: `1px solid ${theme.palette.divider}`,
-              boxShadow: isHovered ? theme.shadows[8] : "none",
-              transition: theme.transitions.create(["width", "box-shadow"], {
-                duration: theme.transitions.duration.shorter,
-              }),
+              boxShadow: isHovered ? "0 12px 32px rgba(15, 23, 42, 0.10)" : "none",
+              transition: "width 200ms cubic-bezier(0.2, 0, 0, 1), box-shadow 200ms ease",
               overflowX: "hidden",
             },
           }}

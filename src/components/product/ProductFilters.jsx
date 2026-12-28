@@ -6,12 +6,12 @@ const uniq = (list) =>
 
 const attr = (p, name) => p.attributes?.[name];
 
-export function buildGroups(products, categories) {
+export function buildGroups(products, categories, brands = []) {
   const names = uniq(products.flatMap((p) => Object.keys(p.attributes || {})));
   const taken = new Set(names.map((n) => n.toLowerCase()));
   const groups = [
-    { key: CATEGORY_KEY, title: "Category", get: (p) => p.category, labels: Object.fromEntries(categories.map((c) => [c.slug, c.name])) },
-    { key: "brand", title: "Brand", get: (p) => p.brand },
+    { key: CATEGORY_KEY, title: "Category", get: (p) => p.category, allOptions: categories.map((c) => c.slug), labels: Object.fromEntries(categories.map((c) => [c.slug, c.name])) },
+    { key: "brand", title: "Brand", get: (p) => p.brand, allOptions: brands },
     { key: "current", title: "Current rating", get: (p) => p.specs?.current },
     { key: "voltage", title: "Voltage", get: (p) => p.specs?.voltage },
     // A spec that also exists as an admin attribute is shown only once, as the attribute.
@@ -20,7 +20,10 @@ export function buildGroups(products, categories) {
   ];
   return groups
     .filter((g) => !((g.key === "current" && taken.has("current rating")) || (g.key === "voltage" && taken.has("voltage"))))
-    .map((g) => ({ ...g, options: uniq(products.map(g.get)) }))
+    .map((g) => ({
+      ...g,
+      options: uniq([...(g.allOptions || []), ...products.map(g.get)]),
+    }))
     .filter((g) => g.options.length > 0);
 }
 

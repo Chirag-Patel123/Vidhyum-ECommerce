@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
+  Drawer,
   IconButton,
   List,
   ListItem,
@@ -339,18 +340,15 @@ export default function CalendarPage() {
               </Button>
             ) : null}
 
-            <Tooltip title="Refresh events">
-              <span>
-                <IconButton
-                  size="small"
-                  onClick={loadEvents}
-                  disabled={loading}
-                  sx={{ border: "1px solid #E5EAEF" }}
-                >
-                  <IconRefresh size={18} />
-                </IconButton>
-              </span>
-            </Tooltip>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<IconRefresh size={16} />}
+              onClick={loadEvents}
+              disabled={loading}
+            >
+              Refresh
+            </Button>
           </Stack>
         }
       >
@@ -475,7 +473,7 @@ export default function CalendarPage() {
                   key={day}
                   sx={{
                     p: 1,
-                    bgcolor: "#F8FAFC",
+                    bgcolor: "background.default",
                     borderRight: "1px solid #E5EAEF",
                     borderBottom: "1px solid #E5EAEF",
                     textAlign: "center",
@@ -544,19 +542,19 @@ export default function CalendarPage() {
         )}
       </DashboardCard>
 
-      <Dialog
+      <Drawer
+        anchor="right"
         open={Boolean(selectedEvent)}
         onClose={() => setSelectedEvent(null)}
-        fullWidth
-        maxWidth="sm"
+        PaperProps={{ sx: { width: { xs: "100%", sm: 460 }, display: "flex", flexDirection: "column" } }}
       >
-        <DialogTitle>
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem", flexShrink: 0 }}>
           <Stack direction="row" spacing={1} alignItems="center">
             <IconCalendarEvent size={20} color="#5D87FF" />
             <span>{selectedEvent?.subject || selectedEvent?.name}</span>
           </Stack>
-        </DialogTitle>
-        <DialogContent>
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
           {selectedEvent ? (
             <Stack spacing={1.5} sx={{ mt: 0.5 }}>
               <Stack direction="row" spacing={1}>
@@ -602,8 +600,8 @@ export default function CalendarPage() {
               ) : null}
             </Stack>
           ) : null}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default", flexShrink: 0 }}>
           {canManageEvents && selectedEvent?.can_manage ? (
             <>
               <Button
@@ -629,8 +627,8 @@ export default function CalendarPage() {
           <Button onClick={() => setSelectedEvent(null)} variant="contained" disabled={deleting}>
             Close
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
       <CreateEventModal
         open={modalOpen}

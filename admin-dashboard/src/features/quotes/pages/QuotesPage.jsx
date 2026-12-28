@@ -8,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Drawer,
   MenuItem,
   Snackbar,
   Stack,
@@ -16,7 +17,9 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
+  TableSortLabel,
   TextField,
   Typography,
 } from "@mui/material";
@@ -24,6 +27,7 @@ import { IconCheck, IconEdit, IconRefresh, IconX } from "@tabler/icons-react";
 import { useCallback, useEffect, useState } from "react";
 import apiClient, { getApiErrorMessage } from "@/shared/api/client";
 import DashboardCard from "@/shared/components/DashboardCard";
+import { sortRows } from "@/shared/utils/sortRows";
 
 const STATUS_OPTIONS = [
   { value: "", label: "All" },
@@ -45,6 +49,20 @@ const formatLabel = (val) => String(val || "").replace(/_/g, " ").replace(/\b\w/
 export default function QuotesPage() {
   const [quotes, setQuotes] = useState([]);
   const [statusFilter, setStatusFilter] = useState("");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [orderBy, setOrderBy] = useState("");
+  const [order, setOrder] = useState("asc");
+
+  const handleSort = (col) => {
+    setOrder((prev) => (orderBy === col && prev === "asc" ? "desc" : "asc"));
+    setOrderBy(col);
+    setPage(0);
+  };
+
+  useEffect(() => {
+    setPage(0);
+  }, [statusFilter]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [editing, setEditing] = useState(null);
@@ -174,17 +192,18 @@ export default function QuotesPage() {
         {loading ? (
           <Box display="flex" justifyContent="center" py={5}><CircularProgress /></Box>
         ) : (
-          <TableContainer>
-            <Table size="small">
+          <>
+          <TableContainer sx={{ maxHeight: 620 }}>
+            <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 700 }}>RFQ #</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Buyer / Company</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Part Number</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }} align="right">Qty</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Required By</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }} align="right">Actions</TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "id"} direction={orderBy === "id" ? order : "asc"} onClick={() => handleSort("id")}>RFQ #</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "company"} direction={orderBy === "company" ? order : "asc"} onClick={() => handleSort("company")}>Buyer / Company</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "part_number"} direction={orderBy === "part_number" ? order : "asc"} onClick={() => handleSort("part_number")}>Part Number</TableSortLabel></TableCell>
+                  <TableCell align="right"><TableSortLabel active={orderBy === "quantity"} direction={orderBy === "quantity" ? order : "asc"} onClick={() => handleSort("quantity")}>Qty</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "required_by"} direction={orderBy === "required_by" ? order : "asc"} onClick={() => handleSort("required_by")}>Required By</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "status"} direction={orderBy === "status" ? order : "asc"} onClick={() => handleSort("status")}>Status</TableSortLabel></TableCell>
+                  <TableCell align="right">Actions</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -195,7 +214,7 @@ export default function QuotesPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  quotes.map((q) => (
+                  sortRows(quotes, orderBy, order, { id: (r) => Number(r.id || 0), quantity: (r) => Number(r.quantity || 0) }).slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((q) => (
                     <TableRow key={q.id} hover>
                       <TableCell><Typography variant="subtitle2" fontWeight={700}>#{q.id}</Typography></TableCell>
                       <TableCell>
@@ -238,13 +257,33 @@ export default function QuotesPage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <TablePagination
+            component="div"
+            count={quotes.length}
+            page={page}
+            onPageChange={(_, newPage) => setPage(newPage)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(e) => {
+              setRowsPerPage(parseInt(e.target.value, 10));
+              setPage(0);
+            }}
+            rowsPerPageOptions={[10, 25, 50, 100]}
+          />
+          </>
         )}
       </DashboardCard>
 
-      <Dialog open={Boolean(editing)} onClose={() => setEditing(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>Update RFQ #{editing?.id}</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} mt={1}>
+      <Drawer
+        anchor="right"
+        open={Boolean(editing)}
+        onClose={() => setEditing(null)}
+        PaperProps={{ sx: { width: { xs: "100%", sm: 440 }, display: "flex", flexDirection: "column" } }}
+      >
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem" }}>
+          Update RFQ #{editing?.id}
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
+          <Stack spacing={2}>
             <TextField select label="Status" value={editStatus} onChange={(e) => setEditStatus(e.target.value)} fullWidth>
               {STATUS_OPTIONS.filter((o) => o.value).map((opt) => (
                 <MenuItem key={opt.value} value={opt.value}>{opt.label}</MenuItem>
@@ -259,23 +298,28 @@ export default function QuotesPage() {
               fullWidth
             />
           </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setEditing(null)}>Cancel</Button>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default" }}>
+          <Button variant="outlined" onClick={() => setEditing(null)}>Cancel</Button>
           <Button variant="contained" onClick={handleSave} disabled={saving}>
             {saving ? "Saving..." : "Save"}
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
-      <Dialog open={Boolean(decisionModal)} onClose={() => setDecisionModal(null)} maxWidth="sm" fullWidth>
-        <DialogTitle>
+      <Drawer
+        anchor="right"
+        open={Boolean(decisionModal)}
+        onClose={() => setDecisionModal(null)}
+        PaperProps={{ sx: { width: { xs: "100%", sm: 440 }, display: "flex", flexDirection: "column" } }}
+      >
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem" }}>
           {decisionModal?.decision === "approve"
             ? `Approve RFQ #${decisionModal?.quote?.id}`
             : `Reject RFQ #${decisionModal?.quote?.id}`}
-        </DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} mt={1}>
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
+          <Stack spacing={2}>
             <Typography variant="body2" color="text.secondary">
               {decisionModal?.decision === "approve"
                 ? "Approving this quote will mark it as Quote Sent."
@@ -291,9 +335,9 @@ export default function QuotesPage() {
               fullWidth
             />
           </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setDecisionModal(null)}>Cancel</Button>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default" }}>
+          <Button variant="outlined" onClick={() => setDecisionModal(null)}>Cancel</Button>
           <Button
             variant="contained"
             color={decisionModal?.decision === "approve" ? "success" : "error"}
@@ -302,8 +346,8 @@ export default function QuotesPage() {
           >
             {deciding ? "Saving..." : decisionModal?.decision === "approve" ? "Approve & Add to Calendar" : "Reject Quote"}
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
       <Snackbar open={toast.open} autoHideDuration={3000} onClose={() => setToast((t) => ({ ...t, open: false }))} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
         <Alert severity={toast.severity} variant="filled" onClose={() => setToast((t) => ({ ...t, open: false }))}>{toast.message}</Alert>

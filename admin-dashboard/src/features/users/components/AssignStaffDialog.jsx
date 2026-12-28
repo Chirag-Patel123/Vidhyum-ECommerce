@@ -9,6 +9,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Drawer,
   MenuItem,
   Stack,
   TextField,
@@ -161,11 +162,17 @@ export default function AssignStaffDialog({
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-      <DialogTitle>Assign Staff Role (Email OTP Verification)</DialogTitle>
-      <form onSubmit={handleAssignSubmit}>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={handleClose}
+      PaperProps={{ component: "form", onSubmit: handleAssignSubmit, sx: { width: { xs: "100%", sm: 480 }, display: "flex", flexDirection: "column" } }}
+    >
+      <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem", flexShrink: 0 }}>
+        Assign Staff Role (Email OTP Verification)
+      </Box>
+      <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
+        <Stack spacing={2}>
             {error ? <Alert severity="error">{error}</Alert> : null}
             {info ? <Alert severity="info">{info}</Alert> : null}
 
@@ -278,24 +285,23 @@ export default function AssignStaffDialog({
                 </Button>
               </>
             )}
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={handleClose} disabled={submitting}>
-            Cancel
+        </Stack>
+      </Box>
+      <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default", flexShrink: 0 }}>
+        <Button variant="outlined" onClick={handleClose} disabled={submitting}>
+          Cancel
+        </Button>
+        {otpSent ? (
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={submitting}
+            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : null}
+          >
+            {submitting ? "Assigning..." : "Confirm OTP & Assign Role"}
           </Button>
-          {otpSent ? (
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={submitting}
-              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : null}
-            >
-              {submitting ? "Assigning..." : "Confirm OTP & Assign Role"}
-            </Button>
-          ) : null}
-        </DialogActions>
-      </form>
-    </Dialog>
+        ) : null}
+      </Stack>
+    </Drawer>
   );
 }

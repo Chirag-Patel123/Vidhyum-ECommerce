@@ -117,7 +117,7 @@ export function Header({ filter }) {
               <SlidersHorizontal className="h-4 w-4" /> Filter{filter.count > 0 && ` (${filter.count})`}
             </button>
           )}
-          {topCategories.slice(0, 8).map((cat) => {
+          {topCategories.map((cat) => {
             const isActive = activeParentId === cat.id || activeSlug === cat.slug;
             const childCount = categories.filter((sub) => sub.parent === cat.id).length;
             return (

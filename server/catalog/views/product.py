@@ -96,6 +96,25 @@ class ProductViewSet(viewsets.ModelViewSet):
             request=self.request,
         )
 
+    def destroy(self, request, *args, **kwargs):
+        from django.db.models import ProtectedError
+
+        instance = self.get_object()
+        try:
+            self.perform_destroy(instance)
+        except ProtectedError:
+            return Response(
+                {
+                    "detail": (
+                        f"Cannot permanently delete {instance.sku} because it is linked to "
+                        "stock movements, orders, or other business records. "
+                        "Unpublish it instead to stop future sales and preserve history."
+                    )
+                },
+                status=status.HTTP_409_CONFLICT,
+            )
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
     @action(detail=True, methods=["post"], url_path="toggle-active")
     def toggle_active(self, request, pk=None):
         product = self.get_object()
@@ -136,9 +155,9 @@ class CatalogSummaryView(APIView):
             reorder = max((sl.reorder_level for sl in levels), default=0)
             avail = max(0, on_hand - reserved)
             stocked = p.supply_method == "stocked"
-            if stocked and p.is_active and avail == 0:
+            if stocked and avail == 0:
                 out_of_stock += 1
-            if stocked and p.is_active and avail <= reorder:
+            elif stocked and avail <= reorder:
                 low_stock += 1
 
         return Response(

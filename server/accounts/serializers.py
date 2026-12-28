@@ -230,7 +230,8 @@ class AdminUserCreateSerializer(serializers.Serializer):
         role = validated_data.pop("role_id", None)
         if role is None:
             role = (
-                Role.objects.filter(slug="buyer").first()
+                Role.objects.filter(slug="staff").first()
+                or Role.objects.filter(slug="buyer").first()
                 or Role.objects.filter(slug="user").first()
             )
         if role is None:

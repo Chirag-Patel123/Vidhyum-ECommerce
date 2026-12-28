@@ -1,12 +1,11 @@
 import { useState } from 'react';
 import {
   Alert,
+  Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
+  Drawer,
+  Stack,
   Typography,
 } from '@mui/material';
 import usersApi from '@/features/users/api/users.api';
@@ -32,9 +31,16 @@ export default function DeleteUserDialog({ open, onClose, onDeleted, user = null
   };
 
   return (
-    <Dialog open={open} onClose={deleting ? undefined : onClose} maxWidth="xs" fullWidth>
-      <DialogTitle sx={{ fontWeight: 700, color: '#2A3547' }}>Delete User</DialogTitle>
-      <DialogContent dividers sx={{ borderColor: '#E5EAEF' }}>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={deleting ? undefined : onClose}
+      PaperProps={{ sx: { width: { xs: '100%', sm: 400 }, display: 'flex', flexDirection: 'column' } }}
+    >
+      <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider', fontWeight: 700, fontSize: '1.1rem', color: 'text.primary' }}>
+        Delete User
+      </Box>
+      <Box sx={{ p: 3, flexGrow: 1, overflowY: 'auto' }}>
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
@@ -47,9 +53,9 @@ export default function DeleteUserDialog({ open, onClose, onDeleted, user = null
         <Typography variant="body2" color="text.secondary">
           Account email: {user?.email}. This action removes their access immediately.
         </Typography>
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2 }}>
-        <Button onClick={onClose} disabled={deleting} color="inherit">
+      </Box>
+      <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
+        <Button variant="outlined" onClick={onClose} disabled={deleting}>
           Cancel
         </Button>
         <Button
@@ -62,7 +68,7 @@ export default function DeleteUserDialog({ open, onClose, onDeleted, user = null
         >
           Delete User
         </Button>
-      </DialogActions>
-    </Dialog>
+      </Stack>
+    </Drawer>
   );
 }

@@ -1,11 +1,9 @@
 import {
   Alert,
+  Box,
   Button,
   CircularProgress,
-  Dialog,
-  DialogActions,
-  DialogContent,
-  DialogTitle,
+  Drawer,
   MenuItem,
   Stack,
   TextField,
@@ -58,62 +56,67 @@ export default function CreateTodoModal({ open, onClose, onCreated }) {
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} fullWidth maxWidth="sm">
-      <DialogTitle>Create New Task</DialogTitle>
-      <form onSubmit={handleSubmit}>
-        <DialogContent>
-          <Stack spacing={2} sx={{ mt: 1 }}>
-            {error ? <Alert severity="error">{error}</Alert> : null}
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={handleClose}
+      PaperProps={{ component: "form", onSubmit: handleSubmit, sx: { width: { xs: "100%", sm: 460 }, display: "flex", flexDirection: "column" } }}
+    >
+      <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem" }}>
+        Create New Task
+      </Box>
+      <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
+        <Stack spacing={2}>
+          {error ? <Alert severity="error">{error}</Alert> : null}
 
-            <TextField
-              fullWidth
-              required
-              multiline
-              rows={3}
-              size="small"
-              label="Task Description"
-              value={form.description}
-              onChange={handleChange("description")}
-            />
+          <TextField
+            fullWidth
+            required
+            multiline
+            rows={3}
+            size="small"
+            label="Task Description"
+            value={form.description}
+            onChange={handleChange("description")}
+          />
 
-            <TextField
-              fullWidth
-              select
-              size="small"
-              label="Priority"
-              value={form.priority}
-              onChange={handleChange("priority")}
-            >
-              <MenuItem value="Low">Low</MenuItem>
-              <MenuItem value="Medium">Medium</MenuItem>
-              <MenuItem value="High">High</MenuItem>
-            </TextField>
-
-            <TextField
-              fullWidth
-              type="date"
-              size="small"
-              label="Due Date"
-              InputLabelProps={{ shrink: true }}
-              value={form.date}
-              onChange={handleChange("date")}
-            />
-          </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={handleClose} disabled={submitting}>
-            Cancel
-          </Button>
-          <Button
-            type="submit"
-            variant="contained"
-            disabled={submitting}
-            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : null}
+          <TextField
+            fullWidth
+            select
+            size="small"
+            label="Priority"
+            value={form.priority}
+            onChange={handleChange("priority")}
           >
-            {submitting ? "Creating..." : "Create Task"}
-          </Button>
-        </DialogActions>
-      </form>
-    </Dialog>
+            <MenuItem value="Low">Low</MenuItem>
+            <MenuItem value="Medium">Medium</MenuItem>
+            <MenuItem value="High">High</MenuItem>
+          </TextField>
+
+          <TextField
+            fullWidth
+            type="date"
+            size="small"
+            label="Due Date"
+            InputLabelProps={{ shrink: true }}
+            value={form.date}
+            onChange={handleChange("date")}
+          />
+        </Stack>
+      </Box>
+      <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default" }}>
+        <Button variant="outlined" onClick={handleClose} disabled={submitting}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          variant="contained"
+          disabled={submitting}
+          startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : null}
+        >
+          {submitting ? "Creating..." : "Create Task"}
+        </Button>
+      </Stack>
+    </Drawer>
   );
 }

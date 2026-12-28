@@ -8,12 +8,14 @@ import {
   Grid2 as Grid,
   MenuItem,
   Stack,
+  Tab,
   Table,
   TableBody,
   TableCell,
   TableContainer,
   TableHead,
   TableRow,
+  Tabs,
   TextField,
   Typography,
 } from "@mui/material";
@@ -35,6 +37,7 @@ function getInitials(name) {
 
 export default function ProfilePage() {
   const { user, refreshProfile } = useAuth();
+  const [tab, setTab] = useState(0);
 
   const [profileForm, setProfileForm] = useState({
     full_name: "",
@@ -228,112 +231,69 @@ export default function ProfilePage() {
 
   return (
     <Stack spacing={3}>
-      <Box>
-        <Typography variant="h4" fontWeight={700}>
-          My Profile
-        </Typography>
-        <Typography variant="body1" color="text.secondary" mt={0.5}>
-          Manage your personal details, password, and inspect your assigned RBAC permissions.
-        </Typography>
-      </Box>
-
-      <Grid container spacing={3}>
-        {/* Account Overview & RBAC Permissions */}
-        <Grid size={{ xs: 12, md: 5 }}>
-          <DashboardCard title="Account & Access" subtitle="Read-only RBAC role and permissions">
-            <Stack spacing={2.5}>
-              <Stack direction="row" spacing={2} alignItems="center">
-                <Avatar
-                  src={user?.avatar_url || undefined}
-                  alt={user?.full_name || "User"}
-                  sx={{
-                    width: 64,
-                    height: 64,
-                    bgcolor: "primary.main",
-                    fontSize: "1.25rem",
-                    fontWeight: 700,
-                  }}
-                >
-                  {getInitials(user?.full_name)}
-                </Avatar>
-                <Box minWidth={0}>
-                  <Typography variant="h5" fontWeight={700} noWrap>
-                    {user?.full_name}
-                  </Typography>
-                  <Typography variant="body1" color="text.secondary" noWrap>
-                    {user?.email}
-                  </Typography>
-                  <Stack direction="row" spacing={1} mt={1}>
-                    <Chip
-                      label={user?.is_active ? "Active" : "Inactive"}
-                      size="small"
-                      sx={{
-                        bgcolor: user?.is_active ? "success.light" : "error.light",
-                        color: user?.is_active ? "success.dark" : "error.dark",
-                      }}
-                    />
-                    <Chip
-                      icon={<IconShieldCheck size={14} />}
-                      label={user?.role?.name || "User"}
-                      size="small"
-                      sx={{
-                        bgcolor: "primary.light",
-                        color: "primary.main",
-                      }}
-                    />
-                  </Stack>
-                </Box>
-              </Stack>
-
-              <Divider />
-
-              <Box>
-                <Typography variant="subtitle2" fontWeight={700} mb={0.5}>
-                  Assigned Role
-                </Typography>
-                <Typography variant="body1" color="text.secondary">
-                  {user?.role?.name || "User"}{" "}
-                  {user?.role?.slug ? `(${user.role.slug})` : ""}
-                </Typography>
-              </Box>
-
-              <Box>
-                <Typography variant="subtitle2" fontWeight={700} mb={1}>
-                  Effective Permissions ({user?.permissions?.length || 0})
-                </Typography>
-                {user?.permissions?.length ? (
-                  <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-                    {user.permissions.map((perm) => (
-                      <Chip
-                        key={perm}
-                        label={perm}
-                        size="small"
-                        sx={{
-                          bgcolor: "secondary.light",
-                          color: "secondary.dark",
-                          fontSize: "12px",
-                        }}
-                      />
-                    ))}
-                  </Stack>
-                ) : (
-                  <Typography variant="body2" color="text.secondary">
-                    No permissions assigned.
-                  </Typography>
-                )}
-              </Box>
-            </Stack>
-          </DashboardCard>
-        </Grid>
-
-        {/* Edit Profile & Change Password */}
-        <Grid size={{ xs: 12, md: 7 }}>
-          <Stack spacing={3}>
-            <DashboardCard
-              title="Edit Profile"
-              subtitle="Update your name, contact phone, and department"
-              action={<IconUserEdit size={20} color="#5D87FF" />}
+      <DashboardCard>
+        <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={2}>
+          <Stack direction="row" spacing={2} alignItems="center" minWidth={0}>
+            <Avatar
+              src={user?.avatar_url || undefined}
+              alt={user?.full_name || "User"}
+              sx={{
+                width: 60,
+                height: 60,
+                bgcolor: "primary.main",
+                fontSize: "1.2rem",
+                fontWeight: 700,
+              }}
             >
+              {getInitials(user?.full_name)}
+            </Avatar>
+            <Box minWidth={0}>
+              <Typography variant="h4" fontWeight={700} noWrap>
+                {user?.full_name}
+              </Typography>
+              <Typography variant="body2" color="text.secondary" noWrap>
+                {user?.email}
+              </Typography>
+            </Box>
+          </Stack>
+          <Stack direction="row" spacing={1} flexShrink={0}>
+            <Chip
+              label={user?.is_active ? "Active" : "Inactive"}
+              size="small"
+              sx={{
+                bgcolor: user?.is_active ? "success.light" : "error.light",
+                color: user?.is_active ? "success.dark" : "error.dark",
+                fontWeight: 600,
+              }}
+            />
+            <Chip
+              icon={<IconShieldCheck size={14} />}
+              label={user?.role?.name || "User"}
+              size="small"
+              sx={{ bgcolor: "primary.light", color: "primary.main", fontWeight: 700 }}
+            />
+          </Stack>
+        </Stack>
+        <Divider sx={{ my: 2.5 }} />
+        <Tabs
+          value={tab}
+          onChange={(_, next) => setTab(next)}
+          sx={{
+            "& .MuiTab-root": { textTransform: "none", fontWeight: 600, minHeight: 42 },
+          }}
+        >
+          <Tab label="Personal Details" />
+          <Tab label="Security" />
+          <Tab label={`Permissions & Sessions (${user?.permissions?.length || 0})`} />
+        </Tabs>
+      </DashboardCard>
+
+      {tab === 0 && (
+        <DashboardCard
+          title="Edit Profile"
+          subtitle="Update your name, contact phone, and details"
+          action={<IconUserEdit size={20} color="#5D87FF" />}
+        >
               {profileFeedback.message ? (
                 <Alert severity={profileFeedback.type} sx={{ mb: 2 }}>
                   {profileFeedback.message}
@@ -426,7 +386,9 @@ export default function ProfilePage() {
                 </Stack>
               </Box>
             </DashboardCard>
+      )}
 
+      {tab === 1 && (
             <DashboardCard
               title="Change Password"
               subtitle="Use at least 8 characters for your new password"
@@ -494,9 +456,37 @@ export default function ProfilePage() {
                 </Stack>
               </Box>
             </DashboardCard>
+      )}
 
-            <DashboardCard
-              title="Login History & Active Sessions"
+      {tab === 2 && (
+        <Stack spacing={3}>
+          <DashboardCard title="Effective Permissions" subtitle={`Assigned Role: ${user?.role?.name || "User"}`}>
+            {user?.permissions?.length ? (
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                {user.permissions.map((perm) => (
+                  <Chip
+                    key={perm}
+                    label={perm}
+                    size="small"
+                    sx={{
+                      bgcolor: "#ECFDF5",
+                      color: "#047857",
+                      border: "1px solid #A7F3D0",
+                      fontWeight: 600,
+                      fontSize: "12px",
+                    }}
+                  />
+                ))}
+              </Stack>
+            ) : (
+              <Typography variant="body2" color="text.secondary">
+                No permissions assigned.
+              </Typography>
+            )}
+          </DashboardCard>
+
+          <DashboardCard
+            title="Login History & Active Sessions"
               subtitle={`${sessionInfo?.active_sessions ?? 0} active refresh token session(s)`}
               action={
                 <Chip
@@ -550,9 +540,8 @@ export default function ProfilePage() {
                 </Table>
               </TableContainer>
             </DashboardCard>
-          </Stack>
-        </Grid>
-      </Grid>
+        </Stack>
+      )}
     </Stack>
   );
 }

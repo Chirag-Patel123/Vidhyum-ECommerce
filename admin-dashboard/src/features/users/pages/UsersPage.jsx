@@ -10,6 +10,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Drawer,
   Divider,
   FormControl,
   IconButton,
@@ -85,7 +86,9 @@ const formatLastSeen = (value) => {
   return formatDate(value);
 };
 
-export default function UsersPage() {
+export default function UsersPage({ mode = 'all' }) {
+  const isStaffView = mode === 'staff';
+  const isBuyersView = mode === 'buyers';
   const { user: currentUser, hasPermission, hasRole } = useAuth();
   const isSuperadmin = hasRole('superadmin');
   const isAdmin = hasRole('admin');
@@ -218,14 +221,18 @@ export default function UsersPage() {
     try {
       const sortField = sortBy === 'role' ? 'role__name' : sortBy;
       const ordering = `${sortDir === 'desc' ? '-' : ''}${sortField}`;
-      const data = await usersApi.list({
+      const params = {
         page: page + 1,
         page_size: rowsPerPage,
         search: debouncedSearch.trim(),
-        role: roleFilter,
+        role: isBuyersView ? 'buyer' : roleFilter,
         is_active: statusFilter,
         ordering,
-      });
+      };
+      if (isStaffView && !roleFilter) {
+        params.exclude_role = 'buyer';
+      }
+      const data = await usersApi.list(params);
       const { items, count } = unwrapListResponse(data);
       setUsers(items);
       setTotalCount(count);
@@ -234,7 +241,15 @@ export default function UsersPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, rowsPerPage, debouncedSearch, roleFilter, statusFilter, sortBy, sortDir]);
+  }, [page, rowsPerPage, debouncedSearch, roleFilter, statusFilter, sortBy, sortDir, isStaffView, isBuyersView]);
+
+  useEffect(() => {
+    setPage(0);
+    setRoleFilter('');
+    setStatusFilter('');
+    setSearchInput('');
+    setSelectedIds([]);
+  }, [mode]);
 
   useEffect(() => {
     fetchRoles();
@@ -409,8 +424,14 @@ export default function UsersPage() {
     <Box>
       <InviteDialog open={inviteOpen} onClose={() => setInviteOpen(false)} />
       <DashboardCard
-        title="User Management"
-        subtitle="Manage team accounts, assigned roles, and account status"
+        title={isBuyersView ? 'Buyers' : isStaffView ? 'Staff' : 'User Management'}
+        subtitle={
+          isBuyersView
+            ? 'Manage buyer storefront accounts and account status'
+            : isStaffView
+              ? 'Manage internal team accounts, assigned roles, and account status'
+              : 'Manage team accounts, assigned roles, and account status'
+        }
         action={
           <Stack direction="row" spacing={1.2}>
             <Tooltip
@@ -452,12 +473,15 @@ export default function UsersPage() {
                 </Button>
               </span>
             </Tooltip>
-            <Tooltip title="Refresh users">
-              <IconButton onClick={fetchUsers} size="small" sx={{ border: '1px solid #E5EAEF' }}>
-                <IconRefresh size={18} />
-              </IconButton>
-            </Tooltip>
-            {canInvite && (
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<IconRefresh size={16} />}
+              onClick={fetchUsers}
+            >
+              Refresh
+            </Button>
+            {canInvite && !isBuyersView && (
               <Button variant="outlined" onClick={() => setInviteOpen(true)} sx={{ borderRadius: '7px', textTransform: 'none', fontWeight: 600 }}>
                 Invite Staff
               </Button>
@@ -498,13 +522,27 @@ export default function UsersPage() {
 
         {/* Quick Filter Chips */}
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
-          {[
-            { label: 'All', role: '', status: '' },
-            { label: 'Active', role: '', status: 'true' },
-            { label: 'Inactive', role: '', status: 'false' },
-            { label: 'Pending Staff', role: 'staff', status: '' },
-            { label: 'Buyers', role: 'buyer', status: '' },
-          ].map((preset) => {
+          {(isBuyersView
+            ? [
+                { label: 'All', role: '', status: '' },
+                { label: 'Active', role: '', status: 'true' },
+                { label: 'Inactive', role: '', status: 'false' },
+              ]
+            : isStaffView
+              ? [
+                  { label: 'All', role: '', status: '' },
+                  { label: 'Active', role: '', status: 'true' },
+                  { label: 'Inactive', role: '', status: 'false' },
+                  { label: 'Pending Staff', role: 'staff', status: '' },
+                ]
+              : [
+                  { label: 'All', role: '', status: '' },
+                  { label: 'Active', role: '', status: 'true' },
+                  { label: 'Inactive', role: '', status: 'false' },
+                  { label: 'Pending Staff', role: 'staff', status: '' },
+                  { label: 'Buyers', role: 'buyer', status: '' },
+                ]
+          ).map((preset) => {
             const isSelected = roleFilter === preset.role && statusFilter === preset.status;
             return (
               <Chip
@@ -725,8 +763,8 @@ export default function UsersPage() {
                 sx={{
                   '& th': {
                     fontWeight: 600,
-                    color: '#2A3547',
-                    bgcolor: '#F8FAFC',
+                    color: 'text.primary',
+                    bgcolor: 'background.default',
                     borderColor: '#E5EAEF',
                     zIndex: 2,
                   },
@@ -1005,6 +1043,9 @@ export default function UsersPage() {
         roles={roles}
         currentUserId={currentUser?.id}
         isSuperadmin={isSuperadmin}
+        canDelete={canDelete}
+        onDelete={(u) => setDeletingUser(u)}
+        onPasswordReset={(msg) => showToast(msg)}
       />
 
       <DeleteUserDialog
@@ -1079,7 +1120,7 @@ export default function UsersPage() {
             ),
             canEdit && (
               <MenuItem
-                key="edit"
+                key="manage"
                 disabled={locked}
                 onClick={() => {
                   const target = actionMenuUser;
@@ -1090,31 +1131,7 @@ export default function UsersPage() {
                 <ListItemIcon>
                   <IconEdit size={17} color={locked ? undefined : '#5D87FF'} />
                 </ListItemIcon>
-                <ListItemText primary="Edit user" />
-              </MenuItem>
-            ),
-            canEdit && (
-              <MenuItem
-                key="role"
-                disabled={locked}
-                onClick={() => openRoleDialog(actionMenuUser)}
-              >
-                <ListItemIcon>
-                  <IconShield size={17} color={locked ? undefined : '#7B61FF'} />
-                </ListItemIcon>
-                <ListItemText primary="Change role" />
-              </MenuItem>
-            ),
-            canEdit && (
-              <MenuItem
-                key="reset-pw"
-                disabled={locked}
-                onClick={() => handleResetPassword(actionMenuUser)}
-              >
-                <ListItemIcon>
-                  <IconKey size={17} color={locked ? undefined : '#FFAE1F'} />
-                </ListItemIcon>
-                <ListItemText primary="Reset password" />
+                <ListItemText primary="Manage user" />
               </MenuItem>
             ),
             (isSuperadmin || isAdmin) && (
@@ -1152,42 +1169,26 @@ export default function UsersPage() {
                 <ListItemText primary={actionMenuUser.is_active ? 'Deactivate' : 'Activate'} />
               </MenuItem>
             ),
-            canDelete && <Divider key="divider" sx={{ my: 0.5 }} />,
-            canDelete && (
-              <MenuItem
-                key="delete"
-                disabled={locked}
-                onClick={() => {
-                  const target = actionMenuUser;
-                  closeActionMenu();
-                  setDeletingUser(target);
-                }}
-                sx={{ color: locked ? undefined : 'error.main' }}
-              >
-                <ListItemIcon>
-                  <IconTrash size={17} color={locked ? undefined : '#FA896B'} />
-                </ListItemIcon>
-                <ListItemText primary="Delete user" />
-              </MenuItem>
-            ),
           ];
         })()}
       </Menu>
 
-      <Dialog
+      <Drawer
+        anchor="right"
         open={Boolean(bulkConfirm)}
         onClose={() => setBulkConfirm(null)}
-        maxWidth="xs"
-        fullWidth
+        PaperProps={{ sx: { width: { xs: '100%', sm: 400 }, display: 'flex', flexDirection: 'column' } }}
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>{bulkConfirm?.title}</DialogTitle>
-        <DialogContent>
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider', fontWeight: 700, fontSize: '1.1rem' }}>
+          {bulkConfirm?.title}
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: 'auto' }}>
           <Typography variant="body2" color="text.secondary">
             {bulkConfirm?.message}
           </Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setBulkConfirm(null)} color="inherit">
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
+          <Button variant="outlined" onClick={() => setBulkConfirm(null)}>
             Cancel
           </Button>
           <Button
@@ -1198,17 +1199,19 @@ export default function UsersPage() {
           >
             {bulkConfirm?.confirmLabel || 'Confirm'}
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
-      <Dialog
+      <Drawer
+        anchor="right"
         open={Boolean(roleDialogUser)}
         onClose={() => !roleDialogSaving && setRoleDialogUser(null)}
-        maxWidth="xs"
-        fullWidth
+        PaperProps={{ sx: { width: { xs: '100%', sm: 420 }, display: 'flex', flexDirection: 'column' } }}
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>Change Role</DialogTitle>
-        <DialogContent>
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider', fontWeight: 700, fontSize: '1.1rem' }}>
+          Change Role
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: 'auto' }}>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Update the assigned role for <strong>{roleDialogUser?.full_name || roleDialogUser?.email}</strong>.
           </Typography>
@@ -1228,9 +1231,9 @@ export default function UsersPage() {
               ))}
             </Select>
           </FormControl>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setRoleDialogUser(null)} color="inherit" disabled={roleDialogSaving}>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
+          <Button variant="outlined" onClick={() => setRoleDialogUser(null)} disabled={roleDialogSaving}>
             Cancel
           </Button>
           <Button
@@ -1241,17 +1244,19 @@ export default function UsersPage() {
           >
             {roleDialogSaving ? 'Saving...' : 'Save Role'}
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
-      <Dialog
+      <Drawer
+        anchor="right"
         open={Boolean(resetPwUser)}
         onClose={() => !resetPwSaving && setResetPwUser(null)}
-        maxWidth="xs"
-        fullWidth
+        PaperProps={{ sx: { width: { xs: '100%', sm: 420 }, display: 'flex', flexDirection: 'column' } }}
       >
-        <DialogTitle sx={{ fontWeight: 700 }}>Reset Password</DialogTitle>
-        <DialogContent>
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider', fontWeight: 700, fontSize: '1.1rem' }}>
+          Reset Password
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: 'auto' }}>
           <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
             Set a new password for <strong>{resetPwUser?.full_name || resetPwUser?.email}</strong>.
           </Typography>
@@ -1276,9 +1281,9 @@ export default function UsersPage() {
               disabled={resetPwSaving}
             />
           </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setResetPwUser(null)} color="inherit" disabled={resetPwSaving}>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'background.default' }}>
+          <Button variant="outlined" onClick={() => setResetPwUser(null)} disabled={resetPwSaving}>
             Cancel
           </Button>
           <Button
@@ -1290,8 +1295,8 @@ export default function UsersPage() {
           >
             {resetPwSaving ? 'Resetting...' : 'Reset Password'}
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
       <Snackbar
         open={toast.open}

@@ -2,20 +2,18 @@ import {
   Avatar,
   Box,
   Button,
-  Chip,
-  Divider,
   IconButton,
-  ListItemIcon,
-  ListItemText,
   Menu,
-  MenuItem,
   Stack,
+  Tooltip,
   Typography,
 } from "@mui/material";
-import { IconLayoutDashboard, IconLogout, IconUser } from "@tabler/icons-react";
+import { IconExternalLink, IconPower, IconUser } from "@tabler/icons-react";
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/features/auth/context/AuthContext";
+
+const STOREFRONT_URL = import.meta.env.VITE_STOREFRONT_URL || "http://localhost:5174";
 
 function getInitials(name) {
   if (!name) return "U";
@@ -30,6 +28,7 @@ export default function ProfileMenu() {
   const navigate = useNavigate();
 
   const open = Boolean(anchorEl);
+  const displayName = user?.full_name || user?.username || user?.email || "User";
 
   const handleOpen = (event) => setAnchorEl(event.currentTarget);
   const handleClose = () => setAnchorEl(null);
@@ -61,7 +60,7 @@ export default function ProfileMenu() {
       >
         <Avatar
           src={user?.avatar_url || undefined}
-          alt={user?.full_name || "User"}
+          alt={displayName}
           sx={{
             width: 36,
             height: 36,
@@ -70,7 +69,7 @@ export default function ProfileMenu() {
             fontWeight: 600,
           }}
         >
-          {getInitials(user?.full_name)}
+          {getInitials(displayName)}
         </Avatar>
       </IconButton>
 
@@ -84,63 +83,83 @@ export default function ProfileMenu() {
         transformOrigin={{ horizontal: "right", vertical: "top" }}
         PaperProps={{
           sx: {
-            width: 240,
+            width: 248,
             mt: 1,
-            p: 1.5,
-            borderRadius: "7px",
-            border: "1px solid #E5EAEF",
-            boxShadow: "0 9px 17.5px rgba(0, 0, 0, 0.08)",
+            p: 1,
+            borderRadius: "12px",
+            border: "1px solid #E2E8F0",
+            boxShadow: "0 12px 32px rgba(15, 23, 42, 0.10)",
+            bgcolor: "#FFFFFF",
           },
         }}
+        MenuListProps={{ sx: { p: 0 } }}
       >
-        <Box sx={{ px: 1, py: 0.75 }}>
-          <Typography variant="subtitle2" fontWeight={700} noWrap>
-            {user?.full_name}
-          </Typography>
-          <Typography variant="body2" color="text.secondary" noWrap>
-            {user?.email}
-          </Typography>
-          <Stack direction="row" spacing={1} mt={1}>
-            <Chip
-              label={user?.role?.name || "User"}
-              size="small"
+        <Stack spacing={0.75}>
+          {/* Row 1: User Name pill + Open Buyer Storefront button */}
+          <Stack direction="row" spacing={0.75} alignItems="stretch">
+            <Button
+              onClick={() => handleNavigate("/profile")}
               sx={{
-                height: 22,
-                fontSize: "11px",
-                bgcolor: "primary.light",
-                color: "primary.main",
+                flexGrow: 1,
+                minWidth: 0,
+                justifyContent: "flex-start",
+                gap: 1.25,
+                px: 1.5,
+                py: 1.15,
+                borderRadius: "9px",
+                bgcolor: "#F1F5F9",
+                color: "#0F172A",
+                textTransform: "none",
+                "&:hover": { bgcolor: "#E2E8F0" },
               }}
-            />
+            >
+              <IconUser size={18} color="#475569" style={{ flexShrink: 0 }} />
+              <Typography variant="body2" fontWeight={600} noWrap>
+                {displayName}
+              </Typography>
+            </Button>
+
+            <Tooltip title="Open Buyer Storefront">
+              <IconButton
+                component="a"
+                href={STOREFRONT_URL}
+                target="_blank"
+                rel="noopener noreferrer"
+                onClick={handleClose}
+                sx={{
+                  width: 44,
+                  borderRadius: "9px",
+                  bgcolor: "#F1F5F9",
+                  color: "#475569",
+                  "&:hover": { bgcolor: "#E2E8F0", color: "#0F172A" },
+                }}
+              >
+                <IconExternalLink size={18} />
+              </IconButton>
+            </Tooltip>
           </Stack>
-        </Box>
 
-        <Divider sx={{ my: 1 }} />
-
-        <MenuItem onClick={() => handleNavigate("/profile")} sx={{ borderRadius: "7px" }}>
-          <ListItemIcon>
-            <IconUser size={18} />
-          </ListItemIcon>
-          <ListItemText primary="My Profile" />
-        </MenuItem>
-
-        <MenuItem onClick={() => handleNavigate("/dashboard")} sx={{ borderRadius: "7px" }}>
-          <ListItemIcon>
-            <IconLayoutDashboard size={18} />
-          </ListItemIcon>
-          <ListItemText primary="Dashboard" />
-        </MenuItem>
-
-        <Box mt={1.25} px={0.5}>
+          {/* Row 2: Logout */}
           <Button
-            variant="outlined"
-            color="primary"
-            fullWidth
-            startIcon={<IconLogout size={17} />}
             onClick={handleLogout}
+            fullWidth
+            sx={{
+              justifyContent: "flex-start",
+              gap: 1.25,
+              px: 1.5,
+              py: 1.15,
+              borderRadius: "9px",
+              bgcolor: "#FEF2F2",
+              color: "#DC2626",
+              fontWeight: 600,
+              textTransform: "none",
+              "&:hover": { bgcolor: "#FEE2E2" },
+            }}
           >
+            <IconPower size={18} />
             Logout
           </Button>
-        </Box>
+        </Stack>
       </Menu>
     </Box>
   );

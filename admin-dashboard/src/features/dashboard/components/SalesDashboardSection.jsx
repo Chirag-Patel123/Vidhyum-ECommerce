@@ -5,7 +5,6 @@ import {
   Chip,
   Fab,
   Grid2 as Grid,
-  IconButton,
   MenuItem,
   Select,
   Stack,
@@ -15,17 +14,12 @@ import {
   TableContainer,
   TableHead,
   TableRow,
-  ToggleButton,
-  ToggleButtonGroup,
   Typography,
 } from "@mui/material";
 import { useTheme } from "@mui/material/styles";
 import {
   IconArrowUpLeft,
-  IconChartBar,
   IconCurrencyRupee,
-  IconRefresh,
-  IconUsers,
 } from "@tabler/icons-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Chart from "react-apexcharts";
@@ -46,27 +40,23 @@ function formatRupeeShort(val) {
   return `₹${Math.round(num)}`;
 }
 
-export default function SalesDashboardSection({ totalUsers = 0, chartMode, onChangeMode }) {
+export default function SalesDashboardSection({ totalUsers = 0, refreshTrigger = 0 }) {
   const theme = useTheme();
   const [days, setDays] = useState(8);
   const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(true);
 
   const loadAnalytics = useCallback(async () => {
-    setLoading(true);
     try {
       const res = await ordersApi.getSalesAnalytics(days);
       setData(res);
     } catch {
       setData(null);
-    } finally {
-      setLoading(false);
     }
   }, [days]);
 
   useEffect(() => {
     loadAnalytics();
-  }, [loadAnalytics]);
+  }, [loadAnalytics, refreshTrigger]);
 
   const dailySeries = data?.daily_series || [];
   const totalRevenue = Number(data?.total_revenue || 0);
@@ -191,51 +181,19 @@ export default function SalesDashboardSection({ totalUsers = 0, chartMode, onCha
           title="Sales Overview"
           subtitle={`Live order pipeline from shared database (${totalOrders} total orders · ${totalUsers} users)`}
           action={
-            <Stack direction="row" spacing={1} alignItems="center">
-              <Select
-                size="small"
-                value={days}
-                onChange={(e) => setDays(Number(e.target.value))}
-                sx={{ minWidth: 135 }}
-              >
-                <MenuItem value={8}>Last 8 Days</MenuItem>
-                <MenuItem value={14}>Last 14 Days</MenuItem>
-                <MenuItem value={30}>Last 30 Days</MenuItem>
-              </Select>
-              <IconButton
-                size="small"
-                aria-label="Refresh sales"
-                onClick={loadAnalytics}
-                disabled={loading}
-                sx={{ border: "1px solid #E5EAEF", borderRadius: "7px" }}
-              >
-                <IconRefresh size={17} />
-              </IconButton>
-            </Stack>
+            <Select
+              size="small"
+              value={days}
+              onChange={(e) => setDays(Number(e.target.value))}
+              sx={{ minWidth: 135 }}
+            >
+              <MenuItem value={8}>Last 8 Days</MenuItem>
+              <MenuItem value={14}>Last 14 Days</MenuItem>
+              <MenuItem value={30}>Last 30 Days</MenuItem>
+            </Select>
           }
         >
           <Chart options={barOptions} series={barSeries} type="bar" height="310px" />
-
-          <Box display="flex" justifyContent="center" mt={2}>
-            <ToggleButtonGroup
-              size="small"
-              exclusive
-              color="primary"
-              value={chartMode}
-              onChange={(_, next) => {
-                if (next) onChangeMode(next);
-              }}
-            >
-              <ToggleButton value="users" sx={{ px: 2.5, textTransform: "none", fontWeight: 600 }}>
-                <IconUsers size={16} style={{ marginRight: 6 }} />
-                Users
-              </ToggleButton>
-              <ToggleButton value="sales" sx={{ px: 2.5, textTransform: "none", fontWeight: 600 }}>
-                <IconChartBar size={16} style={{ marginRight: 6 }} />
-                Sales
-              </ToggleButton>
-            </ToggleButtonGroup>
-          </Box>
         </DashboardCard>
       </Grid>
 

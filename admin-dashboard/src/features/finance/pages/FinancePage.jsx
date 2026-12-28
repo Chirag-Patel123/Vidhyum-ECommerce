@@ -12,7 +12,9 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
+  TableSortLabel,
   Typography,
 } from "@mui/material";
 import {
@@ -29,7 +31,9 @@ import { useAuth } from "@/features/auth/context/AuthContext";
 import { ordersApi } from "@/features/orders/api/orders.api";
 import { getApiErrorMessage } from "@/shared/api/client";
 import DashboardCard from "@/shared/components/DashboardCard";
+import KpiCard from "@/shared/components/KpiCard";
 import { exportToCsv } from "@/shared/utils/exportCsv";
+import { sortRows } from "@/shared/utils/sortRows";
 
 const formatLabel = (val) => String(val || "").replace(/_/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 
@@ -41,6 +45,16 @@ export default function FinancePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [actingId, setActingId] = useState(null);
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [orderBy, setOrderBy] = useState("");
+  const [order, setOrder] = useState("asc");
+
+  const handleSort = (col) => {
+    setOrder((prev) => (orderBy === col && prev === "asc" ? "desc" : "asc"));
+    setOrderBy(col);
+    setPage(0);
+  };
   const [toast, setToast] = useState({ open: false, message: "", severity: "success" });
 
   const loadData = useCallback(async () => {
@@ -82,15 +96,10 @@ export default function FinancePage() {
 
   return (
     <Box>
-      <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems={{ sm: "center" }} spacing={2} mb={3}>
-        <Box>
-          <Typography variant="h4" fontWeight={700}>
-            Finance &amp; Verification
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Track verified revenue and approve or reject UPI, Bank Transfer, and Purchase Order payments
-          </Typography>
-        </Box>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} mb={3}>
+        <Typography variant="h4" fontWeight={700}>
+          Finance &amp; Verification
+        </Typography>
         <Stack direction="row" spacing={1}>
           <Button
             variant="outlined"
@@ -122,38 +131,39 @@ export default function FinancePage() {
 
       <Grid container spacing={2.5} mb={3}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <DashboardCard title="Verified Paid Revenue">
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700} color="success.main">
-                ₹{Number(summary.total_paid_revenue || 0).toLocaleString("en-IN")}
-              </Typography>
-              <IconCurrencyRupee size={30} color="#13DEB9" />
-            </Stack>
-          </DashboardCard>
+          <KpiCard
+            label="Verified Paid Revenue"
+            value={`₹${Number(summary.total_paid_revenue || 0).toLocaleString("en-IN")}`}
+            color="success.main"
+            icon={<IconCurrencyRupee size={22} color="#13DEB9" />}
+            iconBg="#E6FFFA"
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <DashboardCard title="Captured Transactions">
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700}>{summary.captured_count ?? 0}</Typography>
-              <IconReceipt size={30} color="#5D87FF" />
-            </Stack>
-          </DashboardCard>
+          <KpiCard
+            label="Captured Transactions"
+            value={summary.captured_count ?? 0}
+            icon={<IconReceipt size={22} color="#5D87FF" />}
+            iconBg="#ECF2FF"
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <DashboardCard title="Pending UPI / Bank UTRs">
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700} color="warning.main">{summary.pending_verification_count ?? 0}</Typography>
-              <IconClock size={30} color="#FFAE1F" />
-            </Stack>
-          </DashboardCard>
+          <KpiCard
+            label="Pending UPI / Bank UTRs"
+            value={summary.pending_verification_count ?? 0}
+            color="warning.main"
+            icon={<IconClock size={22} color="#FFAE1F" />}
+            iconBg="#FEF5E5"
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <DashboardCard title="Pending Purchase Orders">
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700} color="info.main">{summary.pending_po_count ?? 0}</Typography>
-              <IconClock size={30} color="#49BEFF" />
-            </Stack>
-          </DashboardCard>
+          <KpiCard
+            label="Pending Purchase Orders"
+            value={summary.pending_po_count ?? 0}
+            color="info.main"
+            icon={<IconClock size={22} color="#49BEFF" />}
+            iconBg="#E8F7FF"
+          />
         </Grid>
       </Grid>
 
@@ -161,17 +171,18 @@ export default function FinancePage() {
         {loading ? (
           <Box display="flex" justifyContent="center" py={5}><CircularProgress /></Box>
         ) : (
-          <TableContainer>
-            <Table size="small">
+          <>
+          <TableContainer sx={{ maxHeight: 620 }}>
+            <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 700 }}>Order #</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Customer</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Method</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>UTR / Ref</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }} align="right">Amount (₹)</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Status</TableCell>
-                  {canVerify && <TableCell sx={{ fontWeight: 700 }} align="right">Verify</TableCell>}
+                  <TableCell><TableSortLabel active={orderBy === "order_number"} direction={orderBy === "order_number" ? order : "asc"} onClick={() => handleSort("order_number")}>Order #</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "customer_name"} direction={orderBy === "customer_name" ? order : "asc"} onClick={() => handleSort("customer_name")}>Customer</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "method"} direction={orderBy === "method" ? order : "asc"} onClick={() => handleSort("method")}>Method</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "utr"} direction={orderBy === "utr" ? order : "asc"} onClick={() => handleSort("utr")}>UTR / Ref</TableSortLabel></TableCell>
+                  <TableCell align="right"><TableSortLabel active={orderBy === "amount"} direction={orderBy === "amount" ? order : "asc"} onClick={() => handleSort("amount")}>Amount (₹)</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "status"} direction={orderBy === "status" ? order : "asc"} onClick={() => handleSort("status")}>Status</TableSortLabel></TableCell>
+                  {canVerify && <TableCell align="right">Verify</TableCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -182,7 +193,7 @@ export default function FinancePage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  payments.map((pay) => (
+                  sortRows(payments, orderBy, order, { amount: (r) => Number(r.amount || 0), utr: (r) => r.utr || r.gateway_payment_id || "" }).slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((pay) => (
                     <TableRow key={pay.id} hover>
                       <TableCell><Typography variant="subtitle2" fontWeight={700}>{pay.order_number}</Typography></TableCell>
                       <TableCell>
@@ -243,6 +254,19 @@ export default function FinancePage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <TablePagination
+            component="div"
+            count={payments.length}
+            page={page}
+            onPageChange={(_, newPage) => setPage(newPage)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(e) => {
+              setRowsPerPage(parseInt(e.target.value, 10));
+              setPage(0);
+            }}
+            rowsPerPageOptions={[10, 25, 50, 100]}
+          />
+          </>
         )}
       </DashboardCard>
 

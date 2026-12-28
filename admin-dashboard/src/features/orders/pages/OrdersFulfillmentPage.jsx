@@ -9,6 +9,7 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
+  Drawer,
   MenuItem,
   Select,
   Snackbar,
@@ -18,7 +19,9 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
+  TableSortLabel,
   TextField,
   Tooltip,
   Typography,
@@ -30,6 +33,7 @@ import { getApiErrorMessage } from "@/shared/api/client";
 import DashboardCard from "@/shared/components/DashboardCard";
 import { LiveTrackingMap } from "@/shared/components/LiveTrackingMap";
 import { exportToCsv } from "@/shared/utils/exportCsv";
+import { sortRows } from "@/shared/utils/sortRows";
 import { ordersApi } from "../api/orders.api";
 
 const STOREFRONT_URL = (import.meta.env.VITE_BUYER_URL || "http://localhost:5173").replace(/\/$/, "");
@@ -156,6 +160,20 @@ export default function OrdersFulfillmentPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("all");
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [orderBy, setOrderBy] = useState("");
+  const [order, setOrder] = useState("asc");
+
+  const handleSort = (col) => {
+    setOrder((prev) => (orderBy === col && prev === "asc" ? "desc" : "asc"));
+    setOrderBy(col);
+    setPage(0);
+  };
+
+  useEffect(() => {
+    setPage(0);
+  }, [statusFilter, search]);
   const [updatingId, setUpdatingId] = useState(null);
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [trackingOrder, setTrackingOrder] = useState(null);
@@ -350,16 +368,17 @@ export default function OrdersFulfillmentPage() {
         {loading ? (
           <Box display="flex" justifyContent="center" py={5}><CircularProgress /></Box>
         ) : (
-          <TableContainer>
-            <Table size="small">
+          <>
+          <TableContainer sx={{ maxHeight: 620 }}>
+            <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 700 }}>Order #</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Customer</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }} align="right">Total (₹)</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Payment</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Fulfillment Status</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }} align="right">Details</TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "order_number"} direction={orderBy === "order_number" ? order : "asc"} onClick={() => handleSort("order_number")}>Order #</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "customer_name"} direction={orderBy === "customer_name" ? order : "asc"} onClick={() => handleSort("customer_name")}>Customer</TableSortLabel></TableCell>
+                  <TableCell align="right"><TableSortLabel active={orderBy === "total"} direction={orderBy === "total" ? order : "asc"} onClick={() => handleSort("total")}>Total (₹)</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "payment_status"} direction={orderBy === "payment_status" ? order : "asc"} onClick={() => handleSort("payment_status")}>Payment</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={orderBy === "status"} direction={orderBy === "status" ? order : "asc"} onClick={() => handleSort("status")}>Fulfillment Status</TableSortLabel></TableCell>
+                  <TableCell align="right">Details</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -370,7 +389,7 @@ export default function OrdersFulfillmentPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filtered.map((o) => (
+                  sortRows(filtered, orderBy, order, { total: (r) => Number(r.total || 0) }).slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((o) => (
                     <TableRow key={o.id} hover>
                       <TableCell>
                         <Typography variant="subtitle2" fontWeight={700}>{o.order_number}</Typography>
@@ -435,11 +454,29 @@ export default function OrdersFulfillmentPage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <TablePagination
+            component="div"
+            count={filtered.length}
+            page={page}
+            onPageChange={(_, newPage) => setPage(newPage)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(e) => {
+              setRowsPerPage(parseInt(e.target.value, 10));
+              setPage(0);
+            }}
+            rowsPerPageOptions={[10, 25, 50, 100]}
+          />
+          </>
         )}
       </DashboardCard>
 
-      <Dialog open={Boolean(selectedOrder)} onClose={() => setSelectedOrder(null)} fullWidth maxWidth="md">
-        <DialogTitle>
+      <Drawer
+        anchor="right"
+        open={Boolean(selectedOrder)}
+        onClose={() => setSelectedOrder(null)}
+        PaperProps={{ sx: { width: { xs: "100%", sm: 680, md: 760 }, display: "flex", flexDirection: "column" } }}
+      >
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center">
             <Box>
               <Typography variant="h6" fontWeight={700}>Order {selectedOrder?.order_number}</Typography>
@@ -449,8 +486,8 @@ export default function OrdersFulfillmentPage() {
               <Chip color="primary" size="small" label={`Invoice: ${selectedOrder.invoice.invoice_number}`} />
             )}
           </Stack>
-        </DialogTitle>
-        <DialogContent dividers>
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
           {selectedOrder && (
             <Stack spacing={2.5}>
               <Box>
@@ -561,8 +598,8 @@ export default function OrdersFulfillmentPage() {
               )}
             </Stack>
           )}
-        </DialogContent>
-        <DialogActions sx={{ px: 3, py: 2 }}>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default", flexShrink: 0 }}>
           <Button
             variant="outlined"
             startIcon={<IconPrinter size={16} />}
@@ -574,11 +611,16 @@ export default function OrdersFulfillmentPage() {
           <Button variant="contained" onClick={() => setSelectedOrder(null)}>
             Close
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
-      <Dialog open={Boolean(trackingOrder)} onClose={() => setTrackingOrder(null)} fullWidth maxWidth="md">
-        <DialogTitle>
+      <Drawer
+        anchor="right"
+        open={Boolean(trackingOrder)}
+        onClose={() => setTrackingOrder(null)}
+        PaperProps={{ sx: { width: { xs: "100%", sm: 680, md: 760 }, display: "flex", flexDirection: "column" } }}
+      >
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>
           <Stack direction="row" justifyContent="space-between" alignItems="center">
             <Box>
               <Typography variant="h6" fontWeight={700}>
@@ -603,8 +645,8 @@ export default function OrdersFulfillmentPage() {
               </Button>
             )}
           </Stack>
-        </DialogTitle>
-        <DialogContent dividers>
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
           {trackingOrder && (
             <Stack spacing={2.5}>
               <Box component="form" onSubmit={handleSaveShipment}>
@@ -733,11 +775,11 @@ export default function OrdersFulfillmentPage() {
               )}
             </Stack>
           )}
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setTrackingOrder(null)}>Close</Button>
-        </DialogActions>
-      </Dialog>
+        </Box>
+        <Stack direction="row" justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default", flexShrink: 0 }}>
+          <Button variant="outlined" onClick={() => setTrackingOrder(null)}>Close</Button>
+        </Stack>
+      </Drawer>
 
       <Snackbar open={toast.open} autoHideDuration={3000} onClose={() => setToast((t) => ({ ...t, open: false }))} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
         <Alert severity={toast.severity} variant="filled" onClose={() => setToast((t) => ({ ...t, open: false }))}>{toast.message}</Alert>

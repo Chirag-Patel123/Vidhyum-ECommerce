@@ -163,23 +163,74 @@ export default function Header({ toggleMobileSidebar }) {
           <IconMenu2 size={20} />
         </IconButton>
 
-        <Tooltip title={unreadCount > 0 ? `${unreadCount} unread notification(s)` : "Notifications"}>
-          <IconButton
-            size="large"
-            aria-label="Show notifications"
-            color="inherit"
-            onClick={handleOpenMenu}
-          >
-            <Badge badgeContent={unreadCount} max={99} color="error" invisible={unreadCount === 0}>
-              <IconBellRinging size={21} stroke={1.5} />
-            </Badge>
-          </IconButton>
-        </Tooltip>
+        <Box
+          sx={{
+            flexGrow: 1,
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            px: 2,
+          }}
+        >
+          {isInventoryPage && (
+            <Stack
+              direction="row"
+              spacing={1.5}
+              alignItems="center"
+              sx={{ display: { xs: "none", md: "flex" } }}
+            >
+              {[
+                { key: "inward", label: "Stock Inward" },
+                { key: "outward", label: "Stock Outward" },
+                { key: "transfer", label: "Stock Transfer" },
+                { key: "adjustment", label: "Stock Adjustment" },
+              ].map((btn) => (
+                <Button
+                  key={btn.key}
+                  variant="contained"
+                  size="small"
+                  onClick={() => dispatchInventoryAction(btn.key)}
+                  sx={{ whiteSpace: "nowrap", fontWeight: 600, px: 2 }}
+                >
+                  {btn.label}
+                </Button>
+              ))}
+            </Stack>
+          )}
+        </Box>
+
+        <Stack direction="row" spacing={1.25} alignItems="center">
+          <Chip
+            label={user?.role?.name || "Buyer"}
+            size="small"
+            sx={{
+              display: { xs: "none", sm: "inline-flex" },
+              bgcolor: "primary.light",
+              color: "primary.main",
+              fontWeight: 600,
+            }}
+          />
+          <Tooltip title={unreadCount > 0 ? `${unreadCount} unread notification(s)` : "Notifications"}>
+            <IconButton
+              size="large"
+              aria-label="Show notifications"
+              color="inherit"
+              onClick={handleOpenMenu}
+            >
+              <Badge badgeContent={unreadCount} max={99} color="error" invisible={unreadCount === 0}>
+                <IconBellRinging size={21} stroke={1.5} />
+              </Badge>
+            </IconButton>
+          </Tooltip>
+          <ProfileMenu />
+        </Stack>
 
         <Menu
           anchorEl={notifAnchor}
           open={Boolean(notifAnchor)}
           onClose={() => setNotifAnchor(null)}
+          anchorOrigin={{ horizontal: "right", vertical: "bottom" }}
+          transformOrigin={{ horizontal: "right", vertical: "top" }}
           PaperProps={{
             sx: {
               width: { xs: 310, sm: 370 },
@@ -343,56 +394,6 @@ export default function Header({ toggleMobileSidebar }) {
             )}
           </Stack>
         </Menu>
-
-        <Box
-          sx={{
-            flexGrow: 1,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            px: 2,
-          }}
-        >
-          {isInventoryPage && (
-            <Stack
-              direction="row"
-              spacing={1.5}
-              alignItems="center"
-              sx={{ display: { xs: "none", md: "flex" } }}
-            >
-              {[
-                { key: "inward", label: "Stock Inward" },
-                { key: "outward", label: "Stock Outward" },
-                { key: "transfer", label: "Stock Transfer" },
-                { key: "adjustment", label: "Stock Adjustment" },
-              ].map((btn) => (
-                <Button
-                  key={btn.key}
-                  variant="contained"
-                  size="small"
-                  onClick={() => dispatchInventoryAction(btn.key)}
-                  sx={{ whiteSpace: "nowrap", fontWeight: 600, px: 2 }}
-                >
-                  {btn.label}
-                </Button>
-              ))}
-            </Stack>
-          )}
-        </Box>
-
-        <Stack direction="row" spacing={1.5} alignItems="center">
-          <Chip
-            label={user?.role?.name || "Buyer"}
-            size="small"
-            sx={{
-              display: { xs: "none", sm: "inline-flex" },
-              bgcolor: "primary.light",
-              color: "primary.main",
-              fontWeight: 600,
-            }}
-          />
-          <ProfileMenu />
-        </Stack>
       </ToolbarStyled>
     </AppBarStyled>
   );

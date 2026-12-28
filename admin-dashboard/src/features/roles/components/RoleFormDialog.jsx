@@ -10,6 +10,7 @@ import {
   DialogContent,
   DialogTitle,
   Divider,
+  Drawer,
   FormControlLabel,
   Grid,
   Paper,
@@ -45,7 +46,7 @@ export default function RoleFormDialog({
   allPermissions = [],
   readOnly = false,
 }) {
-  const isEdit = Boolean(role);
+  const isEdit = Boolean(role?.id);
   const isSystem = Boolean(role?.is_system);
 
   const [name, setName] = useState('');
@@ -54,6 +55,7 @@ export default function RoleFormDialog({
   const [description, setDescription] = useState('');
   const [selectedCodes, setSelectedCodes] = useState([]);
   const [fieldErrors, setFieldErrors] = useState({});
+  const [permSearch, setPermSearch] = useState('');
   const [submitError, setSubmitError] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -152,13 +154,22 @@ export default function RoleFormDialog({
   };
 
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth="md" fullWidth>
-      <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ fontWeight: 700, color: '#2A3547' }}>
-          {readOnly ? `Role Details: ${role?.name}` : isEdit ? `Edit Role: ${role?.name}` : 'Create Custom Role'}
-        </DialogTitle>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={submitting ? undefined : onClose}
+      PaperProps={{
+        component: 'form',
+        onSubmit: handleSubmit,
+        noValidate: true,
+        sx: { width: { xs: '100%', sm: 680, md: 760 }, display: 'flex', flexDirection: 'column' },
+      }}
+    >
+      <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: 'divider', fontWeight: 700, fontSize: '1.1rem', color: 'text.primary', flexShrink: 0 }}>
+        {readOnly ? `Role Details: ${role?.name}` : isEdit ? `Edit Role: ${role?.name}` : 'Create Custom Role'}
+      </Box>
 
-        <DialogContent dividers sx={{ borderColor: '#E5EAEF' }}>
+      <Box sx={{ p: 3, flexGrow: 1, overflowY: 'auto' }}>
           {submitError && (
             <Alert severity="error" sx={{ mb: 2.5 }}>
               {submitError}
@@ -217,12 +228,58 @@ export default function RoleFormDialog({
 
           <Divider sx={{ mb: 2.5, borderColor: '#E5EAEF' }} />
 
-          <Typography variant="subtitle1" fontWeight={700} color="#2A3547" sx={{ mb: 1.5 }}>
-            Permission Matrix ({selectedCodes.length} selected)
-          </Typography>
+          <Stack direction="row" justifyContent="space-between" alignItems="center" flexWrap="wrap" gap={1} sx={{ mb: 1.5 }}>
+            <Typography variant="subtitle1" fontWeight={700} color="#2A3547">
+              Permission Matrix ({selectedCodes.length} selected)
+            </Typography>
+            {!readOnly && (
+              <Stack direction="row" spacing={1}>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  onClick={() => setSelectedCodes(allPermissions.map((p) => p.code))}
+                >
+                  Select All
+                </Button>
+                <Button
+                  size="small"
+                  variant="outlined"
+                  color="inherit"
+                  onClick={() => setSelectedCodes([])}
+                >
+                  Clear All
+                </Button>
+              </Stack>
+            )}
+          </Stack>
+
+          <TextField
+            size="small"
+            fullWidth
+            placeholder="Search permissions or modules..."
+            value={permSearch}
+            onChange={(e) => setPermSearch(e.target.value)}
+            sx={{ mb: 2 }}
+          />
 
           <Grid container spacing={2}>
-            {groupedPermissions.map(([moduleName, perms]) => {
+            {groupedPermissions
+              .map(([moduleName, perms]) => {
+                const q = permSearch.trim().toLowerCase();
+                if (!q) return [moduleName, perms];
+                if (moduleName.toLowerCase().includes(q)) return [moduleName, perms];
+                return [
+                  moduleName,
+                  perms.filter(
+                    (p) =>
+                      (p.name || '').toLowerCase().includes(q) ||
+                      (p.code || '').toLowerCase().includes(q) ||
+                      (p.description || '').toLowerCase().includes(q)
+                  ),
+                ];
+              })
+              .filter(([, perms]) => perms.length > 0)
+              .map(([moduleName, perms]) => {
               const allChecked = perms.every((p) => selectedCodes.includes(p.code));
               const someChecked = perms.some((p) => selectedCodes.includes(p.code)) && !allChecked;
 
@@ -283,25 +340,24 @@ export default function RoleFormDialog({
               );
             })}
           </Grid>
-        </DialogContent>
-
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={onClose} disabled={submitting} color="inherit">
-            {readOnly ? 'Close' : 'Cancel'}
-          </Button>
-          {!readOnly && (
-            <Button
-              type="submit"
-              variant="contained"
-              disabled={submitting}
-              startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : null}
-              sx={{ px: 3, borderRadius: '7px' }}
-            >
-              {isEdit ? 'Save Role' : 'Create Role'}
-            </Button>
-          )}
-        </DialogActions>
       </Box>
-    </Dialog>
+
+      <Box sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'background.default', display: 'flex', justifyContent: 'flex-end', gap: 1.5, flexShrink: 0 }}>
+        <Button variant="outlined" onClick={onClose} disabled={submitting}>
+          {readOnly ? 'Close' : 'Cancel'}
+        </Button>
+        {!readOnly && (
+          <Button
+            type="submit"
+            variant="contained"
+            disabled={submitting}
+            startIcon={submitting ? <CircularProgress size={16} color="inherit" /> : null}
+            sx={{ px: 3, borderRadius: '7px' }}
+          >
+            {isEdit ? 'Save Role' : 'Create Role'}
+          </Button>
+        )}
+      </Box>
+    </Drawer>
   );
 }

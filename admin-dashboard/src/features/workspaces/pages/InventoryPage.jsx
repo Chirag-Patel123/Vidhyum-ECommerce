@@ -8,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Drawer,
   Grid2 as Grid,
   MenuItem,
   Snackbar,
@@ -17,7 +18,9 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
+  TableSortLabel,
   TextField,
   Typography,
 } from "@mui/material";
@@ -44,6 +47,7 @@ import { inventoryApi } from "@/features/workspaces/api/inventory.api";
 import { workspacesApi } from "@/features/workspaces/api/workspaces.api";
 import DashboardCard from "@/shared/components/DashboardCard";
 import { exportToCsv } from "@/shared/utils/exportCsv";
+import { sortRows } from "@/shared/utils/sortRows";
 
 export default function InventoryPage() {
   const { hasPermission } = useAuth();
@@ -53,6 +57,18 @@ export default function InventoryPage() {
   const [stockLevels, setStockLevels] = useState([]);
   const [stockSummary, setStockSummary] = useState({ total_skus: 0, low_stock_count: 0, out_of_stock_count: 0 });
   const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [stockPage, setStockPage] = useState(0);
+  const [stockRowsPerPage, setStockRowsPerPage] = useState(10);
+  const [binPage, setBinPage] = useState(0);
+  const [binRowsPerPage, setBinRowsPerPage] = useState(10);
+  const [stockOrderBy, setStockOrderBy] = useState("");
+  const [stockOrder, setStockOrder] = useState("asc");
+
+  const handleStockSort = (col) => {
+    setStockOrder((prev) => (stockOrderBy === col && prev === "asc" ? "desc" : "asc"));
+    setStockOrderBy(col);
+    setStockPage(0);
+  };
   const [adjustTarget, setAdjustTarget] = useState(null);
   const [adjustDelta, setAdjustDelta] = useState("");
   const [adjustType, setAdjustType] = useState("adjustment");
@@ -324,10 +340,7 @@ export default function InventoryPage() {
         <Box display="flex" justifyContent="center" py={6}>
           <CircularProgress />
         </Box>
-      ) : (
-        <Grid container spacing={3}>
-        </Grid>
-      )}
+      ) : null}
 
       {/* Vidhyum Stock Levels & Low-Stock Alerts */}
       {(stockSummary.low_stock_count > 0 || stockSummary.out_of_stock_count > 0) && (
@@ -381,16 +394,16 @@ export default function InventoryPage() {
           <TableContainer sx={{ maxHeight: 420, overflowY: "auto" }}>
             <Table stickyHeader size="small">
               <TableHead>
-                <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "#F8FAFC" } }}>
-                  <TableCell>Product</TableCell>
+                <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "background.default" } }}>
+                  <TableCell><TableSortLabel active={stockOrderBy === "product_name"} direction={stockOrderBy === "product_name" ? stockOrder : "asc"} onClick={() => handleStockSort("product_name")}>Product</TableSortLabel></TableCell>
                   <TableCell>Variant</TableCell>
-                  <TableCell>SKU</TableCell>
-                  <TableCell>Warehouse</TableCell>
-                  <TableCell align="right">Physical</TableCell>
+                  <TableCell><TableSortLabel active={stockOrderBy === "product_sku"} direction={stockOrderBy === "product_sku" ? stockOrder : "asc"} onClick={() => handleStockSort("product_sku")}>SKU</TableSortLabel></TableCell>
+                  <TableCell><TableSortLabel active={stockOrderBy === "warehouse_code"} direction={stockOrderBy === "warehouse_code" ? stockOrder : "asc"} onClick={() => handleStockSort("warehouse_code")}>Warehouse</TableSortLabel></TableCell>
+                  <TableCell align="right"><TableSortLabel active={stockOrderBy === "quantity"} direction={stockOrderBy === "quantity" ? stockOrder : "asc"} onClick={() => handleStockSort("quantity")}>Physical</TableSortLabel></TableCell>
                   <TableCell align="right">Reserved</TableCell>
-                  <TableCell align="right">Available</TableCell>
+                  <TableCell align="right"><TableSortLabel active={stockOrderBy === "available_quantity"} direction={stockOrderBy === "available_quantity" ? stockOrder : "asc"} onClick={() => handleStockSort("available_quantity")}>Available</TableSortLabel></TableCell>
                   <TableCell align="right">Damaged</TableCell>
-                  <TableCell align="right">Reorder At</TableCell>
+                  <TableCell align="right"><TableSortLabel active={stockOrderBy === "reorder_level"} direction={stockOrderBy === "reorder_level" ? stockOrder : "asc"} onClick={() => handleStockSort("reorder_level")}>Reorder At</TableSortLabel></TableCell>
                   <TableCell>Status</TableCell>
                   {canManage && <TableCell align="right">Action</TableCell>}
                 </TableRow>
@@ -405,7 +418,11 @@ export default function InventoryPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filteredStockLevels.map((sl) => {
+                  sortRows(filteredStockLevels, stockOrderBy, stockOrder, {
+                    quantity: (r) => Number(r.quantity ?? 0),
+                    available_quantity: (r) => Number(r.available_quantity ?? 0),
+                    reorder_level: (r) => Number(r.reorder_level ?? 0),
+                  }).slice(stockPage * stockRowsPerPage, stockPage * stockRowsPerPage + stockRowsPerPage).map((sl) => {
                     const isOut = sl.available_quantity <= 0;
                     const isLow = sl.needs_reorder && !isOut;
                     return (
@@ -465,6 +482,18 @@ export default function InventoryPage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <TablePagination
+            component="div"
+            count={filteredStockLevels.length}
+            page={stockPage}
+            onPageChange={(_, newPage) => setStockPage(newPage)}
+            rowsPerPage={stockRowsPerPage}
+            onRowsPerPageChange={(e) => {
+              setStockRowsPerPage(parseInt(e.target.value, 10));
+              setStockPage(0);
+            }}
+            rowsPerPageOptions={[10, 25, 50, 100]}
+          />
         </DashboardCard>
       </Box>
 
@@ -475,7 +504,7 @@ export default function InventoryPage() {
           <TableContainer sx={{ maxHeight: 280, overflowY: "auto" }}>
             <Table stickyHeader size="small">
               <TableHead>
-                <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "#F8FAFC" } }}>
+                <TableRow sx={{ "& th": { fontWeight: 700, bgcolor: "background.default" } }}>
                   <TableCell>SKU</TableCell>
                   <TableCell>Product</TableCell>
                   <TableCell>Warehouse</TableCell>
@@ -583,50 +612,57 @@ export default function InventoryPage() {
       />
 
       <Dialog open={binsOpen} onClose={() => setBinsOpen(false)} fullWidth maxWidth="sm">
-        <DialogTitle sx={{ fontWeight: 700 }}>Stock Levels (Bin)</DialogTitle>
+        <DialogTitle sx={{ fontWeight: 700 }}>Stock Levels</DialogTitle>
         <DialogContent dividers>
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700 }}>Item</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Warehouse</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }} align="right">
-                        Qty
-                      </TableCell>
+          <TableContainer>
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell sx={{ fontWeight: 700 }}>Item</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }}>Warehouse</TableCell>
+                  <TableCell sx={{ fontWeight: 700 }} align="right">
+                    Qty
+                  </TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {bins.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={3} align="center">
+                      <Typography variant="body2" color="text.secondary" py={2}>
+                        No stock bin records found yet.
+                      </Typography>
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  bins.map((b, idx) => (
+                    <TableRow key={`${b.item_code}-${b.warehouse}-${idx}`} hover>
+                      <TableCell>{b.item_code}</TableCell>
+                      <TableCell>{b.warehouse}</TableCell>
+                      <TableCell align="right">{b.actual_qty}</TableCell>
                     </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {bins.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} align="center">
-                          <Typography variant="body2" color="text.secondary" py={2}>
-                            No stock bin records found yet.
-                          </Typography>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      bins.map((b, idx) => (
-                        <TableRow key={`${b.item_code}-${b.warehouse}-${idx}`} hover>
-                          <TableCell>{b.item_code}</TableCell>
-                          <TableCell>{b.warehouse}</TableCell>
-                          <TableCell align="right">{b.actual_qty}</TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </TableContainer>
         </DialogContent>
         <DialogActions>
           <Button onClick={() => setBinsOpen(false)}>Close</Button>
         </DialogActions>
       </Dialog>
 
-      <Dialog open={Boolean(adjustTarget)} onClose={() => !adjustSaving && setAdjustTarget(null)} fullWidth maxWidth="xs">
-        <DialogTitle sx={{ fontWeight: 700 }}>Adjust Stock</DialogTitle>
-        <DialogContent>
-          <Stack spacing={2} mt={0.5}>
+      <Drawer
+        anchor="right"
+        open={Boolean(adjustTarget)}
+        onClose={() => !adjustSaving && setAdjustTarget(null)}
+        PaperProps={{ sx: { width: { xs: "100%", sm: 440 }, display: "flex", flexDirection: "column" } }}
+      >
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem" }}>
+          Adjust Stock
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
+          <Stack spacing={2}>
             <Box>
               <Typography variant="subtitle2" fontWeight={700}>
                 {adjustTarget?.product_sku} — {adjustTarget?.product_name}
@@ -679,21 +715,28 @@ export default function InventoryPage() {
               placeholder="e.g. Stock count correction"
             />
           </Stack>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2.5 }}>
-          <Button onClick={() => setAdjustTarget(null)} color="inherit" disabled={adjustSaving}>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default" }}>
+          <Button variant="outlined" onClick={() => setAdjustTarget(null)} disabled={adjustSaving}>
             Cancel
           </Button>
           <Button variant="contained" onClick={handleAdjustSave} disabled={adjustSaving}>
             {adjustSaving ? "Saving..." : "Save Adjustment"}
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
-      <Dialog open={Boolean(selectedWh)} onClose={() => setSelectedWh(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Warehouse Details</DialogTitle>
-        <DialogContent>
-          <Stack spacing={1.5} mt={1}>
+      <Drawer
+        anchor="right"
+        open={Boolean(selectedWh)}
+        onClose={() => setSelectedWh(null)}
+        PaperProps={{ sx: { width: { xs: "100%", sm: 420 }, display: "flex", flexDirection: "column" } }}
+      >
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem" }}>
+          Warehouse Details
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
+          <Stack spacing={2}>
             <Box>
               <Typography variant="caption" color="text.secondary">
                 Warehouse Name
@@ -704,25 +747,19 @@ export default function InventoryPage() {
             </Box>
             <Box>
               <Typography variant="caption" color="text.secondary">
-                Source System
-              </Typography>
-              <Typography variant="body2">Local Database (`Warehouse` DocType)</Typography>
-            </Box>
-            <Box>
-              <Typography variant="caption" color="text.secondary">
                 Tracked SKUs Across System
               </Typography>
               <Typography variant="body2">{data?.items_count ?? 0} SKU(s)</Typography>
             </Box>
           </Stack>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setSelectedWh(null)}>Close</Button>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default" }}>
+          <Button variant="outlined" onClick={() => setSelectedWh(null)}>Close</Button>
           <Button component={Link} to="/skus" variant="contained" onClick={() => setSelectedWh(null)}>
             Open SKUs
           </Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
       <Snackbar
         open={toast.open}

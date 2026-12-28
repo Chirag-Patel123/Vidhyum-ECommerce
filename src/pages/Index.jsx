@@ -1,8 +1,7 @@
 import React from "react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
-import { categories } from "@/data/products";
-import { products } from "@/data/products";
+import { categories, products, useLiveProducts } from "@/data/products";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
@@ -10,6 +9,7 @@ import { ArrowRight, Zap, Shield, Headphones, ShieldCheck, Truck, Headset, Packa
 import { motion } from "framer-motion";
 
 const Index = () => {
+  useLiveProducts();
   const popularProducts = products.filter(p => p.isPopular).slice(0, 8);
   const latestProducts = [...products].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 4);
 

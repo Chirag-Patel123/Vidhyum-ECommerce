@@ -8,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Drawer,
   FormControl,
   FormControlLabel,
   FormHelperText,
@@ -15,8 +16,10 @@ import {
   InputLabel,
   MenuItem,
   Select,
+  Stack,
   Switch,
   TextField,
+  Typography,
 } from '@mui/material';
 import usersApi from '@/features/users/api/users.api';
 import { parseApiError } from '@/shared/rbac/rbacHelpers';
@@ -40,8 +43,41 @@ export default function UserFormDialog({
   roles = [],
   currentUserId,
   isSuperadmin = false,
+  canDelete = false,
+  onDelete,
+  onPasswordReset,
 }) {
   const isEdit = Boolean(user);
+  const [newPassword, setNewPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [pwSaving, setPwSaving] = useState(false);
+  const [pwError, setPwError] = useState('');
+  const [pwSuccess, setPwSuccess] = useState('');
+
+  const handleResetPw = async () => {
+    setPwError('');
+    setPwSuccess('');
+    if (!newPassword || newPassword.length < 8) {
+      setPwError('Password must be at least 8 characters.');
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setPwError('Passwords do not match.');
+      return;
+    }
+    setPwSaving(true);
+    try {
+      await usersApi.update(user.id, { password: newPassword });
+      setNewPassword('');
+      setConfirmPassword('');
+      setPwSuccess('Password updated.');
+      onPasswordReset?.(`Password reset for ${user.full_name || user.email}.`);
+    } catch (err) {
+      setPwError(parseApiError(err, 'Failed to reset password.').message);
+    } finally {
+      setPwSaving(false);
+    }
+  };
   const isSelf = isEdit && user?.id === currentUserId;
   const assignableRoles = isSuperadmin
     ? roles
@@ -69,7 +105,7 @@ export default function UserFormDialog({
         is_active: user.is_active ?? true,
       });
     } else {
-      const defaultRole = assignableRoles.find((r) => r.slug === 'buyer') || assignableRoles[0];
+      const defaultRole = assignableRoles.find((r) => r.slug === 'staff') || assignableRoles[0];
       setForm({
         ...INITIAL_FORM,
         role_id: defaultRole?.id ?? '',
@@ -147,20 +183,29 @@ export default function UserFormDialog({
   };
 
   return (
-    <Dialog open={open} onClose={submitting ? undefined : onClose} maxWidth="sm" fullWidth>
-      <Box component="form" onSubmit={handleSubmit} noValidate>
-        <DialogTitle sx={{ fontWeight: 700, color: '#2A3547', pb: 1 }}>
-          {isEdit ? 'Edit User Account' : 'Add New User'}
-        </DialogTitle>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={submitting ? undefined : onClose}
+      PaperProps={{
+        component: 'form',
+        onSubmit: handleSubmit,
+        noValidate: true,
+        sx: { width: { xs: '100%', sm: 520 }, display: 'flex', flexDirection: 'column' },
+      }}
+    >
+      <Box sx={{ px: 3.5, py: 2.5, borderBottom: 1, borderColor: 'divider', fontWeight: 700, fontSize: '1.15rem', color: 'text.primary' }}>
+        {isEdit ? 'Manage User' : 'Add New User'}
+      </Box>
 
-        <DialogContent dividers sx={{ borderColor: '#E5EAEF' }}>
+      <Box sx={{ px: 3.5, py: 3.5, flexGrow: 1, overflowY: 'auto' }}>
           {submitError && (
             <Alert severity="error" sx={{ mb: 2.5 }}>
               {submitError}
             </Alert>
           )}
 
-          <Grid container spacing={2.2} sx={{ mt: 0.2 }}>
+          <Grid container spacing={2.8} sx={{ mt: 0.2 }}>
             <Grid item xs={12}>
               <TextField
                 label="Full Name"
@@ -277,10 +322,74 @@ export default function UserFormDialog({
               />
             </Grid>
           </Grid>
-        </DialogContent>
 
-        <DialogActions sx={{ px: 3, py: 2 }}>
-          <Button onClick={onClose} disabled={submitting} color="inherit">
+          {isEdit && !isSelf && (
+            <Box sx={{ mt: 4, pt: 3.5, borderTop: 1, borderColor: 'divider' }}>
+              <Typography variant="subtitle2" fontWeight={700} color="#2A3547" sx={{ mb: 2 }}>
+                Reset Password
+              </Typography>
+              {pwError && <Alert severity="error" sx={{ mb: 2 }}>{pwError}</Alert>}
+              {pwSuccess && <Alert severity="success" sx={{ mb: 2 }}>{pwSuccess}</Alert>}
+              <Stack spacing={2.2}>
+                <TextField
+                  label="New Password"
+                  type="password"
+                  size="small"
+                  fullWidth
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  disabled={pwSaving}
+                  helperText="Minimum 8 characters"
+                />
+                <TextField
+                  label="Confirm Password"
+                  type="password"
+                  size="small"
+                  fullWidth
+                  value={confirmPassword}
+                  onChange={(e) => setConfirmPassword(e.target.value)}
+                  disabled={pwSaving}
+                />
+                <Box>
+                  <Button
+                    variant="outlined"
+                    color="warning"
+                    size="small"
+                    disabled={pwSaving || !newPassword || !confirmPassword}
+                    onClick={handleResetPw}
+                  >
+                    {pwSaving ? 'Resetting...' : 'Reset Password'}
+                  </Button>
+                </Box>
+              </Stack>
+            </Box>
+          )}
+
+          {isEdit && canDelete && !isSelf && onDelete && (
+            <Box sx={{ mt: 4, p: 2.5, borderRadius: 2, border: '1px solid #FECACA', bgcolor: '#FEF2F2' }}>
+              <Typography variant="subtitle2" fontWeight={700} color="error.main" sx={{ mb: 0.75 }}>
+                Danger Zone
+              </Typography>
+              <Typography variant="caption" color="text.secondary" display="block" sx={{ mb: 2 }}>
+                Permanently remove this user&apos;s access to the Admin Console.
+              </Typography>
+              <Button
+                variant="outlined"
+                color="error"
+                size="small"
+                onClick={() => {
+                  onClose();
+                  onDelete(user);
+                }}
+              >
+                Delete User
+              </Button>
+            </Box>
+          )}
+        </Box>
+
+        <Box sx={{ px: 3, py: 2, borderTop: 1, borderColor: 'divider', bgcolor: 'background.default', display: 'flex', justifyContent: 'flex-end', gap: 1.5 }}>
+          <Button variant="outlined" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
           <Button
@@ -292,8 +401,7 @@ export default function UserFormDialog({
           >
             {isEdit ? 'Save Changes' : 'Create User'}
           </Button>
-        </DialogActions>
-      </Box>
-    </Dialog>
+        </Box>
+    </Drawer>
   );
 }

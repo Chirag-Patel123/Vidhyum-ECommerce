@@ -9,6 +9,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Drawer,
   Grid2 as Grid,
   IconButton,
   MenuItem,
@@ -20,7 +21,9 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
+  TableSortLabel,
   TextField,
   Tooltip,
   Typography,
@@ -41,7 +44,9 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useAuth } from "@/features/auth/context/AuthContext";
 import { getApiErrorMessage } from "@/shared/api/client";
 import DashboardCard from "@/shared/components/DashboardCard";
+import KpiCard from "@/shared/components/KpiCard";
 import { exportToCsv } from "@/shared/utils/exportCsv";
+import { sortRows } from "@/shared/utils/sortRows";
 import { catalogApi } from "../api/catalog.api";
 import ProductFormDialog from "../components/ProductFormDialog";
 import VariantGeneratorDialog from "../components/VariantGeneratorDialog";
@@ -62,6 +67,22 @@ export default function CatalogProductsPage() {
   const [typeFilter, setTypeFilter] = useState("");
   const [variantsOf, setVariantsOf] = useState(null);
   const [stockPopup, setStockPopup] = useState(null); // "low" | "out"
+  const [lowStockOnly, setLowStockOnly] = useState(false);
+  const [outOfStockOnly, setOutOfStockOnly] = useState(false);
+  const [page, setPage] = useState(0);
+  const [rowsPerPage, setRowsPerPage] = useState(10);
+  const [orderBy, setOrderBy] = useState("");
+  const [order, setOrder] = useState("asc");
+
+  const handleSort = (col) => {
+    setOrder((prev) => (orderBy === col && prev === "asc" ? "desc" : "asc"));
+    setOrderBy(col);
+    setPage(0);
+  };
+
+  useEffect(() => {
+    setPage(0);
+  }, [search, categoryFilter, typeFilter, lowStockOnly, outOfStockOnly]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editing, setEditing] = useState(null);
@@ -106,6 +127,8 @@ export default function CatalogProductsPage() {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     return products.filter((p) => {
+      if (lowStockOnly && !p.is_low_stock) return false;
+      if (outOfStockOnly && Number(p.stock_quantity ?? 0) > 0) return false;
       if (categoryFilter && ![p.category, ...(p.additional_categories || [])].some((id) => String(id) === String(categoryFilter))) return false;
       if (typeFilter && p.selling_method !== typeFilter && p.supply_method !== typeFilter) return false;
       if (!q) return true;
@@ -119,7 +142,17 @@ export default function CatalogProductsPage() {
         (p.variant_label || "").toLowerCase().includes(q)
       );
     });
-  }, [products, search, categoryFilter, typeFilter]);
+  }, [products, search, categoryFilter, lowStockOnly, outOfStockOnly, typeFilter]);
+
+  const sorted = useMemo(
+    () =>
+      sortRows(filtered, orderBy, order, {
+        price: (r) => Number(r.price || 0),
+        stock_quantity: (r) => Number(r.stock_quantity ?? 0),
+        is_active: (r) => Boolean(r.is_active),
+      }),
+    [filtered, orderBy, order]
+  );
 
   const openCreate = () => {
     setEditing(null);
@@ -262,18 +295,6 @@ export default function CatalogProductsPage() {
           </Typography>
         </Box>
         <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
-          {canManage && (
-            <Button
-              variant="outlined"
-              color="secondary"
-              size="small"
-              startIcon={<IconRefresh size={16} />}
-              onClick={loadAll}
-              disabled={loading}
-            >
-              Refresh
-            </Button>
-          )}
           <Button
             variant="outlined"
             size="small"
@@ -309,92 +330,149 @@ export default function CatalogProductsPage() {
 
       {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
 
-      <Grid container spacing={3} mb={3}>
+      <Grid container spacing={2.5} mb={3}>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <DashboardCard title="Total SKUs">
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700}>{inCategory.length}</Typography>
-              <IconPackages size={30} color="#5D87FF" />
-            </Stack>
-          </DashboardCard>
+          <KpiCard
+            label="Total SKUs"
+            value={inCategory.length}
+            icon={<IconPackages size={22} color="#5D87FF" />}
+            iconBg="#ECF2FF"
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
-          <DashboardCard title="Published Products">
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700} color="success.main">{inCategory.filter((p) => p.is_active).length}</Typography>
-              <IconPackages size={30} color="#13DEB9" />
-            </Stack>
-          </DashboardCard>
+          <KpiCard
+            label="Published Products"
+            value={inCategory.filter((p) => p.is_active).length}
+            color="success.main"
+            icon={<IconPackages size={22} color="#13DEB9" />}
+            iconBg="#E6FFFA"
+          />
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Box onClick={() => setStockPopup("low")} sx={{ cursor: "pointer" }} title="Click to see products">
-          <DashboardCard title="Low Stock Alerts">
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700} color="warning.main">{lowStock.length}</Typography>
-              <IconAlertTriangle size={30} color="#FFAE1F" />
-            </Stack>
-          </DashboardCard>
+            <KpiCard
+              label="Low Stock Alerts"
+              value={lowStock.length}
+              color="warning.main"
+              icon={<IconAlertTriangle size={22} color="#FFAE1F" />}
+              iconBg="#FEF5E5"
+            />
           </Box>
         </Grid>
         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
           <Box onClick={() => setStockPopup("out")} sx={{ cursor: "pointer" }} title="Click to see products">
-          <DashboardCard title="Out of Stock">
-            <Stack direction="row" justifyContent="space-between" alignItems="center">
-              <Typography variant="h3" fontWeight={700} color="error.main">{outOfStock.length}</Typography>
-              <IconBoxOff size={30} color="#FA896B" />
-            </Stack>
-          </DashboardCard>
+            <KpiCard
+              label="Out of Stock"
+              value={outOfStock.length}
+              color="error.main"
+              icon={<IconBoxOff size={22} color="#FA896B" />}
+              iconBg="#FBF2EF"
+            />
           </Box>
         </Grid>
       </Grid>
 
-      <DashboardCard
-        title="Product Inventory"
-        action={
-          <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems="center">
-            <TextField
-              select
-              size="small"
-              value={categoryFilter}
-              onChange={(e) => setCategoryFilter(e.target.value)}
-              sx={{ minWidth: 155 }}
-            >
-              <MenuItem value="">All Categories</MenuItem>
-              {categories.map((c) => (
-                <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>
-              ))}
-            </TextField>
-            <TextField select size="small" value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)} sx={{ minWidth: 165 }} SelectProps={{ displayEmpty: true }}>
-              <MenuItem value="">All Types</MenuItem>
-              <MenuItem value="direct">Direct Purchase</MenuItem>
-              <MenuItem value="quotation">Request Quotation</MenuItem>
-              <MenuItem value="stocked">Stocked</MenuItem>
-              <MenuItem value="made_to_order">Made-to-Order</MenuItem>
-            </TextField>
-            <TextField
-              size="small"
-              placeholder="Search SKU or name..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              InputProps={{ startAdornment: <IconSearch size={16} style={{ marginRight: 6, opacity: 0.6 }} /> }}
-            />
-          </Stack>
-        }
-      >
+      <DashboardCard title="Product Inventory">
+        <Box
+          sx={{
+            p: 1.5,
+            mb: 2,
+            borderRadius: 2,
+            bgcolor: "background.default",
+            border: 1, borderColor: "divider",
+            display: "flex",
+            flexWrap: "wrap",
+            alignItems: "center",
+            gap: 1.25,
+          }}
+        >
+          <TextField
+            size="small"
+            placeholder="Search SKU or name..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            sx={{ minWidth: 220, flexGrow: 1, bgcolor: "background.paper", borderRadius: 1 }}
+            InputProps={{ startAdornment: <IconSearch size={16} style={{ marginRight: 6, opacity: 0.6 }} /> }}
+          />
+          <TextField
+            select
+            size="small"
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            sx={{ minWidth: 160, bgcolor: "background.paper", borderRadius: 1 }}
+            SelectProps={{ displayEmpty: true }}
+          >
+            <MenuItem value="">All Categories</MenuItem>
+            {categories.map((c) => (
+              <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>
+            ))}
+          </TextField>
+          <TextField
+            select
+            size="small"
+            value={typeFilter}
+            onChange={(e) => setTypeFilter(e.target.value)}
+            sx={{ minWidth: 165, bgcolor: "background.paper", borderRadius: 1 }}
+            SelectProps={{ displayEmpty: true }}
+          >
+            <MenuItem value="">All Types</MenuItem>
+            <MenuItem value="direct">Direct Purchase</MenuItem>
+            <MenuItem value="quotation">Request Quotation</MenuItem>
+            <MenuItem value="stocked">Stocked</MenuItem>
+            <MenuItem value="made_to_order">Made-to-Order</MenuItem>
+          </TextField>
+          <Chip
+            label={`Low Stock (${lowStock.length})`}
+            color={lowStockOnly ? "warning" : "default"}
+            variant={lowStockOnly ? "filled" : "outlined"}
+            size="small"
+            icon={<IconAlertTriangle size={14} />}
+            onClick={() => {
+              setLowStockOnly((v) => !v);
+              setOutOfStockOnly(false);
+            }}
+            sx={{ height: 34 }}
+          />
+          <Chip
+            label={`Out of Stock (${outOfStock.length})`}
+            color={outOfStockOnly ? "error" : "default"}
+            variant={outOfStockOnly ? "filled" : "outlined"}
+            size="small"
+            icon={<IconBoxOff size={14} />}
+            onClick={() => {
+              setOutOfStockOnly((v) => !v);
+              setLowStockOnly(false);
+            }}
+            sx={{ height: 34 }}
+          />
+        </Box>
         {loading ? (
           <Box display="flex" justifyContent="center" py={5}><CircularProgress /></Box>
         ) : (
-          <TableContainer>
-            <Table size="small">
+          <>
+          <TableContainer sx={{ maxHeight: 620 }}>
+            <Table size="small" stickyHeader>
               <TableHead>
                 <TableRow>
-                  <TableCell sx={{ fontWeight: 700 }}>SKU</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Product</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Category / Brand</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }} align="right">Price (₹)</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }} align="right">Stock</TableCell>
-                  <TableCell sx={{ fontWeight: 700 }}>Published</TableCell>
-                  {canManage && <TableCell sx={{ fontWeight: 700 }} align="right">Actions</TableCell>}
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    <TableSortLabel active={orderBy === "sku"} direction={orderBy === "sku" ? order : "asc"} onClick={() => handleSort("sku")}>SKU</TableSortLabel>
+                  </TableCell>
+                  <TableCell>
+                    <TableSortLabel active={orderBy === "name"} direction={orderBy === "name" ? order : "asc"} onClick={() => handleSort("name")}>Product</TableSortLabel>
+                  </TableCell>
+                  <TableCell>
+                    <TableSortLabel active={orderBy === "category_name"} direction={orderBy === "category_name" ? order : "asc"} onClick={() => handleSort("category_name")}>Category / Brand</TableSortLabel>
+                  </TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                    <TableSortLabel active={orderBy === "price"} direction={orderBy === "price" ? order : "asc"} onClick={() => handleSort("price")}>Price (₹)</TableSortLabel>
+                  </TableCell>
+                  <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                    <TableSortLabel active={orderBy === "stock_quantity"} direction={orderBy === "stock_quantity" ? order : "asc"} onClick={() => handleSort("stock_quantity")}>Stock</TableSortLabel>
+                  </TableCell>
+                  <TableCell sx={{ whiteSpace: "nowrap" }}>
+                    <TableSortLabel active={orderBy === "is_active"} direction={orderBy === "is_active" ? order : "asc"} onClick={() => handleSort("is_active")}>Published</TableSortLabel>
+                  </TableCell>
+                  {canManage && <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>Actions</TableCell>}
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -405,7 +483,7 @@ export default function CatalogProductsPage() {
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filtered.map((p) => (
+                  sorted.slice(page * rowsPerPage, page * rowsPerPage + rowsPerPage).map((p) => (
                     <TableRow key={p.id} hover>
                       <TableCell><Typography variant="subtitle2" fontWeight={700}>{p.sku}</Typography><Typography variant="caption" color="text.secondary">{p.product_code}</Typography></TableCell>
                       <TableCell>
@@ -469,6 +547,19 @@ export default function CatalogProductsPage() {
               </TableBody>
             </Table>
           </TableContainer>
+          <TablePagination
+            component="div"
+            count={filtered.length}
+            page={page}
+            onPageChange={(_, newPage) => setPage(newPage)}
+            rowsPerPage={rowsPerPage}
+            onRowsPerPageChange={(e) => {
+              setRowsPerPage(parseInt(e.target.value, 10));
+              setPage(0);
+            }}
+            rowsPerPageOptions={[10, 25, 50, 100]}
+          />
+          </>
         )}
       </DashboardCard>
 
@@ -530,16 +621,23 @@ export default function CatalogProductsPage() {
         onSubmit={handleSave}
       />
 
-      <Dialog open={Boolean(deleteTarget)} onClose={() => setDeleteTarget(null)} fullWidth maxWidth="xs">
-        <DialogTitle>Delete product?</DialogTitle>
-        <DialogContent>
+      <Drawer
+        anchor="right"
+        open={Boolean(deleteTarget)}
+        onClose={() => setDeleteTarget(null)}
+        PaperProps={{ sx: { width: { xs: "100%", sm: 400 }, display: "flex", flexDirection: "column" } }}
+      >
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem" }}>
+          Delete product?
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
           <Typography variant="body2">{deleteTarget?.sku} - {deleteTarget?.name}</Typography>
-        </DialogContent>
-        <DialogActions sx={{ px: 3, pb: 2 }}>
-          <Button onClick={() => setDeleteTarget(null)}>Cancel</Button>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default" }}>
+          <Button variant="outlined" onClick={() => setDeleteTarget(null)}>Cancel</Button>
           <Button variant="contained" color="error" onClick={() => handleDelete(deleteTarget)}>Delete</Button>
-        </DialogActions>
-      </Dialog>
+        </Stack>
+      </Drawer>
 
       <Snackbar open={toast.open} autoHideDuration={3000} onClose={() => setToast((t) => ({ ...t, open: false }))} anchorOrigin={{ vertical: "bottom", horizontal: "right" }}>
         <Alert severity={toast.severity} variant="filled" onClose={() => setToast((t) => ({ ...t, open: false }))}>{toast.message}</Alert>

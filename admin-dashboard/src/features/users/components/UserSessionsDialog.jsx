@@ -8,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Drawer,
   Stack,
   Table,
   TableBody,
@@ -66,8 +67,13 @@ export default function UserSessionsDialog({ open, onClose, user, isSuperadmin, 
   };
 
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="md">
-      <DialogTitle>
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={onClose}
+      PaperProps={{ sx: { width: { xs: "100%", sm: 680 }, display: "flex", flexDirection: "column" } }}
+    >
+      <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", flexShrink: 0 }}>
         <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2}>
           <Box>
             <Typography variant="h6" fontWeight={700}>
@@ -85,8 +91,8 @@ export default function UserSessionsDialog({ open, onClose, user, isSuperadmin, 
             />
           )}
         </Stack>
-      </DialogTitle>
-      <DialogContent dividers>
+      </Box>
+      <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
         {error && (
           <Alert severity="error" sx={{ mb: 2 }}>
             {error}
@@ -140,9 +146,9 @@ export default function UserSessionsDialog({ open, onClose, user, isSuperadmin, 
             </Table>
           </TableContainer>
         )}
-      </DialogContent>
-      <DialogActions sx={{ px: 3, py: 2, justifyContent: "space-between" }}>
-        <Button onClick={onClose}>Close</Button>
+      </Box>
+      <Stack direction="row" justifyContent="space-between" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default", flexShrink: 0 }}>
+        <Button variant="outlined" onClick={onClose}>Close</Button>
         {isSuperadmin && (
           <Button
             color="error"
@@ -154,7 +160,7 @@ export default function UserSessionsDialog({ open, onClose, user, isSuperadmin, 
             {revoking ? "Revoking..." : "Revoke All Sessions"}
           </Button>
         )}
-      </DialogActions>
-    </Dialog>
+      </Stack>
+    </Drawer>
   );
 }

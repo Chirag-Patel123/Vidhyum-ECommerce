@@ -10,6 +10,7 @@ import {
   IconLock,
   IconPackages,
   IconShieldLock,
+  IconShoppingBag,
   IconShoppingCart,
   IconUserCircle,
   IconUsers,
@@ -36,8 +37,11 @@ const Menuitems = [
   { id: "orders", title: "Orders & Fulfilment", icon: IconShoppingCart, href: "/orders", permission: "orders.view" },
   { id: "finance", title: "Payments", icon: IconCurrencyRupee, href: "/finance", permission: "finance.view" },
 
+  { navlabel: true, subheader: "USERS" },
+  { id: "users-staff", title: "Staff", icon: IconUsers, href: "/users/staff", permission: "users.view" },
+  { id: "users-buyers", title: "Buyers", icon: IconShoppingBag, href: "/users/buyers", permission: "users.view" },
+
   { navlabel: true, subheader: "ADMINISTRATION" },
-  { id: "users", title: "Users", icon: IconUsers, href: "/users", permission: "users.view" },
   { id: "roles", title: "Roles & Permissions", icon: IconShieldLock, href: "/roles", permission: "roles.view" },
   { id: "audit-logs", title: "Audit Logs", icon: IconHistory, href: "/audit-logs", permission: "audit.view", requiredRole: "superadmin" },
 

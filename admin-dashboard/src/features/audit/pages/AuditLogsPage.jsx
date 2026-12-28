@@ -303,11 +303,14 @@ export default function AuditLogsPage() {
             >
               {EXPORT_LABELS[categoryFilter] || 'Export CSV'}
             </Button>
-            <Tooltip title="Refresh audit logs">
-              <IconButton onClick={fetchLogs} size="small" sx={{ border: '1px solid #E5EAEF' }}>
-                <IconRefresh size={18} />
-              </IconButton>
-            </Tooltip>
+            <Button
+              variant="outlined"
+              size="small"
+              startIcon={<IconRefresh size={16} />}
+              onClick={fetchLogs}
+            >
+              Refresh
+            </Button>
           </Stack>
         }
       >
@@ -396,7 +399,7 @@ export default function AuditLogsPage() {
         <TableContainer>
           <Table sx={{ minWidth: 760 }}>
             <TableHead>
-              <TableRow sx={{ '& th': { fontWeight: 600, color: '#2A3547', borderColor: '#E5EAEF' } }}>
+              <TableRow sx={{ '& th': { fontWeight: 600, color: 'text.primary', borderColor: '#E5EAEF' } }}>
                 <TableCell>Timestamp</TableCell>
                 <TableCell>Actor</TableCell>
                 <TableCell>Action</TableCell>

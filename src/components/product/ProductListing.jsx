@@ -4,7 +4,7 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { ProductCard } from "@/components/product/ProductCard";
 import { ProductFilters, buildGroups, applyFilters } from "@/components/product/ProductFilters";
-import { categories } from "@/data/products";
+import { brands, categories } from "@/data/products";
 
 const ITEMS_PER_PAGE = 12;
 
@@ -39,7 +39,7 @@ export function ProductListing({ products, title, initialCategory, searchQuery =
     setPage(1);
   }, [initialCategory, searchQuery]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const groups = buildGroups(products, categories);
+  const groups = buildGroups(products, categories, brands);
   const priceLimit = Math.max(...products.map((p) => p.price), 1);
   const filtered = applyFilters(products, groups, filters).sort(SORTERS[sort]);
 

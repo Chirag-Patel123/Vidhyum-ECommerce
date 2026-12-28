@@ -8,6 +8,7 @@ import {
   DialogActions,
   DialogContent,
   DialogTitle,
+  Drawer,
   Grid2 as Grid,
   MenuItem,
   Snackbar,
@@ -17,6 +18,7 @@ import {
   TableCell,
   TableContainer,
   TableHead,
+  TablePagination,
   TableRow,
   TextField,
   Typography,
@@ -40,6 +42,12 @@ export default function MaterialsPage() {
   const [error, setError] = useState("");
   const [search, setSearch] = useState("");
   const [groupFilter, setGroupFilter] = useState("all");
+  const [matPage, setMatPage] = useState(0);
+  const [matRowsPerPage, setMatRowsPerPage] = useState(10);
+
+  useEffect(() => {
+    setMatPage(0);
+  }, [search, groupFilter]);
 
   const [dialogOpen, setDialogOpen] = useState(false);
   const [form, setForm] = useState(EMPTY_SUPPLIER);
@@ -108,21 +116,10 @@ export default function MaterialsPage() {
 
   return (
     <Box>
-      <Stack
-        direction={{ xs: "column", sm: "row" }}
-        justifyContent="space-between"
-        alignItems={{ sm: "center" }}
-        spacing={2}
-        mb={3}
-      >
-        <Box>
-          <Typography variant="h4" fontWeight={700}>
-            Materials &amp; Suppliers
-          </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Raw materials, consumables, supplier directory, and procurement requests locally
-          </Typography>
-        </Box>
+      <Stack direction="row" justifyContent="space-between" alignItems="center" spacing={2} mb={3}>
+        <Typography variant="h4" fontWeight={700}>
+          Materials &amp; Suppliers
+        </Typography>
         <Stack direction="row" spacing={1}>
           <TextField
             size="small"
@@ -234,8 +231,8 @@ export default function MaterialsPage() {
         <Grid container spacing={3}>
           <Grid size={{ xs: 12 }}>
             <DashboardCard title="Active Suppliers">
-              <TableContainer>
-                <Table size="small">
+              <TableContainer sx={{ maxHeight: 520 }}>
+                <Table size="small" stickyHeader>
                   <TableHead>
                     <TableRow>
                       <TableCell sx={{ fontWeight: 700 }}>Supplier</TableCell>
@@ -268,55 +265,72 @@ export default function MaterialsPage() {
                   </TableBody>
                 </Table>
               </TableContainer>
+              <TablePagination
+                component="div"
+                count={filteredMaterials.length}
+                page={matPage}
+                onPageChange={(_, newPage) => setMatPage(newPage)}
+                rowsPerPage={matRowsPerPage}
+                onRowsPerPageChange={(e) => {
+                  setMatRowsPerPage(parseInt(e.target.value, 10));
+                  setMatPage(0);
+                }}
+                rowsPerPageOptions={[10, 25, 50, 100]}
+              />
             </DashboardCard>
           </Grid>
         </Grid>
       )}
 
-      <Dialog open={dialogOpen} onClose={() => setDialogOpen(false)} fullWidth maxWidth="xs">
-        <form onSubmit={handleCreateSupplier}>
-          <DialogTitle>Add New Supplier</DialogTitle>
-          <DialogContent>
-            <Stack spacing={2} mt={1}>
-              {saveError && <Alert severity="error">{saveError}</Alert>}
-              <TextField
-                label="Supplier Name"
-                required
-                fullWidth
-                size="small"
-                value={form.supplier_name}
-                onChange={(e) => setForm({ ...form, supplier_name: e.target.value })}
-              />
-              <TextField
-                select
-                label="Supplier Type"
-                fullWidth
-                size="small"
-                value={form.supplier_type}
-                onChange={(e) => setForm({ ...form, supplier_type: e.target.value })}
-              >
-                <MenuItem value="Company">Company</MenuItem>
-                <MenuItem value="Individual">Individual</MenuItem>
-              </TextField>
-              <TextField
-                label="Supplier Group (optional)"
-                fullWidth
-                size="small"
-                value={form.supplier_group}
-                onChange={(e) => setForm({ ...form, supplier_group: e.target.value })}
-              />
-            </Stack>
-          </DialogContent>
-          <DialogActions sx={{ px: 3, pb: 2 }}>
-            <Button onClick={() => setDialogOpen(false)} disabled={saving}>
-              Cancel
-            </Button>
-            <Button type="submit" variant="contained" disabled={saving}>
-              {saving ? "Saving..." : "Add Supplier"}
-            </Button>
-          </DialogActions>
-        </form>
-      </Dialog>
+      <Drawer
+        anchor="right"
+        open={dialogOpen}
+        onClose={() => setDialogOpen(false)}
+        PaperProps={{ component: "form", onSubmit: handleCreateSupplier, sx: { width: { xs: "100%", sm: 420 }, display: "flex", flexDirection: "column" } }}
+      >
+        <Box sx={{ px: 3, py: 2, borderBottom: 1, borderColor: "divider", fontWeight: 700, fontSize: "1.1rem" }}>
+          Add New Supplier
+        </Box>
+        <Box sx={{ p: 3, flexGrow: 1, overflowY: "auto" }}>
+          <Stack spacing={2}>
+            {saveError && <Alert severity="error">{saveError}</Alert>}
+            <TextField
+              label="Supplier Name"
+              required
+              fullWidth
+              size="small"
+              value={form.supplier_name}
+              onChange={(e) => setForm({ ...form, supplier_name: e.target.value })}
+            />
+            <TextField
+              select
+              label="Supplier Type"
+              fullWidth
+              size="small"
+              value={form.supplier_type}
+              onChange={(e) => setForm({ ...form, supplier_type: e.target.value })}
+            >
+              <MenuItem value="Company">Company</MenuItem>
+              <MenuItem value="Individual">Individual</MenuItem>
+            </TextField>
+            <TextField
+              label="Supplier Group (optional)"
+              fullWidth
+              size="small"
+              value={form.supplier_group}
+              onChange={(e) => setForm({ ...form, supplier_group: e.target.value })}
+            />
+          </Stack>
+        </Box>
+        <Stack direction="row" spacing={1.5} justifyContent="flex-end" sx={{ px: 3, py: 2, borderTop: 1, borderColor: "divider", bgcolor: "background.default" }}>
+          <Button variant="outlined" onClick={() => setDialogOpen(false)} disabled={saving}>
+            Cancel
+          </Button>
+          <Button type="submit" variant="contained" disabled={saving}>
+            {saving ? "Saving..." : "Add Supplier"}
+          </Button>
+        </Stack>
+      </Drawer>
 
       <Snackbar
         open={toast.open}

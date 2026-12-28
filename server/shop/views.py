@@ -345,7 +345,28 @@ class ShopProductsView(APIView):
         q = (request.query_params.get("q") or request.query_params.get("search") or "").strip()
         if q:
             qs = qs.filter(Q(name__icontains=q) | Q(sku__icontains=q) | Q(brand__name__icontains=q))
-        return Response({"products": [_serialize_product(p) for p in qs]})
+        live_categories = [
+            {
+                "id": c.slug,
+                "db_id": c.id,
+                "name": c.name,
+                "slug": c.slug,
+                "description": c.description,
+                "image_url": c.image_url,
+                "icon": "Zap",
+            }
+            for c in Category.objects.filter(is_active=True).order_by("sort_order", "name")
+        ]
+        live_brands = list(
+            Brand.objects.filter(is_active=True).order_by("name").values_list("name", flat=True)
+        )
+        return Response(
+            {
+                "products": [_serialize_product(p) for p in qs],
+                "categories": live_categories,
+                "brands": live_brands,
+            }
+        )
 
 
 class ShopCategoriesView(APIView):

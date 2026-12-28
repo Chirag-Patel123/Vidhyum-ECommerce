@@ -14,8 +14,12 @@ export const baselightTheme = createTheme({
     error: DefaultColors.error,
     grey: DefaultColors.grey,
     text: DefaultColors.text,
-    divider: DefaultColors.divider,
-    background: DefaultColors.background,
+    divider: "#E2E8F0",
+    background: {
+      ...DefaultColors.background,
+      default: "#F8FAFC",
+      paper: "#FFFFFF",
+    },
     action: {
       disabledBackground: "rgba(73, 82, 88, 0.12)",
       hoverOpacity: 0.02,
@@ -30,7 +34,7 @@ export const baselightTheme = createTheme({
     MuiCssBaseline: {
       styleOverrides: {
         body: {
-          backgroundColor: DefaultColors.background.default,
+          backgroundColor: "#F8FAFC",
           color: DefaultColors.text.primary,
           margin: 0,
         },
@@ -87,6 +91,60 @@ export const baselightTheme = createTheme({
         root: {
           borderRadius: "6px",
           fontWeight: 600,
+        },
+      },
+    },
+    MuiTableCell: {
+      styleOverrides: {
+        root: {
+          padding: "14px 16px",
+          borderBottomColor: "#EEF2F6",
+        },
+        sizeSmall: {
+          padding: "12px 14px",
+        },
+        head: {
+          fontWeight: 700,
+          fontSize: "0.75rem",
+          textTransform: "uppercase",
+          letterSpacing: "0.04em",
+          color: "#64748B",
+          backgroundColor: "#F8FAFC",
+          borderBottom: "1px solid #E2E8F0",
+        },
+      },
+    },
+    MuiDialog: {
+      styleOverrides: {
+        paper: {
+          borderRadius: "12px",
+          border: "1px solid #E2E8F0",
+          boxShadow: "0 20px 50px rgba(15, 23, 42, 0.12)",
+        },
+      },
+    },
+    MuiDialogTitle: {
+      styleOverrides: {
+        root: {
+          padding: "20px 24px 12px",
+          fontWeight: 700,
+          borderBottom: "1px solid #E2E8F0",
+        },
+      },
+    },
+    MuiDialogContent: {
+      styleOverrides: {
+        root: {
+          padding: "20px 24px",
+        },
+      },
+    },
+    MuiDialogActions: {
+      styleOverrides: {
+        root: {
+          padding: "16px 24px",
+          borderTop: "1px solid #E2E8F0",
+          backgroundColor: "#F8FAFC",
         },
       },
     },
