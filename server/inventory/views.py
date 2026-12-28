@@ -47,13 +47,20 @@ def _serialize_stock_level(sl: StockLevel) -> dict:
 
 
 def _serialize_movement(m: StockMovement) -> dict:
+    qty_in = m.quantity_change if m.quantity_change > 0 else 0
+    qty_out = abs(m.quantity_change) if m.quantity_change < 0 else 0
     return {
         "id": m.id,
         "product_sku": m.product.sku,
         "product_name": m.product.name,
+        "warehouse_id": m.warehouse_id,
         "warehouse_code": m.warehouse.code,
+        "warehouse_name": m.warehouse.name,
         "movement_type": m.movement_type,
+        "movement_label": m.get_movement_type_display(),
         "quantity_change": m.quantity_change,
+        "quantity_in": qty_in,
+        "quantity_out": qty_out,
         "balance_after": m.balance_after,
         "reference": m.reference,
         "note": m.note,
@@ -90,11 +97,30 @@ class StockMovementListView(APIView):
     permission_classes = [HasPermission("inventory.view")]
 
     def get(self, request):
-        qs = (
-            StockMovement.objects.select_related("product", "warehouse", "created_by")
-            .order_by("-created_at", "-id")[:30]
+        from django.db.models import Q
+
+        qs = StockMovement.objects.select_related("product", "warehouse", "created_by").order_by(
+            "-created_at", "-id"
         )
-        return Response({"movements": [_serialize_movement(m) for m in qs]})
+        movement_type = (request.query_params.get("movement_type") or "").strip()
+        if movement_type:
+            qs = qs.filter(movement_type=movement_type)
+        warehouse_id = (request.query_params.get("warehouse") or "").strip()
+        if warehouse_id.isdigit():
+            qs = qs.filter(warehouse_id=int(warehouse_id))
+        search = (request.query_params.get("search") or "").strip()
+        if search:
+            qs = qs.filter(
+                Q(product__sku__icontains=search)
+                | Q(product__name__icontains=search)
+                | Q(reference__icontains=search)
+                | Q(note__icontains=search)
+            )
+        try:
+            limit = max(10, min(250, int(request.query_params.get("limit", 100))))
+        except (TypeError, ValueError):
+            limit = 100
+        return Response({"movements": [_serialize_movement(m) for m in qs[:limit]]})
 
 
 class StockAdjustView(APIView):
