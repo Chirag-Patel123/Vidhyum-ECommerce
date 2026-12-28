@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from django.urls import path
 
+from .cms_views import PublicCmsBannersView, PublicCmsSiteSettingsView
 from .views import (
     AdminQuoteDetailView,
     AdminQuotesView,
@@ -44,6 +45,8 @@ urlpatterns = [
     path("account/addresses", ShopAddressesView.as_view(), name="shop-addresses"),
     path("account/addresses/<int:pk>", ShopAddressDetailView.as_view(), name="shop-address-detail"),
     path("products", ShopProductsView.as_view(), name="shop-products"),
+    path("cms/banners", PublicCmsBannersView.as_view(), name="public-cms-banners"),
+    path("cms/site-settings", PublicCmsSiteSettingsView.as_view(), name="public-cms-site-settings"),
     path("categories", ShopCategoriesView.as_view(), name="shop-categories"),
     path("brands", ShopBrandsView.as_view(), name="shop-brands"),
     path("products/<str:prod_id>/tiers", ShopProductTiersView.as_view(), name="shop-product-tiers"),

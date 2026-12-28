@@ -8,6 +8,7 @@ import {
   IconLayoutDashboard,
   IconLock,
   IconPackages,
+  IconPhoto,
   IconShieldLock,
   IconShoppingBag,
   IconShoppingCart,
@@ -34,6 +35,10 @@ const Menuitems = [
   { id: "quotes", title: "Quotations (RFQ)", icon: IconFileDescription, href: "/quotes", permission: "orders.manage" },
   { id: "orders", title: "Orders & Fulfilment", icon: IconShoppingCart, href: "/orders", permission: "orders.view" },
   { id: "finance", title: "Payments", icon: IconCurrencyRupee, href: "/finance", permission: "finance.view" },
+
+  { navlabel: true, subheader: "CMS" },
+  { id: "cms-banners", title: "Banners & Ads", icon: IconPhoto, href: "/cms/banners", permission: "sku.view" },
+  { id: "cms-site-content", title: "Site Content", icon: IconFileDescription, href: "/cms/site-content", permission: "sku.view" },
 
   { navlabel: true, subheader: "USERS" },
   { id: "users-staff", title: "Staff", icon: IconUsers, href: "/users/staff", permission: "users.view" },

@@ -1,9 +1,32 @@
 import { Link } from "react-router-dom";
 import { categories, useLiveProducts } from "../../data/products";
+import { useCmsSiteSettings } from "../cms/CmsBlocks";
 import logo from "../../assets/logo.svg";
+
+const DEFAULT_LINKS = [
+  { label: "All Products", href: "/products" },
+  { label: "Request Quote", href: "/rfq" },
+  { label: "Shopping Cart", href: "/cart" },
+  { label: "My Account", href: "/account" },
+];
 
 export function Footer() {
   useLiveProducts();
+  const cms = useCmsSiteSettings();
+  const footerLogo = cms?.footer_logo_url || logo;
+  const description =
+    cms?.footer_description ||
+    "India's trusted supplier of industrial electrical components for engineers, contractors, and panel builders.";
+  const catLimit = Number(cms?.footer_categories_limit || 6);
+  const quickLinks =
+    Array.isArray(cms?.quick_links) && cms.quick_links.length > 0
+      ? cms.quick_links
+      : DEFAULT_LINKS;
+  const email = cms?.contact_email || "anuj@vidhyum.com";
+  const phone = cms?.contact_phone || "+91 98209 15065";
+  const hours = cms?.contact_hours || "Mon-Sat: 9:00 AM - 6:00 PM";
+  const copyright = cms?.copyright_text || `© ${new Date().getFullYear()} Vidhyum. All rights reserved.`;
+
   return (
     <footer className="border-t bg-white text-foreground">
       <div className="container mx-auto px-4 py-12">
@@ -11,9 +34,9 @@ export function Footer() {
           
           {/* Brand & About */}
           <div>
-            <img src={logo} alt="Vidhyum" className="mb-6 h-14" />
+            <img src={footerLogo} alt="Vidhyum" className="mb-6 h-14 object-contain" />
             <p className="text-sm text-muted-foreground leading-relaxed">
-              India's trusted supplier of industrial electrical components for engineers, contractors, and panel builders.
+              {description}
             </p>
           </div>
 
@@ -21,7 +44,7 @@ export function Footer() {
           <div>
             <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-foreground">Categories</h4>
             <div className="space-y-2">
-              {categories.slice(0, 6).map(cat => (
+              {categories.slice(0, catLimit).map(cat => (
                 <Link 
                   key={cat.id} 
                   to={`/category/${cat.slug}`} 
@@ -37,10 +60,15 @@ export function Footer() {
           <div>
             <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-foreground">Quick Links</h4>
             <div className="space-y-2">
-              <Link to="/products" className="block text-sm text-muted-foreground transition-colors hover:text-primary">All Products</Link>
-              <Link to="/rfq" className="block text-sm text-muted-foreground transition-colors hover:text-primary">Request Quote</Link>
-              <Link to="/cart" className="block text-sm text-muted-foreground transition-colors hover:text-primary">Shopping Cart</Link>
-              <Link to="/account" className="block text-sm text-muted-foreground transition-colors hover:text-primary">My Account</Link>
+              {quickLinks.map((link, idx) => (
+                <Link
+                  key={`${link.href}-${idx}`}
+                  to={link.href}
+                  className="block text-sm text-muted-foreground transition-colors hover:text-primary"
+                >
+                  {link.label}
+                </Link>
+              ))}
             </div>
           </div>
 
@@ -48,9 +76,9 @@ export function Footer() {
           <div>
             <h4 className="mb-3 text-sm font-semibold uppercase tracking-wider text-foreground">Contact</h4>
             <div className="space-y-2 text-sm text-muted-foreground">
-              <p>anuj@vidhyum.com</p>
-              <p>+91 98209 15065</p>
-              <p>Mon-Sat: 9:00 AM - 6:00 PM</p>
+              <p>{email}</p>
+              <p>{phone}</p>
+              <p>{hours}</p>
             </div>
           </div>
 
@@ -58,7 +86,7 @@ export function Footer() {
 
         {/* Copyright */}
         <div className="mt-8 border-t pt-6 text-center text-sm text-muted-foreground">
-          © {new Date().getFullYear()} Vidhyum. All rights reserved.
+          {copyright}
         </div>
       </div>
     </footer>

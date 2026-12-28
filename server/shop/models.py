@@ -81,3 +81,72 @@ class QuoteRequest(TimeStampedModel):
 
     def __str__(self) -> str:
         return f"RFQ #{self.pk}: {self.part_number} x {self.quantity}"
+
+
+class CmsBanner(TimeStampedModel):
+    """Promotional hoardings, hero slides, announcement strips, and festival popups."""
+
+    class Placement(models.TextChoices):
+        ANNOUNCEMENT_BAR = "announcement_bar", "Announcement Bar"
+        HERO = "hero", "Hero Banner"
+        MID_STRIP = "mid_strip", "Mid-Page Promo Strip"
+        POPUP = "popup", "Festival Popup"
+
+    title = models.CharField(max_length=160)
+    subtitle = models.CharField(max_length=320, blank=True, default="")
+    placement = models.CharField(
+        max_length=30,
+        choices=Placement.choices,
+        default=Placement.HERO,
+        db_index=True,
+    )
+    image_url = models.CharField(max_length=500, blank=True, default="")
+    mobile_image_url = models.CharField(max_length=500, blank=True, default="")
+    cta_text = models.CharField(max_length=60, blank=True, default="")
+    cta_link = models.CharField(max_length=300, blank=True, default="")
+    bg_color = models.CharField(max_length=20, blank=True, default="#6C4CF1")
+    text_color = models.CharField(max_length=20, blank=True, default="#FFFFFF")
+    start_date = models.DateTimeField(null=True, blank=True)
+    end_date = models.DateTimeField(null=True, blank=True)
+    sort_order = models.PositiveIntegerField(default=0)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ["placement", "sort_order", "-created_at"]
+
+    def __str__(self) -> str:
+        return f"[{self.placement}] {self.title}"
+
+
+class CmsSiteSettings(TimeStampedModel):
+    """Singleton storing editable storefront logo, footer about, links, contact & copyright."""
+
+    header_logo_url = models.CharField(max_length=500, blank=True, default="")
+    footer_logo_url = models.CharField(max_length=500, blank=True, default="")
+    footer_description = models.TextField(
+        blank=True,
+        default="India's trusted supplier of industrial electrical components for engineers, contractors, and panel builders.",
+    )
+    footer_categories_limit = models.PositiveIntegerField(default=6)
+    quick_links = models.JSONField(default=list, blank=True)
+    contact_email = models.CharField(max_length=150, blank=True, default="sales@vidhyum.com")
+    contact_phone = models.CharField(max_length=60, blank=True, default="+91 98200 12345")
+    contact_hours = models.CharField(max_length=120, blank=True, default="Mon–Sat: 9:00 AM – 6:00 PM")
+    copyright_text = models.CharField(max_length=200, blank=True, default="© 2026 Vidhyum. All rights reserved.")
+
+    class Meta:
+        verbose_name = "CMS Site Settings"
+        verbose_name_plural = "CMS Site Settings"
+
+    @classmethod
+    def get_solo(cls) -> "CmsSiteSettings":
+        obj, created = cls.objects.get_or_create(pk=1)
+        if created and not obj.quick_links:
+            obj.quick_links = [
+                {"label": "All Products", "href": "/products"},
+                {"label": "Request Quote", "href": "/rfq"},
+                {"label": "Shopping Cart", "href": "/cart"},
+                {"label": "My Account", "href": "/account"},
+            ]
+            obj.save(update_fields=["quick_links"])
+        return obj

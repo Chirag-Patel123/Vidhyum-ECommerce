@@ -18,9 +18,11 @@ import { useAuth } from "@/contexts/AuthContext";
 import { categories, useLiveProducts } from "@/data/products";
 import { useState, useRef, useEffect } from "react";
 import logo from "../../assets/logo.svg";
+import { useCmsSiteSettings } from "@/components/cms/CmsBlocks";
 
 export function Header({ filter }) {
   useLiveProducts();
+  const cmsSettings = useCmsSiteSettings();
   const { totalItems } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -219,7 +221,7 @@ export function Header({ filter }) {
           </div>
 
           <Link to="/" className="shrink-0 p-0">
-            <img src={logo} alt="Vidhyum" className="h-9 w-auto sm:h-12 md:h-14" />
+            <img src={cmsSettings?.header_logo_url || logo} alt="Vidhyum" className="h-9 w-auto sm:h-12 md:h-14 object-contain" />
           </Link>
         </div>
 

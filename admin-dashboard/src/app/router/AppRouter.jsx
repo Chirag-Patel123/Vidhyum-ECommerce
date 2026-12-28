@@ -14,6 +14,8 @@ import ProfilePage from "@/features/profile/pages/ProfilePage";
 
 const UsersPage = lazy(() => import("@/features/users/pages/UsersPage"));
 const RolesPage = lazy(() => import("@/features/roles/pages/RolesPage"));
+const CmsBannersPage = lazy(() => import("@/features/cms/pages/CmsBannersPage"));
+const CmsSiteContentPage = lazy(() => import("@/features/cms/pages/CmsSiteContentPage"));
 const AuditLogsPage = lazy(() => import("@/features/audit/pages/AuditLogsPage"));
 const CalendarPage = lazy(() => import("@/features/workspace-tools/pages/CalendarPage"));
 const StockMovementsPage = lazy(() => import("@/features/workspaces/pages/StockMovementsPage"));
@@ -72,6 +74,22 @@ export default function Router() {
             }
           />
           <Route path="/profile" element={<ProfilePage />} />
+          <Route
+            path="/cms/banners"
+            element={
+              <LazyPage>
+                <CmsBannersPage />
+              </LazyPage>
+            }
+          />
+          <Route
+            path="/cms/site-content"
+            element={
+              <LazyPage>
+                <CmsSiteContentPage />
+              </LazyPage>
+            }
+          />
 
           {/* Person 3 RBAC Feature Routes */}
           <Route element={<PermissionGuard requiredPermission="users.view" />}>

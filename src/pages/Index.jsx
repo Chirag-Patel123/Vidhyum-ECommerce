@@ -5,17 +5,28 @@ import { categories, products, useLiveProducts } from "@/data/products";
 import { ProductCard } from "@/components/product/ProductCard";
 import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
+import {
+  CmsAnnouncementBar,
+  CmsHeroCarousel,
+  CmsMidStrip,
+  CmsPopup,
+  useCmsBanners,
+} from "@/components/cms/CmsBlocks";
 import { ArrowRight, Zap, Shield, Headphones, ShieldCheck, Truck, Headset, PackageCheck } from "lucide-react";
 import { motion } from "framer-motion";
 
 const Index = () => {
   useLiveProducts();
+  const cms = useCmsBanners();
   const popularProducts = products.filter(p => p.isPopular).slice(0, 8);
   const latestProducts = [...products].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()).slice(0, 4);
 
   return (
     <div className="min-h-screen">
+      <CmsAnnouncementBar items={cms.announcements} />
       <Header />
+      <CmsHeroCarousel items={cms.heroes} />
+      <CmsPopup items={cms.popups} />
 
       {/* Hero */}
       <section className="bg-muted/30 py-20 relative overflow-hidden">
@@ -93,6 +104,8 @@ const Index = () => {
           ))}
         </div>
       </section>
+
+      <CmsMidStrip items={cms.midStrips} />
 
       {/* Popular Products */}
       <section className="bg-muted/50">
