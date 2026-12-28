@@ -11,7 +11,29 @@ export default function ProductIdentityFields({ codeLocked, form, setForm, categ
     fullWidth: true,
     size: "small",
   });
-  const nameOf = (list, id) => list.find((x) => x.id === id)?.name;
+  const topCategories = categories.filter((c) => !c.parent);
+  const currentCat = categories.find((c) => c.id === form.category);
+  const selectedParentId = currentCat ? (currentCat.parent || currentCat.id) : "";
+  const selectedSubId = currentCat && currentCat.parent ? currentCat.id : "";
+  const subCategories = selectedParentId
+    ? categories.filter((c) => c.parent === selectedParentId)
+    : [];
+  const nameOf = (list, id) => list.find((x) => x.id === id)?.name || "";
+
+  const handleParentChange = (nextParentId) => {
+    setForm((f) => ({
+      ...f,
+      category: nextParentId,
+      additional_categories: (f.additional_categories || []).filter((id) => id !== nextParentId),
+    }));
+  };
+
+  const handleSubChange = (nextSubId) => {
+    setForm((f) => ({
+      ...f,
+      category: nextSubId || selectedParentId,
+    }));
+  };
 
   return (
     <>
@@ -25,13 +47,54 @@ export default function ProductIdentityFields({ codeLocked, form, setForm, categ
         <TextField required placeholder="e.g. 12V LED Driver PCB" {...field("name")} />
       </FormField>
       <FormField label="Primary Category" htmlFor="category" required>
-        <TextField select required {...field("category")} SelectProps={{ displayEmpty: true, renderValue: (v) => nameOf(categories, v) || hint("Select main category") }}>
-          {categories.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+        <TextField
+          id="category"
+          select
+          required
+          fullWidth
+          size="small"
+          value={selectedParentId}
+          onChange={(e) => handleParentChange(e.target.value)}
+          SelectProps={{
+            displayEmpty: true,
+            renderValue: (v) => nameOf(topCategories, v) || hint("Select primary category"),
+          }}
+        >
+          {topCategories.map((c) => (
+            <MenuItem key={c.id} value={c.id}>
+              {c.name}
+            </MenuItem>
+          ))}
         </TextField>
       </FormField>
-      <FormField label="Additional Categories" htmlFor="additional_categories">
-        <TextField select {...field("additional_categories")} SelectProps={{ multiple: true, displayEmpty: true, renderValue: (ids) => ids.map((id) => nameOf(categories, id)).join(", ") || hint("Select more categories (optional)") }}>
-          {categories.filter((c) => c.id !== form.category).map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
+      <FormField label="Sub-Category" htmlFor="sub_category">
+        <TextField
+          id="sub_category"
+          select
+          fullWidth
+          size="small"
+          disabled={!selectedParentId}
+          value={selectedSubId}
+          onChange={(e) => handleSubChange(e.target.value)}
+          SelectProps={{
+            displayEmpty: true,
+            renderValue: (v) =>
+              nameOf(subCategories, v) ||
+              hint(
+                !selectedParentId
+                  ? "Select primary category first"
+                  : subCategories.length === 0
+                  ? "No sub-categories for this category"
+                  : "Select sub-category (optional)"
+              ),
+          }}
+        >
+          <MenuItem value="">None (use primary category directly)</MenuItem>
+          {subCategories.map((c) => (
+            <MenuItem key={c.id} value={c.id}>
+              {c.name}
+            </MenuItem>
+          ))}
         </TextField>
       </FormField>
       <FormField label="Brand" htmlFor="brand">

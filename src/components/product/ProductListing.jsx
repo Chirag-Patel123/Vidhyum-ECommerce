@@ -18,8 +18,14 @@ const SORTERS = {
 const isDesktop = () => window.matchMedia("(min-width: 1024px)").matches;
 
 export function ProductListing({ products, title, initialCategory, searchQuery = "", initialSort }) {
+  const initialCatObj = initialCategory ? categories.find((c) => c.slug === initialCategory) : null;
+  const childSlugs = initialCatObj
+    ? categories.filter((c) => c.parent === initialCatObj.id).map((c) => c.slug)
+    : [];
+  const defaultCats = initialCategory ? [initialCategory, ...childSlugs] : [];
+
   const startFilters = () => ({
-    selected: initialCategory ? { categories: [initialCategory] } : {},
+    selected: defaultCats.length > 0 ? { categories: defaultCats } : {},
     maxPrice: null,
     inStockOnly: false,
   });
@@ -28,7 +34,10 @@ export function ProductListing({ products, title, initialCategory, searchQuery =
   const [page, setPage] = useState(1);
   const [open, setOpen] = useState(isDesktop);
 
-  useEffect(() => setPage(1), [searchQuery]);
+  useEffect(() => {
+    setFilters(startFilters());
+    setPage(1);
+  }, [initialCategory, searchQuery]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const groups = buildGroups(products, categories);
   const priceLimit = Math.max(...products.map((p) => p.price), 1);
@@ -38,10 +47,10 @@ export function ProductListing({ products, title, initialCategory, searchQuery =
   const current = Math.min(page, totalPages);
   const shown = filtered.slice((current - 1) * ITEMS_PER_PAGE, current * ITEMS_PER_PAGE);
 
-  // The category page starts with its own category ticked; do not count that.
+  // The category page starts with its own category (+ sub-categories) ticked; do not count those.
   const count =
     Object.entries(filters.selected).reduce(
-      (n, [key, list]) => n + list.filter((v) => !(key === "categories" && v === initialCategory)).length,
+      (n, [key, list]) => n + list.filter((v) => !(key === "categories" && defaultCats.includes(v))).length,
       0
     ) + (filters.inStockOnly ? 1 : 0) + (filters.maxPrice !== null ? 1 : 0);
 

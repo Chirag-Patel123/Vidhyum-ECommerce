@@ -49,6 +49,13 @@ export function Header({ filter }) {
   };
 
   const activeSlug = location.pathname.startsWith("/category/") ? location.pathname.split("/")[2] : "";
+  const topCategories = categories.filter((c) => !c.parent);
+  const activeCatObj = categories.find((c) => c.slug === activeSlug);
+  const activeParentId = activeCatObj ? (activeCatObj.parent || activeCatObj.id) : null;
+  const activeParentObj = activeParentId ? categories.find((c) => c.id === activeParentId) : null;
+  const activeSubCategories = activeParentId
+    ? categories.filter((c) => c.parent === activeParentId)
+    : [];
   const square = "relative flex h-11 w-11 items-center justify-center rounded border text-primary hover:bg-muted";
 
   return (
@@ -110,22 +117,50 @@ export function Header({ filter }) {
               <SlidersHorizontal className="h-4 w-4" /> Filter{filter.count > 0 && ` (${filter.count})`}
             </button>
           )}
-          {categories.filter((c) => !c.parent).slice(0, 8).map((cat) => (
-            <Link
-              key={cat.id}
-              to={`/category/${cat.slug}`}
-              aria-current={activeSlug === cat.slug ? "page" : undefined}
-              className={`shrink-0 whitespace-nowrap rounded px-3 py-2.5 text-sm ${activeSlug === cat.slug ? "bg-warning font-bold text-foreground" : "hover:bg-white/10"}`}
-            >
-              {cat.name}
-            </Link>
-          ))}
+          {topCategories.slice(0, 8).map((cat) => {
+            const isActive = activeParentId === cat.id || activeSlug === cat.slug;
+            const childCount = categories.filter((sub) => sub.parent === cat.id).length;
+            return (
+              <Link
+                key={cat.id}
+                to={`/category/${cat.slug}`}
+                aria-current={isActive ? "page" : undefined}
+                className={`shrink-0 whitespace-nowrap rounded px-3 py-2.5 text-sm ${isActive ? "bg-warning font-bold text-foreground" : "hover:bg-white/10"}`}
+              >
+                {cat.name}{childCount > 0 ? " ▾" : ""}
+              </Link>
+            );
+          })}
           <div className="ml-auto flex shrink-0 gap-4 pl-4 text-sm">
             <Link to="/products" className="whitespace-nowrap hover:underline">All Products</Link>
             <Link to="/rfq" className="whitespace-nowrap hover:underline">Request Quote</Link>
             <Link to="/account" className="whitespace-nowrap hover:underline">Track Order</Link>
           </div>
         </div>
+        {activeParentObj && activeSubCategories.length > 0 && (
+          <div className="border-t border-white/15 bg-primary/90">
+            <div className="mx-auto flex max-w-[1600px] items-center gap-2 overflow-x-auto px-3 py-1.5 sm:px-8">
+              <span className="shrink-0 text-xs font-semibold uppercase tracking-wide text-white/75">
+                {activeParentObj.name}:
+              </span>
+              <Link
+                to={`/category/${activeParentObj.slug}`}
+                className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${activeSlug === activeParentObj.slug ? "bg-warning font-bold text-foreground" : "bg-white/10 text-white hover:bg-white/20"}`}
+              >
+                All {activeParentObj.name}
+              </Link>
+              {activeSubCategories.map((sub) => (
+                <Link
+                  key={sub.id}
+                  to={`/category/${sub.slug}`}
+                  className={`shrink-0 whitespace-nowrap rounded-full px-3 py-1 text-xs font-medium ${activeSlug === sub.slug ? "bg-warning font-bold text-foreground" : "bg-white/10 text-white hover:bg-white/20"}`}
+                >
+                  {sub.name}
+                </Link>
+              ))}
+            </div>
+          </div>
+        )}
       </nav>
 
       {/* Mobile menu */}
