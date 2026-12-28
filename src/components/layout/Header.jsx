@@ -5,11 +5,12 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { useCart } from "@/contexts/CartContext";
 import { useAuth } from "@/contexts/AuthContext";
-import { categories } from "@/data/products";
+import { categories, useLiveProducts } from "@/data/products";
 import { useState, useRef, useEffect } from "react";
 import logo from "../../assets/logo.svg";
 
 export function Header({ filter }) {
+  useLiveProducts();
   const { totalItems } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -109,7 +110,7 @@ export function Header({ filter }) {
               <SlidersHorizontal className="h-4 w-4" /> Filter{filter.count > 0 && ` (${filter.count})`}
             </button>
           )}
-          {categories.slice(0, 8).map((cat) => (
+          {categories.filter((c) => !c.parent).slice(0, 8).map((cat) => (
             <Link
               key={cat.id}
               to={`/category/${cat.slug}`}

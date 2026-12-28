@@ -7,10 +7,22 @@ from ..models import Attribute, AttributeValue, Brand, Category, ProductFamily, 
 
 class CategorySerializer(serializers.ModelSerializer):
     product_count = serializers.IntegerField(read_only=True, default=0)
+    parent_name = serializers.CharField(source="parent.name", read_only=True, default="")
 
     class Meta:
         model = Category
-        fields = ["id", "name", "slug", "parent", "description", "image_url", "sort_order", "is_active", "product_count"]
+        fields = [
+            "id",
+            "name",
+            "slug",
+            "parent",
+            "parent_name",
+            "description",
+            "image_url",
+            "sort_order",
+            "is_active",
+            "product_count",
+        ]
         read_only_fields = ["id", "slug"]
 
 

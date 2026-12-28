@@ -20,14 +20,16 @@ const rawCategories = [
 
 export const products = [...productData];
 
+// Populated live from Django master data (/api/categories & /api/brands).
+// Keep minimal fallback only until the first network response completes.
 export const categories = rawCategories.map((c) => ({
   ...c,
+  parent: null,
+  parent_name: "",
   count: products.filter((p) => p.category === c.slug).length,
 }));
 
-export const brands = [
-  "Schneider Electric", "Siemens", "ABB", "Havells", "L&T", "Legrand", "Eaton", "C&S Electric", "HPL"
-];
+export const brands = [];
 
 let version = 0;
 let fetchPromise = null;
@@ -38,31 +40,53 @@ function notify() {
   listeners.forEach((fn) => fn(version));
 }
 
-function updateCategories() {
+function updateCategories(liveCategories) {
+  const source = Array.isArray(liveCategories) && liveCategories.length > 0 ? liveCategories : rawCategories;
   categories.splice(
     0,
     categories.length,
-    ...rawCategories.map((c) => ({
+    ...source.map((c) => ({
       ...c,
-      count: products.filter((p) => p.category === c.slug).length,
+      id: c.id ?? c.slug,
+      parent: c.parent ?? null,
+      parent_name: c.parent_name ?? "",
+      count: typeof c.count === "number" ? c.count : products.filter((p) => p.category === c.slug).length,
     }))
+  );
+}
+
+function updateBrands(liveBrands) {
+  if (!Array.isArray(liveBrands)) return;
+  brands.splice(
+    0,
+    brands.length,
+    ...liveBrands.map((b) => (typeof b === "string" ? b : b.name)).filter(Boolean)
   );
 }
 
 export async function loadProducts(force = false) {
   if (fetchPromise && !force) return fetchPromise;
-  fetchPromise = fetch(`${API_BASE}/products`)
-    .then((res) => (res.ok ? res.json() : null))
-    .then((data) => {
-      const live = data?.products;
-      if (Array.isArray(live) && live.length > 0) {
-        products.splice(0, products.length, ...live);
-        updateCategories();
-        notify();
+  fetchPromise = Promise.all([
+    fetch(`${API_BASE}/products`).then((res) => (res.ok ? res.json() : null)).catch(() => null),
+    fetch(`${API_BASE}/categories`).then((res) => (res.ok ? res.json() : null)).catch(() => null),
+    fetch(`${API_BASE}/brands`).then((res) => (res.ok ? res.json() : null)).catch(() => null),
+  ])
+    .then(([prodData, catData, brandData]) => {
+      const liveProds = prodData?.products;
+      if (Array.isArray(liveProds) && liveProds.length > 0) {
+        products.splice(0, products.length, ...liveProds);
       }
+      if (Array.isArray(catData?.categories)) {
+        updateCategories(catData.categories);
+      } else {
+        updateCategories(null);
+      }
+      if (Array.isArray(brandData?.brands)) {
+        updateBrands(brandData.brands);
+      }
+      notify();
       return products;
     })
-    .catch(() => products)
     .finally(() => {
       fetchPromise = null;
     });

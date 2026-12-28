@@ -9,9 +9,27 @@ export const catalogApi = {
     const { data } = await apiClient.get("/catalog/categories/");
     return data;
   },
+  async saveCategory({ id, ...payload }) {
+    const { data } = id
+      ? await apiClient.patch(`/catalog/categories/${id}/`, payload)
+      : await apiClient.post("/catalog/categories/", payload);
+    return data;
+  },
+  async deleteCategory(id) {
+    await apiClient.delete(`/catalog/categories/${id}/`);
+  },
   async getBrands() {
     const { data } = await apiClient.get("/catalog/brands/");
     return data;
+  },
+  async saveBrand({ id, ...payload }) {
+    const { data } = id
+      ? await apiClient.patch(`/catalog/brands/${id}/`, payload)
+      : await apiClient.post("/catalog/brands/", payload);
+    return data;
+  },
+  async deleteBrand(id) {
+    await apiClient.delete(`/catalog/brands/${id}/`);
   },
   async getAttributes() {
     const { data } = await apiClient.get("/catalog/attributes/");

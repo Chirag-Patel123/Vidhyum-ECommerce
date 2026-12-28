@@ -19,6 +19,7 @@ const CalendarPage = lazy(() => import("@/features/workspace-tools/pages/Calenda
 const StockMovementsPage = lazy(() => import("@/features/workspaces/pages/StockMovementsPage"));
 const StockReservationsPage = lazy(() => import("@/features/workspaces/pages/StockReservationsPage"));
 const InventoryPage = lazy(() => import("@/features/workspaces/pages/InventoryPage"));
+const MasterDataPage = lazy(() => import("@/features/catalog/pages/MasterDataPage"));
 const AttributesPage = lazy(() => import("@/features/catalog/pages/AttributesPage"));
 const UnifiedSkusPage = lazy(() => import("@/features/workspaces/pages/UnifiedSkusPage"));
 const MaterialsPage = lazy(() => import("@/features/workspaces/pages/MaterialsPage"));
@@ -124,6 +125,14 @@ export default function Router() {
               element={
                 <LazyPage>
                   <UnifiedSkusPage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="/master-data"
+              element={
+                <LazyPage>
+                  <MasterDataPage />
                 </LazyPage>
               }
             />

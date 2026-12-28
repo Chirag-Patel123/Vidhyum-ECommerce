@@ -232,7 +232,7 @@ export default function MaterialsPage() {
         </Box>
       ) : (
         <Grid container spacing={3}>
-          <Grid size={{ xs: 12, lg: 6 }}>
+          <Grid size={{ xs: 12 }}>
             <DashboardCard title="Active Suppliers">
               <TableContainer>
                 <Table size="small">
@@ -261,68 +261,6 @@ export default function MaterialsPage() {
                           </TableCell>
                           <TableCell>
                             <Chip size="small" label={sup.supplier_group || "General"} variant="outlined" />
-                          </TableCell>
-                        </TableRow>
-                      ))
-                    )}
-                  </TableBody>
-                </Table>
-              </TableContainer>
-            </DashboardCard>
-          </Grid>
-
-          <Grid size={{ xs: 12, lg: 6 }}>
-            <DashboardCard
-              title="Raw Materials & Consumables"
-              action={
-                <Stack direction="row" spacing={0.5}>
-                  {["all", "Raw Material", "Consumable"].map((g) => (
-                    <Chip
-                      key={g}
-                      size="small"
-                      label={g === "all" ? "All" : g}
-                      color={groupFilter === g ? "primary" : "default"}
-                      variant={groupFilter === g ? "filled" : "outlined"}
-                      onClick={() => setGroupFilter(g)}
-                    />
-                  ))}
-                </Stack>
-              }
-            >
-              <TableContainer>
-                <Table size="small">
-                  <TableHead>
-                    <TableRow>
-                      <TableCell sx={{ fontWeight: 700 }}>Code</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Name</TableCell>
-                      <TableCell sx={{ fontWeight: 700 }}>Group</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {filteredMaterials.length === 0 ? (
-                      <TableRow>
-                        <TableCell colSpan={3} align="center">
-                          <Typography variant="body2" color="text.secondary" py={2}>
-                            No matching items found.
-                          </Typography>
-                        </TableCell>
-                      </TableRow>
-                    ) : (
-                      filteredMaterials.map((it) => (
-                        <TableRow key={it.name} hover>
-                          <TableCell>
-                            <Typography variant="subtitle2" fontWeight={600}>
-                              {it.name}
-                            </Typography>
-                          </TableCell>
-                          <TableCell>{it.item_name}</TableCell>
-                          <TableCell>
-                            <Chip
-                              size="small"
-                              label={it.item_group}
-                              color={it.item_group === "Raw Material" ? "info" : "warning"}
-                              variant="outlined"
-                            />
                           </TableCell>
                         </TableRow>
                       ))

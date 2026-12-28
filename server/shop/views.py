@@ -25,7 +25,7 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 from rest_framework_simplejwt.tokens import RefreshToken
 
-from catalog.models import Product
+from catalog.models import Brand, Category, Product
 from core.models import CompanyProfile
 from inventory.models import StockLevel, StockMovement, Warehouse
 from orders.logistics import add_shipment_event, get_logistics_config, serialize_shipment
@@ -346,6 +346,62 @@ class ShopProductsView(APIView):
         if q:
             qs = qs.filter(Q(name__icontains=q) | Q(sku__icontains=q) | Q(brand__name__icontains=q))
         return Response({"products": [_serialize_product(p) for p in qs]})
+
+
+class ShopCategoriesView(APIView):
+    """Public master list of active categories and sub-categories."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        from django.db.models import Count
+
+        qs = (
+            Category.objects.filter(is_active=True)
+            .select_related("parent")
+            .annotate(product_count=Count("products", filter=Q(products__is_active=True)))
+            .order_by("sort_order", "name")
+        )
+        items = [
+            {
+                "id": c.id,
+                "name": c.name,
+                "slug": c.slug,
+                "parent": c.parent_id,
+                "parent_name": c.parent.name if c.parent_id else "",
+                "description": c.description,
+                "image_url": c.image_url,
+                "sort_order": c.sort_order,
+                "count": c.product_count,
+            }
+            for c in qs
+        ]
+        return Response({"categories": items})
+
+
+class ShopBrandsView(APIView):
+    """Public master list of active brands."""
+
+    permission_classes = [AllowAny]
+
+    def get(self, request):
+        from django.db.models import Count
+
+        qs = (
+            Brand.objects.filter(is_active=True)
+            .annotate(product_count=Count("products", filter=Q(products__is_active=True)))
+            .order_by("name")
+        )
+        items = [
+            {
+                "id": b.id,
+                "name": b.name,
+                "slug": b.slug,
+                "count": b.product_count,
+            }
+            for b in qs
+        ]
+        return Response({"brands": items})
 
 
 class ShopProductTiersView(APIView):
