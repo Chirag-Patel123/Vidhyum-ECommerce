@@ -1,10 +1,15 @@
 """CMS Banner endpoints: Admin CRUD (/api/v1/cms/banners/) & Public (/api/cms/banners)."""
 from __future__ import annotations
 
+from pathlib import Path
+import uuid
+
+from django.conf import settings
 from django.db.models import Q
 from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.parsers import FormParser, MultiPartParser
 from rest_framework.permissions import AllowAny, IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -26,6 +31,8 @@ class CmsBannerSerializer(serializers.ModelSerializer):
             "placement",
             "image_url",
             "mobile_image_url",
+            "media_type",
+            "animation_style",
             "cta_text",
             "cta_link",
             "bg_color",
@@ -33,6 +40,8 @@ class CmsBannerSerializer(serializers.ModelSerializer):
             "start_date",
             "end_date",
             "sort_order",
+            "show_on_all_pages",
+            "target_pages",
             "is_active",
             "effective_status",
             "created_at",
@@ -84,6 +93,8 @@ class CmsBannerAdminViewSet(viewsets.ModelViewSet):
             placement=src.placement,
             image_url=src.image_url,
             mobile_image_url=src.mobile_image_url,
+            media_type=src.media_type,
+            animation_style=src.animation_style,
             cta_text=src.cta_text,
             cta_link=src.cta_link,
             bg_color=src.bg_color,
@@ -91,6 +102,8 @@ class CmsBannerAdminViewSet(viewsets.ModelViewSet):
             start_date=src.start_date,
             end_date=src.end_date,
             sort_order=src.sort_order + 1,
+            show_on_all_pages=src.show_on_all_pages,
+            target_pages=list(src.target_pages or []),
             is_active=False,
         )
         return Response(self.get_serializer(clone).data, status=status.HTTP_201_CREATED)
@@ -154,3 +167,50 @@ class PublicCmsSiteSettingsView(APIView):
 
     def get(self, request):
         return Response(CmsSiteSettingsSerializer(CmsSiteSettings.get_solo()).data)
+
+
+ALLOWED_CMS_MEDIA = {
+    ".png": "image",
+    ".jpg": "image",
+    ".jpeg": "image",
+    ".webp": "image",
+    ".gif": "gif",
+    ".mp4": "video",
+    ".webm": "video",
+}
+
+
+class CmsMediaUploadView(APIView):
+    """Upload PNG/JPG/WEBP images, animated GIFs, or short MP4/WebM videos for CMS banners."""
+
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        upload = request.FILES.get("file")
+        if not upload:
+            return Response({"detail": "No file provided."}, status=status.HTTP_400_BAD_REQUEST)
+        ext = Path(upload.name).suffix.lower()
+        if ext not in ALLOWED_CMS_MEDIA:
+            return Response(
+                {"detail": "Unsupported file type. Use PNG, JPG, WEBP, GIF, MP4, or WebM."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if upload.size > 15 * 1024 * 1024:
+            return Response(
+                {"detail": "File too large. Maximum size is 15 MB."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        filename = f"cms-{uuid.uuid4().hex[:10]}{ext}"
+        data = upload.read()
+        repo_root = Path(settings.BASE_DIR).parent
+        for rel in ("public/products", "admin-dashboard/public/products"):
+            dest_dir = repo_root / rel
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            (dest_dir / filename).write_bytes(data)
+
+        return Response(
+            {"url": f"/products/{filename}", "media_type": ALLOWED_CMS_MEDIA[ext]},
+            status=status.HTTP_201_CREATED,
+        )

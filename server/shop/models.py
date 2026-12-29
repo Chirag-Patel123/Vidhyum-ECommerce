@@ -103,8 +103,30 @@ class CmsBanner(TimeStampedModel):
         default=Placement.HERO,
         db_index=True,
     )
+    class MediaType(models.TextChoices):
+        IMAGE = "image", "Image"
+        GIF = "gif", "Animated GIF"
+        VIDEO = "video", "Short Video (MP4 / WebM)"
+
+    class AnimationStyle(models.TextChoices):
+        NONE = "none", "None"
+        KEN_BURNS = "ken_burns", "Slow Zoom (Ken Burns)"
+        FADE_SLIDE = "fade_slide", "Fade & Slide In"
+        FLOAT = "float", "Gentle Float"
+        PULSE_GLOW = "pulse_glow", "Pulse Glow"
+
     image_url = models.CharField(max_length=500, blank=True, default="")
     mobile_image_url = models.CharField(max_length=500, blank=True, default="")
+    media_type = models.CharField(
+        max_length=16,
+        choices=MediaType.choices,
+        default=MediaType.IMAGE,
+    )
+    animation_style = models.CharField(
+        max_length=24,
+        choices=AnimationStyle.choices,
+        default=AnimationStyle.NONE,
+    )
     cta_text = models.CharField(max_length=60, blank=True, default="")
     cta_link = models.CharField(max_length=300, blank=True, default="")
     bg_color = models.CharField(max_length=20, blank=True, default="#6C4CF1")
@@ -112,6 +134,8 @@ class CmsBanner(TimeStampedModel):
     start_date = models.DateTimeField(null=True, blank=True)
     end_date = models.DateTimeField(null=True, blank=True)
     sort_order = models.PositiveIntegerField(default=0)
+    show_on_all_pages = models.BooleanField(default=False)
+    target_pages = models.JSONField(default=list, blank=True)
     is_active = models.BooleanField(default=True, db_index=True)
 
     class Meta:

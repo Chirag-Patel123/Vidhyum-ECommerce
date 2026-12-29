@@ -160,3 +160,26 @@
     border-color: hsl(var(--navy));
   }
 }
+
+/* CMS Banner Animations */
+@keyframes cmsKenBurns {
+  0% { transform: scale(1); }
+  50% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+@keyframes cmsFadeSlide {
+  0% { opacity: 0; transform: translateY(20px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+@keyframes cmsFloat {
+  0%, 100% { transform: translateY(0) scale(1.02); }
+  50% { transform: translateY(-14px) scale(1.04); }
+}
+@keyframes cmsPulseGlow {
+  0%, 100% { filter: brightness(0.95) saturate(1); }
+  50% { filter: brightness(1.28) saturate(1.25); }
+}
+.cms-anim-ken_burns { animation: cmsKenBurns 7s ease-in-out infinite; }
+.cms-anim-fade_slide { animation: cmsFadeSlide 0.8s ease-out both; }
+.cms-anim-float { animation: cmsFloat 2.8s ease-in-out infinite; }
+.cms-anim-pulse_glow { animation: cmsPulseGlow 2s ease-in-out infinite; }

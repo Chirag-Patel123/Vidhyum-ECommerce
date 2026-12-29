@@ -24,7 +24,6 @@ const Index = () => {
 
   return (
     <div className="min-h-screen">
-      <CmsAnnouncementBar items={cms.announcements} />
       <Header />
       <CmsHeroCarousel items={cms.heroes} />
       <CmsPromoSubBanners items={cms.subBanners} />

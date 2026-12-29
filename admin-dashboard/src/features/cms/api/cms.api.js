@@ -19,6 +19,14 @@ export const cmsApi = {
     const { data } = await apiClient.post(`/cms/banners/${id}/duplicate/`);
     return data;
   },
+  async uploadMedia(file) {
+    const formData = new FormData();
+    formData.append("file", file);
+    const { data } = await apiClient.post("/cms/upload-media/", formData, {
+      headers: { "Content-Type": "multipart/form-data" },
+    });
+    return data;
+  },
   async getSiteSettings() {
     const { data } = await apiClient.get("/cms/site-settings/");
     return data;

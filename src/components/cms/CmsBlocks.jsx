@@ -79,6 +79,35 @@ function CouponPill({ code }) {
 
 const API_BASE = import.meta.env.VITE_API_URL || "/api";
 
+function isVideoMedia(item) {
+  if (!item) return false;
+  if (item.media_type === "video") return true;
+  return /\.(mp4|webm)(\?|$)/i.test(item.image_url || "");
+}
+
+function BannerMedia({ item, className }) {
+  if (!item?.image_url) return null;
+  const animClass =
+    item.animation_style && item.animation_style !== "none"
+      ? `cms-anim-${item.animation_style}`
+      : "";
+  const combined = `${className} ${animClass}`.trim();
+
+  if (isVideoMedia(item)) {
+    return (
+      <video
+        src={item.image_url}
+        autoPlay
+        loop
+        muted
+        playsInline
+        className={combined}
+      />
+    );
+  }
+  return <img src={item.image_url} alt={item.title} className={combined} />;
+}
+
 export function useCmsSiteSettings() {
   const [settings, setSettings] = useState(null);
 
@@ -100,7 +129,15 @@ export function useCmsSiteSettings() {
   return settings;
 }
 
-export function useCmsBanners() {
+function matchesCurrentPage(banner, pathname) {
+  if (!pathname) return true;
+  const pages = Array.isArray(banner?.target_pages) ? banner.target_pages : [];
+  if (banner?.show_on_all_pages || pages.includes("*")) return true;
+  if (pages.length === 0) return pathname === "/";
+  return pages.includes(pathname);
+}
+
+export function useCmsBanners(pathname = null) {
   const [banners, setBanners] = useState([]);
 
   useEffect(() => {
@@ -118,12 +155,14 @@ export function useCmsBanners() {
     };
   }, []);
 
+  const visible = banners.filter((b) => matchesCurrentPage(b, pathname));
+
   return {
-    announcements: banners.filter((b) => b.placement === "announcement_bar"),
-    heroes: banners.filter((b) => b.placement === "hero"),
-    subBanners: banners.filter((b) => b.placement === "sub_banner"),
-    midStrips: banners.filter((b) => b.placement === "mid_strip"),
-    popups: banners.filter((b) => b.placement === "popup"),
+    announcements: visible.filter((b) => b.placement === "announcement_bar"),
+    heroes: visible.filter((b) => b.placement === "hero"),
+    subBanners: visible.filter((b) => b.placement === "sub_banner"),
+    midStrips: visible.filter((b) => b.placement === "mid_strip"),
+    popups: visible.filter((b) => b.placement === "popup"),
   };
 }
 
@@ -193,9 +232,8 @@ export function CmsHeroCarousel({ items = [] }) {
       >
         {current.image_url ? (
           <>
-            <img
-              src={current.image_url}
-              alt={current.title}
+            <BannerMedia
+              item={current}
               className="h-[240px] w-full object-cover sm:h-[320px] lg:h-[360px]"
             />
             <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/75 via-black/45 to-transparent" />
@@ -290,9 +328,8 @@ export function CmsPromoSubBanners({ items = [] }) {
           >
             {item.image_url && (
               <>
-                <img
-                  src={item.image_url}
-                  alt={item.title}
+                <BannerMedia
+                  item={item}
                   className="pointer-events-none absolute inset-0 h-full w-full object-cover"
                 />
                 <div className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/80 via-black/55 to-black/25" />
@@ -409,7 +446,7 @@ export function CmsPopup({ items = [] }) {
           <X className="h-4 w-4" />
         </button>
         {item.image_url && (
-          <img src={item.image_url} alt={item.title} className="h-40 w-full object-cover sm:h-48" />
+          <BannerMedia item={item} className="h-40 w-full object-cover sm:h-48" />
         )}
         <div className="relative z-10 p-4 text-center sm:p-6">
           {(item.badge_text || item.end_date) && (

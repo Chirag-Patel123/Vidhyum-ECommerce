@@ -158,6 +158,8 @@ const EMPTY_FORM = {
   placement: "hero",
   image_url: "",
   mobile_image_url: "",
+  media_type: "image",
+  animation_style: "none",
   cta_text: "Shop Now",
   cta_link: "/products",
   bg_color: "#6C4CF1",
@@ -165,6 +167,8 @@ const EMPTY_FORM = {
   start_date: "",
   end_date: "",
   sort_order: 0,
+  show_on_all_pages: false,
+  target_pages: [],
   is_active: true,
 };
 
@@ -264,6 +268,8 @@ export default function CmsBannersPage() {
       placement: item.placement || "hero",
       image_url: item.image_url || "",
       mobile_image_url: item.mobile_image_url || "",
+      media_type: item.media_type || "image",
+      animation_style: item.animation_style || "none",
       cta_text: item.cta_text || "",
       cta_link: item.cta_link || "",
       bg_color: item.bg_color || "#6C4CF1",
@@ -271,6 +277,8 @@ export default function CmsBannersPage() {
       start_date: toInputDateTime(item.start_date),
       end_date: toInputDateTime(item.end_date),
       sort_order: item.sort_order ?? 0,
+      show_on_all_pages: Boolean(item.show_on_all_pages),
+      target_pages: Array.isArray(item.target_pages) ? item.target_pages : [],
       is_active: item.is_active !== false,
     });
   };
@@ -281,12 +289,16 @@ export default function CmsBannersPage() {
     setUploading(true);
     setSaveError("");
     try {
-      const res = await catalogApi.uploadImage(file);
+      const res = await cmsApi.uploadMedia(file);
       if (res?.url) {
-        setForm((f) => ({ ...f, [fieldName]: res.url }));
+        setForm((f) => ({
+          ...f,
+          [fieldName]: res.url,
+          ...(res.media_type ? { media_type: res.media_type } : {}),
+        }));
       }
     } catch (err) {
-      setSaveError(getApiErrorMessage(err, "Image upload failed."));
+      setSaveError(getApiErrorMessage(err, "Media upload failed."));
     } finally {
       setUploading(false);
       e.target.value = "";
@@ -383,9 +395,17 @@ export default function CmsBannersPage() {
 
   const quickLinks = useMemo(
     () => [
+      { label: "Homepage (/)", value: "/" },
       { label: "All Products (/products)", value: "/products" },
-      { label: "Request Quote (/rfq)", value: "/rfq" },
+      { label: "Latest Products (/products?sort=latest)", value: "/products?sort=latest" },
+      { label: "Popular Products (/products?sort=popular)", value: "/products?sort=popular" },
+      { label: "Request Quote / RFQ (/rfq)", value: "/rfq" },
       { label: "Shopping Cart (/cart)", value: "/cart" },
+      { label: "Checkout (/checkout)", value: "/checkout" },
+      { label: "Wishlist (/wishlist)", value: "/wishlist" },
+      { label: "My Account / Track Order (/account)", value: "/account" },
+      { label: "Login (/login)", value: "/login" },
+      { label: "Sign Up (/signup)", value: "/signup" },
       ...categories.map((c) => ({ label: `Category: ${c.name} (/category/${c.slug})`, value: `/category/${c.slug}` })),
     ],
     [categories]
@@ -819,13 +839,13 @@ export default function CmsBannersPage() {
               onChange={(e) => setForm((f) => ({ ...f, coupon_code: e.target.value.toUpperCase() }))}
             />
           </FormField>
-          <FormField label="Banner Image" htmlFor="cms-image">
+          <FormField label="Banner Media (Image / GIF / Video)" htmlFor="cms-image">
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.25} alignItems={{ sm: "center" }}>
               <TextField
                 id="cms-image"
                 fullWidth
                 size="small"
-                placeholder="/products/christmas-hero-banner.jpg"
+                placeholder="/products/christmas-hero-banner.jpg or .gif / .mp4"
                 value={form.image_url}
                 onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
               />
@@ -837,9 +857,45 @@ export default function CmsBannersPage() {
                 sx={{ whiteSpace: "nowrap" }}
               >
                 {uploading ? "Uploading..." : "Upload"}
-                <input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={(e) => handleImageUpload("image_url", e)} />
+                <input
+                  type="file"
+                  hidden
+                  accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/webm"
+                  onChange={(e) => handleImageUpload("image_url", e)}
+                />
               </Button>
             </Stack>
+          </FormField>
+          <FormField label="Media Type" htmlFor="cms-media-type">
+            <TextField
+              id="cms-media-type"
+              select
+              fullWidth
+              size="small"
+              value={form.media_type || "image"}
+              onChange={(e) => setForm((f) => ({ ...f, media_type: e.target.value }))}
+            >
+              <MenuItem value="image">Image (PNG / JPG / WEBP)</MenuItem>
+              <MenuItem value="gif">Animated GIF</MenuItem>
+              <MenuItem value="video">Short Video (MP4 / WebM)</MenuItem>
+            </TextField>
+          </FormField>
+          <FormField label="Animation Style" htmlFor="cms-animation">
+            <TextField
+              id="cms-animation"
+              select
+              fullWidth
+              size="small"
+              value={form.animation_style || "none"}
+              onChange={(e) => setForm((f) => ({ ...f, animation_style: e.target.value }))}
+              helperText="Applies smooth motion to the banner on the Buyer Storefront."
+            >
+              <MenuItem value="none">None (Static)</MenuItem>
+              <MenuItem value="ken_burns">Slow Zoom (Ken Burns)</MenuItem>
+              <MenuItem value="fade_slide">Fade &amp; Slide In</MenuItem>
+              <MenuItem value="float">Gentle Float</MenuItem>
+              <MenuItem value="pulse_glow">Pulse Glow</MenuItem>
+            </TextField>
           </FormField>
           <FormField label="CTA Button Text" htmlFor="cms-cta-text">
             <TextField
@@ -940,6 +996,51 @@ export default function CmsBannersPage() {
               value={form.sort_order}
               onChange={(e) => setForm((f) => ({ ...f, sort_order: e.target.value }))}
             />
+          </FormField>
+          <FormField label="Show on Pages" htmlFor="cms-target-pages">
+            <TextField
+              id="cms-target-pages"
+              select
+              fullWidth
+              size="small"
+              value={Array.isArray(form.target_pages) ? form.target_pages : []}
+              onChange={(e) => {
+                const next = typeof e.target.value === "string" ? e.target.value.split(",") : e.target.value;
+                setForm((f) => ({
+                  ...f,
+                  target_pages: next,
+                  show_on_all_pages: next.includes("*"),
+                }));
+              }}
+              helperText="Leave empty for Homepage only. Pick All Pages (*) or specific pages."
+              SelectProps={{
+                multiple: true,
+                displayEmpty: true,
+                renderValue: (selected) =>
+                  !selected?.length ? (
+                    <span style={{ opacity: 0.6 }}>Homepage only (default)</span>
+                  ) : (
+                    <Stack direction="row" gap={0.5} flexWrap="wrap">
+                      {selected.map((val) => (
+                        <Chip
+                          key={val}
+                          size="small"
+                          label={val === "*" ? "All Pages" : val}
+                        />
+                      ))}
+                    </Stack>
+                  ),
+              }}
+            >
+              <MenuItem value="*">All Pages (*)</MenuItem>
+              {quickLinks
+                .filter((ql) => !ql.value.includes("?"))
+                .map((ql) => (
+                  <MenuItem key={ql.value} value={ql.value}>
+                    {ql.label}
+                  </MenuItem>
+                ))}
+            </TextField>
           </FormField>
           <FormField label="Active">
             <Switch

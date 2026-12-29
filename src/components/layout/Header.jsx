@@ -18,15 +18,16 @@ import { useAuth } from "@/contexts/AuthContext";
 import { categories, useLiveProducts } from "@/data/products";
 import { useState, useRef, useEffect } from "react";
 import logo from "../../assets/logo.svg";
-import { useCmsSiteSettings } from "@/components/cms/CmsBlocks";
+import { CmsAnnouncementBar, useCmsBanners, useCmsSiteSettings } from "@/components/cms/CmsBlocks";
 
 export function Header({ filter }) {
   useLiveProducts();
   const cmsSettings = useCmsSiteSettings();
+  const location = useLocation();
+  const cmsBanners = useCmsBanners(location.pathname);
   const { totalItems } = useCart();
   const { user } = useAuth();
   const navigate = useNavigate();
-  const location = useLocation();
   const [searchQuery, setSearchQuery] = useState(() => new URLSearchParams(location.search).get("search") || "");
   const [menuOpen, setMenuOpen] = useState(false);
   const [expandedParents, setExpandedParents] = useState({});
@@ -103,6 +104,7 @@ export function Header({ filter }) {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b bg-card shadow-sm">
+      <CmsAnnouncementBar items={cmsBanners.announcements} />
       <div className="h-1 bg-warning" />
 
       {/* Single clean main header */}
