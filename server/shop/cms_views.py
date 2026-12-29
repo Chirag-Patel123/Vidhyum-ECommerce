@@ -10,9 +10,11 @@ from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.parsers import FormParser, MultiPartParser
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.views import APIView
+
+from rbac.permissions import HasPermission
 
 from .models import CmsBanner, CmsSiteSettings
 
@@ -72,8 +74,12 @@ class CmsBannerAdminViewSet(viewsets.ModelViewSet):
 
     serializer_class = CmsBannerSerializer
     queryset = CmsBanner.objects.all()
-    permission_classes = [IsAuthenticated]
     pagination_class = None
+
+    def get_permissions(self):
+        if self.action in {"list", "retrieve"}:
+            return [HasPermission("cms.view")]
+        return [HasPermission("cms.manage")]
 
     def get_queryset(self):
         qs = CmsBanner.objects.all()
@@ -149,7 +155,10 @@ class CmsSiteSettingsSerializer(serializers.ModelSerializer):
 
 
 class CmsSiteSettingsAdminView(APIView):
-    permission_classes = [IsAuthenticated]
+    def get_permissions(self):
+        if self.request.method == "GET":
+            return [HasPermission("cms.view")]
+        return [HasPermission("cms.manage")]
 
     def get(self, request):
         return Response(CmsSiteSettingsSerializer(CmsSiteSettings.get_solo()).data)
@@ -183,7 +192,7 @@ ALLOWED_CMS_MEDIA = {
 class CmsMediaUploadView(APIView):
     """Upload PNG/JPG/WEBP images, animated GIFs, or short MP4/WebM videos for CMS banners."""
 
-    permission_classes = [IsAuthenticated]
+    permission_classes = [HasPermission("cms.manage")]
     parser_classes = [MultiPartParser, FormParser]
 
     def post(self, request):

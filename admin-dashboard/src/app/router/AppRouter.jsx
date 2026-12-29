@@ -74,22 +74,24 @@ export default function Router() {
             }
           />
           <Route path="/profile" element={<ProfilePage />} />
-          <Route
-            path="/cms/banners"
-            element={
-              <LazyPage>
-                <CmsBannersPage />
-              </LazyPage>
-            }
-          />
-          <Route
-            path="/cms/site-content"
-            element={
-              <LazyPage>
-                <CmsSiteContentPage />
-              </LazyPage>
-            }
-          />
+          <Route element={<PermissionGuard requiredPermission="cms.view" />}>
+            <Route
+              path="/cms/banners"
+              element={
+                <LazyPage>
+                  <CmsBannersPage />
+                </LazyPage>
+              }
+            />
+            <Route
+              path="/cms/site-content"
+              element={
+                <LazyPage>
+                  <CmsSiteContentPage />
+                </LazyPage>
+              }
+            />
+          </Route>
 
           {/* Person 3 RBAC Feature Routes */}
           <Route element={<PermissionGuard requiredPermission="users.view" />}>

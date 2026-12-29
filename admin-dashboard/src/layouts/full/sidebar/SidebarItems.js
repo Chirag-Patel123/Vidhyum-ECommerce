@@ -37,8 +37,8 @@ const Menuitems = [
   { id: "finance", title: "Payments", icon: IconCurrencyRupee, href: "/finance", permission: "finance.view" },
 
   { navlabel: true, subheader: "CMS" },
-  { id: "cms-banners", title: "Banners & Ads", icon: IconPhoto, href: "/cms/banners", permission: "sku.view" },
-  { id: "cms-site-content", title: "Site Content", icon: IconFileDescription, href: "/cms/site-content", permission: "sku.view" },
+  { id: "cms-banners", title: "Banners & Ads", icon: IconPhoto, href: "/cms/banners", permission: "cms.view" },
+  { id: "cms-site-content", title: "Site Content", icon: IconFileDescription, href: "/cms/site-content", permission: "cms.view" },
 
   { navlabel: true, subheader: "USERS" },
   { id: "users-staff", title: "Staff", icon: IconUsers, href: "/users/staff", permission: "users.view" },
