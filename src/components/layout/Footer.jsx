@@ -69,6 +69,14 @@ export function Footer() {
                   {link.label}
                 </Link>
               ))}
+              {!quickLinks.some((l) => l.href === "/returns-policy") && (
+                <Link
+                  to="/returns-policy"
+                  className="block text-sm text-muted-foreground transition-colors hover:text-primary"
+                >
+                  Return & Refund Policy
+                </Link>
+              )}
             </div>
           </div>
 

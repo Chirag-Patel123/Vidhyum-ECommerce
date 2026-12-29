@@ -3,12 +3,13 @@ import { Header } from "@/components/layout/Header";
 import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
 import { useCart } from "@/contexts/CartContext";
+import { CouponBox } from "@/components/cart/CouponBox";
 import { Minus, Plus, Trash2, ShoppingBag } from "lucide-react";
 
 export default function CartPage() {
-  const { items, updateQuantity, removeItem, subtotal, clearCart } = useCart();
+  const { items, updateQuantity, removeItem, subtotal, discountAmount, appliedCoupon, setAppliedCoupon, removeCoupon, clearCart } = useCart();
   const shipping = subtotal > 5000 ? 0 : 250;
-  const total = subtotal + shipping;
+  const total = Math.max(0, subtotal - discountAmount + shipping);
 
   if (items.length === 0) {
     return (
@@ -62,10 +63,24 @@ export default function CartPage() {
           </div>
 
           {/* Summary */}
-          <div className="rounded-lg border bg-card p-6">
+          <div className="h-fit rounded-lg border bg-card p-6">
             <h2 className="mb-4 text-lg font-bold">Order Summary</h2>
-            <div className="space-y-3 text-sm">
+            <div className="mb-4">
+              <CouponBox
+                subtotal={subtotal}
+                appliedCoupon={appliedCoupon}
+                onApply={setAppliedCoupon}
+                onRemove={removeCoupon}
+              />
+            </div>
+            <div className="space-y-3 border-t pt-4 text-sm">
               <div className="flex justify-between"><span>Subtotal</span><span>₹{subtotal.toLocaleString("en-IN")}</span></div>
+              {discountAmount > 0 && (
+                <div className="flex justify-between text-emerald-700 font-medium">
+                  <span>Discount ({appliedCoupon?.code})</span>
+                  <span>−₹{discountAmount.toLocaleString("en-IN")}</span>
+                </div>
+              )}
               <div className="flex justify-between"><span>Shipping</span><span>{shipping === 0 ? "FREE" : `₹${shipping}`}</span></div>
               {shipping > 0 && <p className="text-xs text-muted-foreground">Free shipping on orders above ₹5,000</p>}
               <div className="border-t pt-3 flex justify-between font-bold text-base">

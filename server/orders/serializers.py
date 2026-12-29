@@ -88,6 +88,8 @@ class OrderSerializer(serializers.ModelSerializer):
             "billing_same_as_shipping",
             "gstin",
             "subtotal",
+            "coupon_code",
+            "discount_amount",
             "shipping_fee",
             "total",
             "payment_method",

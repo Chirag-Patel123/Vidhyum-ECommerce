@@ -4,6 +4,7 @@ from django.urls import include, path
 from rest_framework.routers import DefaultRouter
 
 from .business_dashboard import BusinessDashboardView
+from .returns_views import CouponAdminViewSet, ReturnRequestAdminViewSet
 from .views import (
     FinanceSummaryView,
     LogisticsStatusView,
@@ -17,6 +18,8 @@ from .views import (
 )
 
 router = DefaultRouter()
+router.register("coupons", CouponAdminViewSet, basename="coupon")
+router.register("returns", ReturnRequestAdminViewSet, basename="return-request")
 router.register("", OrderViewSet, basename="order")
 
 urlpatterns = [

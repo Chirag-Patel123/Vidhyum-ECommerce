@@ -228,6 +228,18 @@ export default function QuotesPage() {
                             {q.specifications}
                           </Typography>
                         )}
+                        {q.attachment_url && (
+                          <Typography
+                            component="a"
+                            href={q.attachment_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            variant="caption"
+                            sx={{ color: "primary.main", fontWeight: 600, display: "inline-block", mt: 0.25 }}
+                          >
+                            View Attachment
+                          </Typography>
+                        )}
                       </TableCell>
                       <TableCell align="right"><Typography variant="body2" fontWeight={700}>{q.quantity}</Typography></TableCell>
                       <TableCell>{q.required_by || "—"}</TableCell>

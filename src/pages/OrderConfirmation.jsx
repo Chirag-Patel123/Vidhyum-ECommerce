@@ -7,6 +7,7 @@ import { Footer } from "@/components/layout/Footer";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { LiveTrackingMap } from "@/components/LiveTrackingMap";
+import { ReturnRequestDialog } from "@/components/orders/ReturnRequestDialog";
 import { api } from "@/lib/api";
 import { downloadInvoice } from "@/lib/invoice";
 
@@ -42,6 +43,7 @@ export default function OrderConfirmation() {
   const [feedbackComment, setFeedbackComment] = useState("");
   const [submittingFeedback, setSubmittingFeedback] = useState(false);
   const [feedbackDone, setFeedbackDone] = useState(false);
+  const [returnOpen, setReturnOpen] = useState(false);
   const celebratedRef = useRef(false);
 
   const applyTrackingData = (d) => {
@@ -288,6 +290,12 @@ export default function OrderConfirmation() {
                     <span className="font-medium">₹{item.lineTotal.toLocaleString("en-IN")}</span>
                   </div>
                 ))}
+                {order.discountAmount > 0 && (
+                  <div className="flex justify-between text-emerald-700 font-medium">
+                    <span>Discount{order.couponCode ? ` (${order.couponCode})` : ""}</span>
+                    <span>−₹{Number(order.discountAmount).toLocaleString("en-IN")}</span>
+                  </div>
+                )}
                 <div className="flex justify-between border-t pt-2">
                   <span className="text-muted-foreground">Shipping</span>
                   <span>{order.shippingFee === 0 ? "FREE" : `₹${order.shippingFee}`}</span>
@@ -416,12 +424,28 @@ export default function OrderConfirmation() {
               <Button variant="outline" onClick={handleInvoice} disabled={downloading}>
                 <Download className="mr-2 h-4 w-4" /> {downloading ? "Preparing…" : "Download Invoice"}
               </Button>
+              {isDelivered && (
+                <Button variant="outline" onClick={() => setReturnOpen(true)}>
+                  Request Return / Replace
+                </Button>
+              )}
               <Link to="/account"><Button variant="outline"><Package className="mr-2 h-4 w-4" /> View Orders</Button></Link>
               <Link to="/products"><Button>Continue Shopping</Button></Link>
             </div>
+            {isDelivered && (
+              <p className="mt-4 text-xs text-muted-foreground">
+                Protected by our <Link to="/returns-policy" className="font-medium text-primary hover:underline">7-day Return, Replacement & Refund Policy</Link>.
+              </p>
+            )}
           </>
         )}
       </div>
+
+      <ReturnRequestDialog
+        open={returnOpen}
+        onOpenChange={setReturnOpen}
+        order={order}
+      />
 
       <Dialog open={celebrateOpen} onOpenChange={setCelebrateOpen}>
         <DialogContent className="sm:max-w-md">

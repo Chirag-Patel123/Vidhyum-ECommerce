@@ -92,6 +92,7 @@ class Order(TimeStampedModel):
         COD_PENDING = "cod_pending", "COD pending"
         PAID = "paid", "Paid"
         REJECTED = "rejected", "Rejected"
+        PARTIALLY_REFUNDED = "partially_refunded", "Partially refunded"
         REFUNDED = "refunded", "Refunded"
 
     order_number = models.CharField(max_length=32, unique=True, editable=False)
@@ -112,6 +113,8 @@ class Order(TimeStampedModel):
 
     # Money
     subtotal = models.DecimalField(max_digits=12, decimal_places=2)
+    coupon_code = models.CharField(max_length=40, blank=True, default="")
+    discount_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
     shipping_fee = models.DecimalField(max_digits=10, decimal_places=2, default=0)
     total = models.DecimalField(max_digits=12, decimal_places=2)
 
@@ -131,7 +134,8 @@ class Order(TimeStampedModel):
         indexes = [models.Index(fields=["user", "-created_at"])]
         constraints = [
             models.CheckConstraint(
-                condition=Q(total=F("subtotal") + F("shipping_fee")), name="order_total_matches_parts"
+                condition=Q(total=F("subtotal") - F("discount_amount") + F("shipping_fee")),
+                name="order_total_matches_parts",
             ),
         ]
 
@@ -313,3 +317,130 @@ class ShipmentEvent(models.Model):
 
     def __str__(self) -> str:
         return f"{self.shipment_id}: {self.status}"
+
+
+# --------------------------------------------------------------------------
+# Promotional Coupons
+# --------------------------------------------------------------------------
+class Coupon(TimeStampedModel):
+    class DiscountType(models.TextChoices):
+        PERCENT = "percent", "Percentage (%)"
+        FIXED = "fixed", "Fixed amount (₹)"
+
+    code = models.CharField(max_length=40, unique=True, db_index=True)
+    description = models.CharField(max_length=255, blank=True, default="")
+    discount_type = models.CharField(max_length=12, choices=DiscountType.choices, default=DiscountType.PERCENT)
+    discount_value = models.DecimalField(max_digits=10, decimal_places=2)
+    min_order_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    max_discount_amount = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
+    usage_limit = models.PositiveIntegerField(null=True, blank=True)
+    used_count = models.PositiveIntegerField(default=0)
+    start_date = models.DateTimeField(null=True, blank=True)
+    end_date = models.DateTimeField(null=True, blank=True)
+    is_active = models.BooleanField(default=True, db_index=True)
+
+    class Meta:
+        ordering = ["-is_active", "-created_at"]
+
+    def save(self, *args, **kwargs):
+        self.code = str(self.code or "").strip().upper()
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.code} ({self.discount_type}: {self.discount_value})"
+
+
+# --------------------------------------------------------------------------
+# Returns, Replacements & Refunds (RMA)
+# --------------------------------------------------------------------------
+class ReturnRequest(TimeStampedModel):
+    class RequestType(models.TextChoices):
+        RETURN_REFUND = "return_refund", "Return & Refund"
+        REPLACEMENT = "replacement", "Replacement"
+        EXCHANGE = "exchange", "Exchange"
+
+    class Reason(models.TextChoices):
+        DAMAGED = "damaged", "Damaged in transit"
+        DEFECTIVE = "defective", "Defective / Not working"
+        WRONG_ITEM = "wrong_item", "Wrong item received"
+        MISSING_PARTS = "missing_parts", "Missing parts / accessories"
+        NOT_AS_DESCRIBED = "not_as_described", "Not as described"
+        OTHER = "other", "Other"
+
+    class Status(models.TextChoices):
+        REQUESTED = "requested", "Requested"
+        APPROVED = "approved", "Approved"
+        REJECTED = "rejected", "Rejected"
+        PICKUP_SCHEDULED = "pickup_scheduled", "Pickup scheduled"
+        RECEIVED = "received", "Received at warehouse"
+        INSPECTED = "inspected", "Inspected"
+        REFUND_INITIATED = "refund_initiated", "Refund initiated"
+        REFUNDED = "refunded", "Refunded"
+        REPLACEMENT_SHIPPED = "replacement_shipped", "Replacement shipped"
+        COMPLETED = "completed", "Completed"
+        CANCELLED = "cancelled", "Cancelled"
+
+    class RefundMethod(models.TextChoices):
+        ORIGINAL_PAYMENT = "original_payment", "Original payment method"
+        BANK_TRANSFER = "bank_transfer", "Bank transfer (NEFT/IMPS)"
+        UPI = "upi", "UPI transfer"
+        STORE_CREDIT = "store_credit", "Store credit"
+
+    rma_number = models.CharField(max_length=32, unique=True, editable=False)
+    order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name="returns")
+    user = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="return_requests"
+    )
+    request_type = models.CharField(max_length=20, choices=RequestType.choices, default=RequestType.RETURN_REFUND)
+    reason = models.CharField(max_length=24, choices=Reason.choices, default=Reason.DAMAGED)
+    description = models.TextField(blank=True, default="")
+    evidence_urls = models.JSONField(default=list, blank=True)
+    payout_details = models.JSONField(default=dict, blank=True, help_text="Buyer bank/UPI details for COD refunds.")
+
+    status = models.CharField(max_length=24, choices=Status.choices, default=Status.REQUESTED, db_index=True)
+    resolution_note = models.TextField(blank=True, default="")
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
+    )
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    # Refund & accounting
+    refund_amount = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+    refund_method = models.CharField(max_length=24, choices=RefundMethod.choices, blank=True, default="")
+    refund_reference = models.CharField(max_length=120, blank=True, default="", help_text="Razorpay refund_id or UTR.")
+    refunded_at = models.DateTimeField(null=True, blank=True)
+    credit_note_number = models.CharField(max_length=40, blank=True, default="")
+
+    # Inventory
+    restocked = models.BooleanField(default=False)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+    def save(self, *args, **kwargs):
+        if not self.rma_number:
+            self.rma_number = f"RMA-{timezone.now().strftime('%y%m%d')}-{secrets.token_hex(2).upper()}"
+        super().save(*args, **kwargs)
+
+    def __str__(self) -> str:
+        return f"{self.rma_number} ({self.order.order_number})"
+
+
+class ReturnItem(models.Model):
+    class Condition(models.TextChoices):
+        UNOPENED = "unopened", "Unopened / Resellable"
+        OPENED = "opened", "Opened"
+        DAMAGED = "damaged", "Damaged"
+        DEFECTIVE = "defective", "Defective"
+
+    return_request = models.ForeignKey(ReturnRequest, on_delete=models.CASCADE, related_name="items")
+    order_item = models.ForeignKey(OrderItem, on_delete=models.CASCADE, related_name="return_items")
+    quantity = models.PositiveIntegerField(default=1)
+    condition = models.CharField(max_length=16, choices=Condition.choices, default=Condition.DAMAGED)
+    refund_line_total = models.DecimalField(max_digits=12, decimal_places=2, default=0)
+
+    class Meta:
+        ordering = ["id"]
+
+    def __str__(self) -> str:
+        return f"{self.return_request.rma_number}: {self.quantity} x {self.order_item.sku}"

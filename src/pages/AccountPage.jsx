@@ -24,6 +24,7 @@ import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { ProductCard } from "@/components/product/ProductCard";
+import { ReturnRequestDialog } from "@/components/orders/ReturnRequestDialog";
 import { EmailOtpSteps } from "@/components/auth/EmailOtpSteps";
 import { PasswordFields, validatePasswords } from "@/components/auth/PasswordFields";
 import { PasswordInput } from "@/components/auth/PasswordInput";
@@ -63,6 +64,8 @@ export default function AccountPage() {
 
   const [activeTab, setActiveTab] = useState("profile");
   const [orders, setOrders] = useState([]);
+  const [returnsList, setReturnsList] = useState([]);
+  const [returnTargetOrder, setReturnTargetOrder] = useState(null);
   const [addresses, setAddresses] = useState([]);
   const [loadingData, setLoadingData] = useState(true);
   const [addrModalOpen, setAddrModalOpen] = useState(false);
@@ -99,6 +102,7 @@ export default function AccountPage() {
     () => [
       { id: "profile", label: "Profile & Security", icon: UserCog },
       { id: "orders", label: "My Orders", icon: Package },
+      { id: "returns", label: "Returns & Refunds", icon: RotateCcw },
       { id: "addresses", label: "Addresses", icon: MapPin },
       { id: "invoices", label: "Invoices", icon: FileText },
       { id: "wishlist", label: "Wishlist", icon: Heart },
@@ -110,12 +114,14 @@ export default function AccountPage() {
   const loadAccountData = useCallback(async () => {
     setLoadingData(true);
     try {
-      const [ordersRes, addrRes] = await Promise.all([
+      const [ordersRes, addrRes, retRes] = await Promise.all([
         api("/orders", { auth: true }),
         api("/account/addresses", { auth: true }),
+        api("/returns", { auth: true }).catch(() => ({ returns: [] })),
       ]);
       setOrders(ordersRes.orders || []);
       setAddresses(addrRes.addresses || []);
+      setReturnsList(retRes.returns || []);
     } catch (err) {
       toast.error(err.message);
     } finally {
@@ -513,6 +519,11 @@ export default function AccountPage() {
                           <Button variant="outline" size="sm" onClick={() => handleInvoice(order.id)}>
                             <FileText className="mr-1 h-3 w-3" /> Invoice
                           </Button>
+                          {normalizedStatus === "delivered" && (
+                            <Button variant="outline" size="sm" onClick={() => setReturnTargetOrder(order)}>
+                              <RotateCcw className="mr-1 h-3 w-3" /> Return / Replace
+                            </Button>
+                          )}
                           <Button variant="outline" size="sm" onClick={() => handleReorder(order)}>
                             <RotateCcw className="mr-1 h-3 w-3" /> Reorder
                           </Button>
@@ -520,6 +531,75 @@ export default function AccountPage() {
                       </div>
                     );
                   })
+                )}
+              </div>
+            )}
+
+            {activeTab === "returns" && (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-lg font-semibold">Returns, Replacements & Refunds</h2>
+                    <p className="text-xs text-muted-foreground">
+                      Read our <Link to="/returns-policy" className="font-medium text-primary hover:underline">Return & Refund Policy</Link>.
+                    </p>
+                  </div>
+                </div>
+                {returnsList.length === 0 ? (
+                  <div className="rounded-lg border bg-card p-8 text-center">
+                    <p className="text-sm text-muted-foreground">You haven't raised any return or replacement requests yet.</p>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    {returnsList.map((r) => (
+                      <div key={r.id} className="space-y-2 rounded-lg border bg-card p-4">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <div>
+                            <p className="font-mono text-sm font-bold">{r.rmaNumber}</p>
+                            <p className="text-xs text-muted-foreground">
+                              Order <span className="font-mono">{r.orderNumber}</span> · {r.requestType.replace(/_/g, " ")} · {r.reason.replace(/_/g, " ")}
+                            </p>
+                          </div>
+                          <Badge variant={r.status === "refunded" || r.status === "completed" || r.status === "approved" ? "default" : r.status === "rejected" || r.status === "cancelled" ? "destructive" : "secondary"}>
+                            {r.status.replace(/_/g, " ")}
+                          </Badge>
+                        </div>
+                        <div className="text-xs text-muted-foreground">
+                          {(r.items || []).map((it) => `${it.name} × ${it.quantity}`).join(", ")}
+                        </div>
+                        {(r.refundAmount > 0 || r.creditNoteNumber || r.refundReference) && (
+                          <div className="flex flex-wrap gap-3 rounded-md bg-muted/40 p-2 text-xs">
+                            {r.refundAmount > 0 && <span>Refund: <strong>₹{Number(r.refundAmount).toLocaleString("en-IN")}</strong></span>}
+                            {r.creditNoteNumber && <span>Credit Note: <strong className="font-mono">{r.creditNoteNumber}</strong></span>}
+                            {r.refundReference && <span>Ref/UTR: <strong className="font-mono">{r.refundReference}</strong></span>}
+                          </div>
+                        )}
+                        {r.resolutionNote && (
+                          <p className="text-xs text-muted-foreground"><strong>Note:</strong> {r.resolutionNote}</p>
+                        )}
+                        {r.status === "requested" && (
+                          <div className="flex justify-end">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="text-destructive"
+                              onClick={async () => {
+                                try {
+                                  await api(`/returns/${encodeURIComponent(r.rmaNumber)}/cancel`, { method: "POST", auth: true });
+                                  toast.success("Return request cancelled.");
+                                  loadAccountData();
+                                } catch (err) {
+                                  toast.error(err.message);
+                                }
+                              }}
+                            >
+                              Cancel Request
+                            </Button>
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
@@ -712,6 +792,19 @@ export default function AccountPage() {
           </form>
         </DialogContent>
       </Dialog>
+
+      <ReturnRequestDialog
+        open={Boolean(returnTargetOrder)}
+        onOpenChange={(v) => {
+          if (!v) setReturnTargetOrder(null);
+        }}
+        order={returnTargetOrder}
+        onSubmitted={() => {
+          setReturnTargetOrder(null);
+          setActiveTab("returns");
+          loadAccountData();
+        }}
+      />
 
       <Footer />
     </div>

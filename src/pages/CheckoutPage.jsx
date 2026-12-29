@@ -18,6 +18,7 @@ import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { FieldError } from "@/components/auth/AuthShell";
 import { useCart } from "@/contexts/CartContext";
+import { CouponBox } from "@/components/cart/CouponBox";
 import { loadProducts } from "@/data/products";
 import { useAuth } from "@/contexts/AuthContext";
 import { api } from "@/lib/api";
@@ -70,7 +71,7 @@ function loadCheckoutDraft() {
 }
 
 export default function CheckoutPage() {
-  const { items, subtotal, clearCart } = useCart();
+  const { items, subtotal, discountAmount, appliedCoupon, setAppliedCoupon, removeCoupon, clearCart } = useCart();
   const { user, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const completedRef = useRef(false);
@@ -117,7 +118,7 @@ export default function CheckoutPage() {
   const [pendingRazorpay, setPendingRazorpay] = useState(null);
 
   const shippingFee = subtotal > 5000 ? 0 : 250;
-  const total = subtotal + shippingFee;
+  const total = Math.max(0, subtotal - discountAmount + shippingFee);
 
   useEffect(() => {
     if (items.length === 0 && !completedRef.current) {
@@ -304,7 +305,9 @@ export default function CheckoutPage() {
           method: "POST",
           auth: true,
           body: {
-            items: items.map(({ product, quantity }) => ({ productId: product.sku || product.id, quantity })),            shipping,
+            items: items.map(({ product, quantity }) => ({ productId: product.sku || product.id, quantity })),
+            couponCode: appliedCoupon?.code || "",
+            shipping,
             billing: { ...(sameAsShipping ? shipping : billing), sameAsShipping, gstin: gstin.trim() },
             paymentMethod,
             paymentDetails,
@@ -739,8 +742,22 @@ export default function CheckoutPage() {
                     </div>
                   ))}
                 </div>
+                <div className="mt-4 border-t pt-4">
+                  <CouponBox
+                    subtotal={subtotal}
+                    appliedCoupon={appliedCoupon}
+                    onApply={setAppliedCoupon}
+                    onRemove={removeCoupon}
+                  />
+                </div>
                 <div className="mt-4 space-y-2 border-t pt-4 text-sm">
                   <div className="flex justify-between"><span>Subtotal</span><span>₹{subtotal.toLocaleString("en-IN")}</span></div>
+                  {discountAmount > 0 && (
+                    <div className="flex justify-between font-medium text-emerald-700">
+                      <span>Discount ({appliedCoupon?.code})</span>
+                      <span>−₹{discountAmount.toLocaleString("en-IN")}</span>
+                    </div>
+                  )}
                   <div className="flex justify-between"><span>Shipping</span><span>{shippingFee === 0 ? "FREE" : `₹${shippingFee}`}</span></div>
                   <div className="flex justify-between border-t pt-2 font-bold text-base"><span>Total</span><span>₹{total.toLocaleString("en-IN")}</span></div>
                 </div>

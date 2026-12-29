@@ -25,6 +25,8 @@ const MasterDataPage = lazy(() => import("@/features/catalog/pages/MasterDataPag
 const AttributesPage = lazy(() => import("@/features/catalog/pages/AttributesPage"));
 const UnifiedSkusPage = lazy(() => import("@/features/workspaces/pages/UnifiedSkusPage"));
 const UnifiedOrdersPage = lazy(() => import("@/features/workspaces/pages/UnifiedOrdersPage"));
+const ReturnsPage = lazy(() => import("@/features/workspaces/pages/ReturnsPage"));
+const CouponsPage = lazy(() => import("@/features/workspaces/pages/CouponsPage"));
 const FinancePage = lazy(() => import("@/features/finance/pages/FinancePage"));
 const QuotesPage = lazy(() => import("@/features/quotes/pages/QuotesPage"));
 
@@ -182,6 +184,8 @@ export default function Router() {
               }
             />
             <Route path="/vidhyum-orders" element={<Navigate to="/orders" replace />} />
+            <Route path="/returns" element={<LazyPage><ReturnsPage /></LazyPage>} />
+            <Route path="/coupons" element={<LazyPage><CouponsPage /></LazyPage>} />
           </Route>
           <Route element={<PermissionGuard requiredPermission="finance.view" />}>
             <Route

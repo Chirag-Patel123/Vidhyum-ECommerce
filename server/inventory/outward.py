@@ -65,33 +65,61 @@ def _notify_low_stock(sl: StockLevel) -> None:
 def reserve_order_stock(order, resolved_items, warehouse, user=None) -> str | None:
     """Reserve stock for all items in a customer order inside an active atomic block.
 
+    Allocates across all active warehouses (preferring `warehouse` first, then other
+    warehouses with the most available stock) so checkout matches the storefront's
+    combined available quantity.
+
     Returns an error message string (caller should roll back & return 400) if any item
-    exceeds available stock (no partial fulfilment). Returns None on success.
+    exceeds total available stock across warehouses (no partial fulfilment). Returns None on success.
     """
-    if not warehouse:
-        return None
     for prod, qty, _unit_price, _line_total, _img_url in resolved_items:
         if prod.supply_method == "made_to_order":
             continue
-        sl = _locked_level(prod, warehouse)
-        available = sl.quantity - sl.reserved_quantity
-        if qty > available:
+        if qty <= 0:
+            continue
+
+        levels = list(
+            StockLevel.objects.select_for_update()
+            .select_related("warehouse")
+            .filter(product=prod, warehouse__is_active=True)
+        )
+        # Prefer the primary warehouse first, then sort remaining by highest available stock.
+        preferred_id = warehouse.id if warehouse else None
+        levels.sort(
+            key=lambda sl: (
+                0 if sl.warehouse_id == preferred_id else 1,
+                -(sl.quantity - sl.reserved_quantity),
+                sl.warehouse.code,
+            )
+        )
+
+        total_available = sum(max(0, sl.quantity - sl.reserved_quantity) for sl in levels)
+        if qty > total_available:
             return (
-                f"Only {max(0, available)} unit(s) of {prod.name} ({prod.sku}) available in stock. "
+                f"Only {max(0, total_available)} unit(s) of {prod.name} ({prod.sku}) available in stock. "
                 "Partial fulfilment is not allowed."
             )
-        if qty > 0:
-            sl.reserved_quantity += qty
+
+        remaining = qty
+        for sl in levels:
+            if remaining <= 0:
+                break
+            avail = sl.quantity - sl.reserved_quantity
+            if avail <= 0:
+                continue
+            take = min(remaining, avail)
+            sl.reserved_quantity += take
             sl.save(update_fields=["reserved_quantity", "updated_at"])
             StockReservation.objects.create(
                 order=order,
                 product=prod,
-                warehouse=warehouse,
-                quantity=qty,
+                warehouse=sl.warehouse,
+                quantity=take,
                 status=StockReservation.Status.ACTIVE,
                 note=f"Reserved for {order.order_number}",
             )
             _notify_low_stock(sl)
+            remaining -= take
     return None
 
 

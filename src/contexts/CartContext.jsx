@@ -6,6 +6,7 @@ const CartContext = createContext(undefined);
 
 const CART_KEY = "vidhyum-cart";
 const WISHLIST_KEY = "vidhyum-wishlist";
+const COUPON_KEY = "vidhyum-coupon";
 
 function readStorage(key, fallback) {
   try {
@@ -21,9 +22,11 @@ export function CartProvider({ children }) {
   const scope = user?.id || user?.email || "guest";
   const cartKey = `${CART_KEY}-${scope}`;
   const wishlistKey = `${WISHLIST_KEY}-${scope}`;
+  const couponKey = `${COUPON_KEY}-${scope}`;
 
   const [items, setItems] = useState(() => readStorage(cartKey, []));
   const [wishlist, setWishlist] = useState(() => readStorage(wishlistKey, []));
+  const [appliedCoupon, setAppliedCoupon] = useState(() => readStorage(couponKey, null));
   const [recentlyViewed, setRecentlyViewed] = useState([]);
   const [compareList, setCompareList] = useState([]);
 
@@ -31,7 +34,17 @@ export function CartProvider({ children }) {
   useEffect(() => {
     setItems(readStorage(cartKey, []));
     setWishlist(readStorage(wishlistKey, []));
-  }, [cartKey, wishlistKey]);
+    setAppliedCoupon(readStorage(couponKey, null));
+  }, [cartKey, wishlistKey, couponKey]);
+
+  useEffect(() => {
+    try {
+      if (appliedCoupon) localStorage.setItem(couponKey, JSON.stringify(appliedCoupon));
+      else localStorage.removeItem(couponKey);
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [couponKey, appliedCoupon]);
 
   useEffect(() => {
     try {
@@ -138,10 +151,26 @@ export function CartProvider({ children }) {
     );
   }, []);
 
-  const clearCart = useCallback(() => setItems([]), []);
+  const clearCart = useCallback(() => {
+    setItems([]);
+    setAppliedCoupon(null);
+  }, []);
+
+  const removeCoupon = useCallback(() => setAppliedCoupon(null), []);
 
   const totalItems = items.length;
   const subtotal = items.reduce((sum, i) => sum + i.product.price * i.quantity, 0);
+  const discountAmount = appliedCoupon
+    ? Math.min(
+        subtotal,
+        appliedCoupon.discountType === "percent"
+          ? (() => {
+              const raw = Math.round(((subtotal * appliedCoupon.discountValue) / 100) * 100) / 100;
+              return appliedCoupon.maxDiscountAmount != null ? Math.min(raw, appliedCoupon.maxDiscountAmount) : raw;
+            })()
+          : Number(appliedCoupon.discountValue || 0)
+      )
+    : 0;
 
   const toggleWishlist = useCallback((productId) => {
     if (!requireAuth("save items to your wishlist")) return;
@@ -179,6 +208,10 @@ export function CartProvider({ children }) {
         clearCart,
         totalItems,
         subtotal,
+        appliedCoupon,
+        setAppliedCoupon,
+        removeCoupon,
+        discountAmount,
         wishlist,
         toggleWishlist,
         recentlyViewed,

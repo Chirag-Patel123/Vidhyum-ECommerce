@@ -16,6 +16,7 @@ import OrderConfirmation from "./pages/OrderConfirmation";
 import RiderDeliveryPage from "./pages/RiderDeliveryPage";
 import AccountPage from "./pages/AccountPage";
 import RFQPage from "./pages/RFQPage";
+import ReturnPolicyPage from "./pages/ReturnPolicyPage";
 import WishlistPage from "./pages/WishlistPage";
 import LoginPage from "./pages/LoginPage";
 import SignupPage from "./pages/SignupPage";
@@ -53,6 +54,7 @@ const App = () => {
               <Route path="/admin/staff" element={<Navigate to="/account" replace />} />
               <Route path="/dashboard" element={<Navigate to="/account" replace />} />
               <Route path="/rfq" element={<RFQPage />} />
+              <Route path="/returns-policy" element={<ReturnPolicyPage />} />
               <Route path="/wishlist" element={<WishlistPage />} />
               <Route path="*" element={<NotFound />} />
             </Routes>

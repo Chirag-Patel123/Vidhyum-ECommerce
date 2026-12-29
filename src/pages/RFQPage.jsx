@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Header } from "../components/layout/Header";
 import { Footer } from "../components/layout/Footer";
 import { Button } from "../components/ui/button";
@@ -7,8 +7,18 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { toast } from "@/hooks/use-toast";
-import { FileText, Upload } from "lucide-react";
+import { FileText, Loader2, Paperclip, Upload, X } from "lucide-react";
 import { api, tokenStore } from "@/lib/api";
+
+const ALLOWED_EXT = [".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".png", ".jpg", ".jpeg", ".webp"];
+const MAX_FILE_BYTES = 10 * 1024 * 1024;
+
+function formatBytes(bytes) {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
+}
 
 const initialForm = {
   name: "",
@@ -41,6 +51,10 @@ export default function RFQPage() {
   const [submitted, setSubmitted] = useState(false);
   const [history, setHistory] = useState([]);
   const [loadingHistory, setLoadingHistory] = useState(false);
+  const [attachment, setAttachment] = useState(null); // { url, fileName, size }
+  const [uploadingFile, setUploadingFile] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const fileInputRef = useRef(null);
 
   const loadHistory = useCallback(async () => {
     if (!tokenStore.get()) return;
@@ -61,6 +75,45 @@ export default function RFQPage() {
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
 
+  const uploadSelectedFile = async (file) => {
+    if (!file) return;
+    const dotIdx = file.name.lastIndexOf(".");
+    const ext = dotIdx >= 0 ? file.name.slice(dotIdx).toLowerCase() : "";
+    if (!ALLOWED_EXT.includes(ext)) {
+      toast({
+        title: "Unsupported file type",
+        description: "Please upload PDF, DOC, DOCX, XLS, XLSX, CSV, PNG, JPG, or WEBP.",
+        variant: "destructive",
+      });
+      return;
+    }
+    if (file.size > MAX_FILE_BYTES) {
+      toast({
+        title: "File too large",
+        description: "Maximum allowed file size is 10 MB.",
+        variant: "destructive",
+      });
+      return;
+    }
+    setUploadingFile(true);
+    try {
+      const fd = new FormData();
+      fd.append("file", file);
+      const res = await api("/quotes/upload", { method: "POST", body: fd, auth: true });
+      setAttachment({ url: res.url, fileName: res.fileName || file.name, size: res.size || file.size });
+      toast({ title: "File uploaded", description: `${file.name} attached to your quote request.` });
+    } catch (err) {
+      toast({
+        title: "Upload failed",
+        description: err.message || "Could not upload file. Please try again.",
+        variant: "destructive",
+      });
+    } finally {
+      setUploadingFile(false);
+      if (fileInputRef.current) fileInputRef.current.value = "";
+    }
+  };
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -76,11 +129,13 @@ export default function RFQPage() {
           quantity: Number(form.quantity),
           requiredBy: form.requiredBy || null,
           specifications: form.specifications,
+          attachmentUrl: attachment?.url || "",
         },
         auth: true,
       });
       setSubmitted(true);
       setForm(initialForm);
+      setAttachment(null);
       loadHistory();
       toast({ title: "Quote Request Submitted", description: "Our team will get back to you within 24 hours." });
     } catch (err) {
@@ -131,17 +186,91 @@ export default function RFQPage() {
             </div>
             <div><Label>Specifications / Additional Details</Label><Textarea value={form.specifications} onChange={set("specifications")} placeholder="Any specific requirements, voltage, current rating, etc." rows={4} /></div>
             <div>
-              <Label>Upload Datasheet or Specification File</Label>
-              <div className="mt-2 flex items-center justify-center rounded-lg border-2 border-dashed p-8">
-                <div className="text-center">
-                  <Upload className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
-                  <p className="text-sm text-muted-foreground">Drag & drop or click to upload</p>
-                  <p className="text-xs text-muted-foreground">PDF, DOC, XLS up to 10MB</p>
+              <Label htmlFor="rfq-file-upload">Upload Datasheet or Specification File</Label>
+              <input
+                ref={fileInputRef}
+                id="rfq-file-upload"
+                type="file"
+                accept={ALLOWED_EXT.join(",")}
+                className="sr-only"
+                onChange={(e) => uploadSelectedFile(e.target.files?.[0])}
+              />
+              {attachment ? (
+                <div className="mt-2 flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-muted/40 p-3.5 sm:p-4">
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Paperclip className="h-4 w-4 shrink-0 text-primary" />
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-medium">{attachment.fileName}</p>
+                      <p className="text-xs text-muted-foreground">{formatBytes(attachment.size)} · Ready to submit</p>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <a
+                      href={attachment.url}
+                      target="_blank"
+                      rel="noreferrer"
+                      className="text-xs font-medium text-primary hover:underline"
+                    >
+                      Preview
+                    </a>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-destructive"
+                      onClick={() => setAttachment(null)}
+                      aria-label="Remove uploaded file"
+                    >
+                      <X className="h-4 w-4" />
+                    </Button>
+                  </div>
                 </div>
-              </div>
+              ) : (
+                <div
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => !uploadingFile && fileInputRef.current?.click()}
+                  onKeyDown={(e) => {
+                    if ((e.key === "Enter" || e.key === " ") && !uploadingFile) {
+                      e.preventDefault();
+                      fileInputRef.current?.click();
+                    }
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    setDragActive(true);
+                  }}
+                  onDragLeave={() => setDragActive(false)}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    setDragActive(false);
+                    uploadSelectedFile(e.dataTransfer?.files?.[0]);
+                  }}
+                  className={`mt-2 flex cursor-pointer items-center justify-center rounded-lg border-2 border-dashed p-6 transition-colors sm:p-8 ${
+                    dragActive
+                      ? "border-primary bg-primary/5"
+                      : "border-border hover:border-primary/60 hover:bg-muted/30"
+                  } ${uploadingFile ? "pointer-events-none opacity-70" : ""}`}
+                >
+                  <div className="text-center">
+                    {uploadingFile ? (
+                      <>
+                        <Loader2 className="mx-auto mb-2 h-8 w-8 animate-spin text-primary" />
+                        <p className="text-sm font-medium">Uploading file…</p>
+                      </>
+                    ) : (
+                      <>
+                        <Upload className="mx-auto mb-2 h-8 w-8 text-muted-foreground" />
+                        <p className="text-sm font-medium text-foreground">Drag & drop or click to upload</p>
+                        <p className="mt-0.5 text-xs text-muted-foreground">PDF, DOC, DOCX, XLS, XLSX, CSV, or images up to 10MB</p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
-            <Button type="submit" size="lg" className="w-full" disabled={submitting}>
-              {submitting ? "Submitting..." : "Submit Quote Request"}
+            <Button type="submit" size="lg" className="w-full" disabled={submitting || uploadingFile}>
+              {submitting ? "Submitting..." : uploadingFile ? "Uploading file..." : "Submit Quote Request"}
             </Button>
           </form>
 
@@ -165,6 +294,16 @@ export default function RFQPage() {
                           {q.required_by ? ` · Required by ${q.required_by}` : ""}
                           {q.created_at ? ` · Submitted ${new Date(q.created_at).toLocaleDateString("en-IN")}` : ""}
                         </p>
+                        {q.attachment_url && (
+                          <a
+                            href={q.attachment_url}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="mt-1 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                          >
+                            <Paperclip className="h-3 w-3" /> View Attachment
+                          </a>
+                        )}
                       </div>
                       <Badge variant={STATUS_VARIANT[q.status] || "secondary"}>
                         {STATUS_LABEL[q.status] || q.status}

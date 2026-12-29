@@ -107,7 +107,11 @@ def _serialize_product(p: Product) -> dict:
     images_qs = list(p.images.all().order_by("-is_primary", "sort_order", "id"))
     image_urls = [img.url for img in images_qs]
     primary_url = image_urls[0] if image_urls else "/products/prod-11.jpg"
-    stock_qty = sum(sl.quantity - sl.reserved_quantity for sl in p.stock_levels.all())
+    stock_qty = sum(
+        sl.quantity - sl.reserved_quantity
+        for sl in p.stock_levels.all()
+        if sl.warehouse and sl.warehouse.is_active
+    )
     stock_qty = max(0, stock_qty)
     return {
         "id": str(p.id),
@@ -162,6 +166,8 @@ def _serialize_order(o: Order) -> dict:
         "paymentMethod": o.payment_method,
         "paymentStatus": o.payment_status,
         "subtotal": float(o.subtotal),
+        "couponCode": o.coupon_code or "",
+        "discountAmount": float(o.discount_amount or 0),
         "shippingFee": float(o.shipping_fee),
         "total": float(o.total),
         "gstin": o.gstin,
@@ -644,7 +650,19 @@ class ShopOrdersView(APIView):
                 resolved_items.append((prod, qty, unit_price, line_total, first_img.url if first_img else ""))
 
             shipping_fee = Decimal("0.00") if subtotal > Decimal("5000.00") else Decimal("250.00")
-            total = subtotal + shipping_fee
+
+            coupon_code_raw = str(request.data.get("couponCode") or "").strip().upper()
+            applied_coupon = None
+            discount_amount = Decimal("0.00")
+            if coupon_code_raw:
+                from orders.returns_views import evaluate_coupon
+
+                applied_coupon, discount_amount, coupon_msg = evaluate_coupon(coupon_code_raw, subtotal)
+                if not applied_coupon:
+                    transaction.set_rollback(True)
+                    return Response({"message": coupon_msg}, status=status.HTTP_400_BAD_REQUEST)
+
+            total = subtotal - discount_amount + shipping_fee
             order_number = f"VDH-{timezone.now().strftime('%y%m%d')}-{uuid.uuid4().hex[:5].upper()}"
 
             customer_name = f"{ship_snap['first_name']} {ship_snap['last_name']}".strip() or request.user.full_name or request.user.email
@@ -659,12 +677,19 @@ class ShopOrdersView(APIView):
                 billing_same_as_shipping=same_as_shipping,
                 gstin=gstin,
                 subtotal=subtotal,
+                coupon_code=applied_coupon.code if applied_coupon else "",
+                discount_amount=discount_amount,
                 shipping_fee=shipping_fee,
                 total=total,
                 payment_method=payment_method,
                 payment_status=payment_status,
                 status=order_status,
             )
+
+            if applied_coupon:
+                from django.db.models import F
+
+                applied_coupon.__class__.objects.filter(pk=applied_coupon.pk).update(used_count=F("used_count") + 1)
 
             for prod, qty, unit_price, line_total, img_url in resolved_items:
                 OrderItem.objects.create(
@@ -1150,6 +1175,7 @@ class ShopQuotesView(APIView):
 
         required_by = str(data.get("requiredBy") or data.get("required_by") or "").strip() or None
         specifications = str(data.get("specifications") or "").strip()
+        attachment_url = str(data.get("attachmentUrl") or data.get("attachment_url") or "").strip()[:500]
         product = Product.objects.filter(sku__iexact=part_number).first()
 
         quote = QuoteRequest.objects.create(
@@ -1163,10 +1189,55 @@ class ShopQuotesView(APIView):
             quantity=quantity,
             required_by=required_by,
             specifications=specifications,
+            attachment_url=attachment_url,
         )
 
         return Response(
             {"quote": _serialize_quote(quote), "message": "Quote request submitted."},
+            status=status.HTTP_201_CREATED,
+        )
+
+
+class ShopQuoteUploadView(APIView):
+    """Upload datasheet/spec file (PDF, DOC, XLS, CSV, image) for an RFQ submission."""
+
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        from pathlib import Path
+        from django.conf import settings
+
+        upload = request.FILES.get("file")
+        if not upload:
+            return Response({"message": "No file provided."}, status=status.HTTP_400_BAD_REQUEST)
+
+        allowed_ext = {".pdf", ".doc", ".docx", ".xls", ".xlsx", ".csv", ".png", ".jpg", ".jpeg", ".webp"}
+        ext = Path(upload.name).suffix.lower()
+        if ext not in allowed_ext:
+            return Response(
+                {"message": "Unsupported file type. Allowed: PDF, DOC, DOCX, XLS, XLSX, CSV, PNG, JPG, WEBP."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if upload.size > 10 * 1024 * 1024:
+            return Response(
+                {"message": "File too large. Maximum allowed size is 10 MB."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        safe_name = f"rfq-{uuid.uuid4().hex[:10]}{ext}"
+        data = upload.read()
+        repo_root = Path(settings.BASE_DIR).parent
+        for rel in ("public/uploads/quotes", "admin-dashboard/public/uploads/quotes"):
+            dest_dir = repo_root / rel
+            dest_dir.mkdir(parents=True, exist_ok=True)
+            (dest_dir / safe_name).write_bytes(data)
+
+        return Response(
+            {
+                "url": f"/uploads/quotes/{safe_name}",
+                "fileName": upload.name,
+                "size": upload.size,
+            },
             status=status.HTTP_201_CREATED,
         )
 

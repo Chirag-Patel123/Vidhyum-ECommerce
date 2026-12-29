@@ -8,14 +8,15 @@ export const tokenStore = {
 };
 
 export async function api(path, { method = "GET", body, auth = false } = {}) {
-  const headers = { "Content-Type": "application/json" };
+  const isFormData = typeof FormData !== "undefined" && body instanceof FormData;
+  const headers = isFormData ? {} : { "Content-Type": "application/json" };
   if (auth && tokenStore.get()) headers.Authorization = `Bearer ${tokenStore.get()}`;
   let res;
   try {
     res = await fetch(`${BASE}${path}`, {
       method,
       headers,
-      body: body ? JSON.stringify(body) : undefined,
+      body: isFormData ? body : body ? JSON.stringify(body) : undefined,
     });
   } catch {
     throw new Error("Cannot reach the server. Is the Django backend running on port 8001?");

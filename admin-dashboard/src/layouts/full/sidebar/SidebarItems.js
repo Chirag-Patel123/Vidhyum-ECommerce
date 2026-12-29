@@ -34,6 +34,8 @@ const Menuitems = [
   { navlabel: true, subheader: "SALES" },
   { id: "quotes", title: "Quotations (RFQ)", icon: IconFileDescription, href: "/quotes", permission: "orders.manage" },
   { id: "orders", title: "Orders & Fulfilment", icon: IconShoppingCart, href: "/orders", permission: "orders.view" },
+  { id: "returns", title: "Returns & Refunds", icon: IconHistory, href: "/returns", permission: "orders.view" },
+  { id: "coupons", title: "Coupons", icon: IconCurrencyRupee, href: "/coupons", permission: "orders.manage" },
   { id: "finance", title: "Payments", icon: IconCurrencyRupee, href: "/finance", permission: "finance.view" },
 
   { navlabel: true, subheader: "CMS" },

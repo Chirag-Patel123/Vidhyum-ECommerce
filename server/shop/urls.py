@@ -3,6 +3,13 @@ from __future__ import annotations
 from django.urls import path
 
 from .cms_views import PublicCmsBannersView, PublicCmsSiteSettingsView
+from .returns_coupons_views import (
+    ShopActiveCouponsView,
+    ShopReturnCancelView,
+    ShopReturnEvidenceUploadView,
+    ShopReturnsView,
+    ShopValidateCouponView,
+)
 from .views import (
     AdminQuoteDetailView,
     AdminQuotesView,
@@ -27,6 +34,7 @@ from .views import (
     ShopProductTiersView,
     ShopProductsView,
     ShopProfileView,
+    ShopQuoteUploadView,
     ShopQuotesView,
     ShopRegisterView,
     ShopSendOtpView,
@@ -57,7 +65,13 @@ urlpatterns = [
     path("orders/<str:order_id>/invoice", ShopOrderInvoiceView.as_view(), name="shop-order-invoice"),
     path("orders/<str:order_id>/tracking", ShopOrderTrackingView.as_view(), name="shop-order-tracking"),
     path("orders/<str:order_id>/feedback", ShopOrderFeedbackView.as_view(), name="shop-order-feedback"),
+    path("coupons/active", ShopActiveCouponsView.as_view(), name="shop-coupons-active"),
+    path("coupons/validate", ShopValidateCouponView.as_view(), name="shop-coupons-validate"),
+    path("returns", ShopReturnsView.as_view(), name="shop-returns"),
+    path("returns/upload", ShopReturnEvidenceUploadView.as_view(), name="shop-returns-upload"),
+    path("returns/<str:rma_number>/cancel", ShopReturnCancelView.as_view(), name="shop-returns-cancel"),
     path("quotes", ShopQuotesView.as_view(), name="shop-quotes"),
+    path("quotes/upload", ShopQuoteUploadView.as_view(), name="shop-quote-upload"),
     path("admin/quotes", AdminQuotesView.as_view(), name="admin-quotes"),
     path("admin/quotes/<int:pk>", AdminQuoteDetailView.as_view(), name="admin-quote-detail"),
     path("rider/<str:token>", RiderDetailView.as_view(), name="rider-detail"),
