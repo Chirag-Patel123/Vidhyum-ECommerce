@@ -10,6 +10,7 @@ import {
   CmsHeroCarousel,
   CmsMidStrip,
   CmsPopup,
+  CmsPromoSubBanners,
   useCmsBanners,
 } from "@/components/cms/CmsBlocks";
 import { ArrowRight, Zap, Shield, Headphones, ShieldCheck, Truck, Headset, PackageCheck } from "lucide-react";
@@ -26,6 +27,7 @@ const Index = () => {
       <CmsAnnouncementBar items={cms.announcements} />
       <Header />
       <CmsHeroCarousel items={cms.heroes} />
+      <CmsPromoSubBanners items={cms.subBanners} />
       <CmsPopup items={cms.popups} />
 
       {/* Hero */}

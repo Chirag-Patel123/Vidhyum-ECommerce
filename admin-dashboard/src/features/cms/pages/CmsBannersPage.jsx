@@ -7,6 +7,7 @@ import {
   Chip,
   CircularProgress,
   Drawer,
+  Grid2 as Grid,
   IconButton,
   MenuItem,
   Snackbar,
@@ -23,10 +24,14 @@ import {
   Typography,
 } from "@mui/material";
 import {
+  IconCopy,
   IconEdit,
   IconPhoto,
   IconPlus,
   IconRefresh,
+  IconSearch,
+  IconSparkles,
+  IconTag,
   IconTrash,
   IconUpload,
 } from "@tabler/icons-react";
@@ -39,13 +44,117 @@ import { cmsApi } from "../api/cms.api";
 const PLACEMENTS = [
   { value: "announcement_bar", label: "Announcement Bar", color: "primary" },
   { value: "hero", label: "Hero Banner", color: "secondary" },
-  { value: "mid_strip", label: "Mid-Page Promo Strip", color: "info" },
+  { value: "sub_banner", label: "Promo Sub-Banner", color: "info" },
+  { value: "mid_strip", label: "Mid-Page Promo Strip", color: "success" },
   { value: "popup", label: "Festival Popup", color: "warning" },
+];
+
+const STATUS_META = {
+  live: { label: "Live", color: "success" },
+  scheduled: { label: "Scheduled", color: "info" },
+  expired: { label: "Expired", color: "warning" },
+  inactive: { label: "Inactive", color: "default" },
+};
+
+const FESTIVE_TEMPLATES = [
+  {
+    key: "christmas",
+    label: "Christmas Offer",
+    data: {
+      title: "Christmas Industrial Mega Sale",
+      subtitle: "Celebrate December with flat 15% off on MCBs, Contactors & Switchgear",
+      badge_text: "CHRISTMAS OFFER",
+      coupon_code: "XMAS15",
+      placement: "hero",
+      image_url: "/products/christmas-hero-banner.jpg",
+      cta_text: "Shop Christmas Deals",
+      cta_link: "/products",
+      bg_color: "#991B1B",
+      text_color: "#FFFFFF",
+    },
+  },
+  {
+    key: "diwali",
+    label: "Diwali Sale",
+    data: {
+      title: "Diwali Mega Industrial Sale",
+      subtitle: "Up to 25% off on MCBs, RCCBs, and Contactors with GST billing",
+      badge_text: "DIWALI OFFER",
+      coupon_code: "DIWALI25",
+      placement: "hero",
+      cta_text: "Shop Diwali Deals",
+      cta_link: "/products",
+      bg_color: "#B45309",
+      text_color: "#FFFFFF",
+    },
+  },
+  {
+    key: "newyear",
+    label: "New Year Bulk",
+    data: {
+      title: "New Year Bulk Procurement Offer",
+      subtitle: "Extra 10% GST-ready savings on panel builder & contractor orders",
+      badge_text: "NEW YEAR 2027",
+      coupon_code: "NYBULK10",
+      placement: "hero",
+      cta_text: "Request Bulk Quote",
+      cta_link: "/rfq",
+      bg_color: "#1E3A8A",
+      text_color: "#FFFFFF",
+    },
+  },
+  {
+    key: "monsoon",
+    label: "Monsoon Safety",
+    data: {
+      title: "Monsoon Electrical Safety Drive",
+      subtitle: "Upgrade panels with genuine RCCBs & IP65 enclosures",
+      badge_text: "SAFETY PICK",
+      coupon_code: "SAFE15",
+      placement: "sub_banner",
+      cta_text: "Explore RCCBs",
+      cta_link: "/category/rccb",
+      bg_color: "#0F766E",
+      text_color: "#FFFFFF",
+    },
+  },
+  {
+    key: "clearance",
+    label: "Year-End Clearance",
+    data: {
+      title: "Year-End Stock Clearance",
+      subtitle: "Special pricing on ready-stock industrial switchgear — limited units",
+      badge_text: "CLEARANCE",
+      coupon_code: "CLEAR20",
+      placement: "sub_banner",
+      cta_text: "View Ready Stock",
+      cta_link: "/products",
+      bg_color: "#7C3AED",
+      text_color: "#FFFFFF",
+    },
+  },
+  {
+    key: "republic",
+    label: "Republic Day Strip",
+    data: {
+      title: "Republic Day Special: Free Shipping above ₹5,000",
+      subtitle: "Use code at checkout on all genuine electrical components",
+      badge_text: "LIMITED TIME",
+      coupon_code: "REPUBLIC26",
+      placement: "announcement_bar",
+      cta_text: "Shop Now",
+      cta_link: "/products",
+      bg_color: "#1D4ED8",
+      text_color: "#FFFFFF",
+    },
+  },
 ];
 
 const EMPTY_FORM = {
   title: "",
   subtitle: "",
+  badge_text: "",
+  coupon_code: "",
   placement: "hero",
   image_url: "",
   mobile_image_url: "",
@@ -64,9 +173,21 @@ function toInputDateTime(iso) {
   return String(iso).slice(0, 16);
 }
 
+function getEffectiveStatus(item) {
+  if (item.effective_status) return item.effective_status;
+  if (!item.is_active) return "inactive";
+  const now = Date.now();
+  if (item.start_date && new Date(item.start_date).getTime() > now) return "scheduled";
+  if (item.end_date && new Date(item.end_date).getTime() < now) return "expired";
+  return "live";
+}
+
 export default function CmsBannersPage() {
   const [banners, setBanners] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [placementFilter, setPlacementFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState("");
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -84,8 +205,12 @@ export default function CmsBannersPage() {
     setLoading(true);
     setError("");
     try {
-      const list = await cmsApi.listBanners();
+      const [list, cats] = await Promise.all([
+        cmsApi.listBanners(),
+        catalogApi.getCategories().catch(() => []),
+      ]);
       setBanners(list);
+      setCategories(Array.isArray(cats) ? cats : []);
     } catch (err) {
       setError(getApiErrorMessage(err, "Could not load CMS banners."));
     } finally {
@@ -97,10 +222,29 @@ export default function CmsBannersPage() {
     loadBanners();
   }, [loadBanners]);
 
+  const counts = useMemo(() => {
+    const res = { total: banners.length, live: 0, scheduled: 0, expired: 0, inactive: 0 };
+    for (const b of banners) {
+      const st = getEffectiveStatus(b);
+      if (res[st] !== undefined) res[st] += 1;
+    }
+    return res;
+  }, [banners]);
+
   const filtered = useMemo(() => {
-    if (!placementFilter) return banners;
-    return banners.filter((b) => b.placement === placementFilter);
-  }, [banners, placementFilter]);
+    const q = search.trim().toLowerCase();
+    return banners.filter((b) => {
+      if (placementFilter && b.placement !== placementFilter) return false;
+      if (statusFilter && getEffectiveStatus(b) !== statusFilter) return false;
+      if (!q) return true;
+      return (
+        (b.title || "").toLowerCase().includes(q) ||
+        (b.subtitle || "").toLowerCase().includes(q) ||
+        (b.badge_text || "").toLowerCase().includes(q) ||
+        (b.coupon_code || "").toLowerCase().includes(q)
+      );
+    });
+  }, [banners, placementFilter, statusFilter, search]);
 
   const openCreate = () => {
     setSaveError("");
@@ -115,6 +259,8 @@ export default function CmsBannersPage() {
       id: item.id,
       title: item.title || "",
       subtitle: item.subtitle || "",
+      badge_text: item.badge_text || "",
+      coupon_code: item.coupon_code || "",
       placement: item.placement || "hero",
       image_url: item.image_url || "",
       mobile_image_url: item.mobile_image_url || "",
@@ -129,7 +275,7 @@ export default function CmsBannersPage() {
     });
   };
 
-  const handleImageUpload = async (e) => {
+  const handleImageUpload = async (fieldName, e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploading(true);
@@ -137,7 +283,7 @@ export default function CmsBannersPage() {
     try {
       const res = await catalogApi.uploadImage(file);
       if (res?.url) {
-        setForm((f) => ({ ...f, image_url: res.url }));
+        setForm((f) => ({ ...f, [fieldName]: res.url }));
       }
     } catch (err) {
       setSaveError(getApiErrorMessage(err, "Image upload failed."));
@@ -160,6 +306,8 @@ export default function CmsBannersPage() {
         ...form,
         title: form.title.trim(),
         subtitle: form.subtitle.trim(),
+        badge_text: form.badge_text.trim(),
+        coupon_code: form.coupon_code.trim().toUpperCase(),
         sort_order: Number(form.sort_order || 0),
         start_date: form.start_date ? new Date(form.start_date).toISOString() : null,
         end_date: form.end_date ? new Date(form.end_date).toISOString() : null,
@@ -180,10 +328,8 @@ export default function CmsBannersPage() {
 
   const handleToggle = async (item) => {
     try {
-      await cmsApi.saveBanner({ id: item.id, is_active: !item.is_active });
-      setBanners((prev) =>
-        prev.map((b) => (b.id === item.id ? { ...b, is_active: !b.is_active } : b))
-      );
+      const updated = await cmsApi.saveBanner({ id: item.id, is_active: !item.is_active });
+      setBanners((prev) => prev.map((b) => (b.id === item.id ? { ...b, ...updated } : b)));
       setToast({
         open: true,
         message: `"${item.title}" is now ${!item.is_active ? "Active" : "Inactive"}.`,
@@ -193,6 +339,24 @@ export default function CmsBannersPage() {
       setToast({
         open: true,
         message: getApiErrorMessage(err, "Could not update status."),
+        severity: "error",
+      });
+    }
+  };
+
+  const handleDuplicate = async (item) => {
+    try {
+      await cmsApi.duplicateBanner(item.id);
+      setToast({
+        open: true,
+        message: `Duplicated "${item.title}" as an inactive draft.`,
+        severity: "success",
+      });
+      await loadBanners();
+    } catch (err) {
+      setToast({
+        open: true,
+        message: getApiErrorMessage(err, "Could not duplicate banner."),
         severity: "error",
       });
     }
@@ -217,6 +381,16 @@ export default function CmsBannersPage() {
     }
   };
 
+  const quickLinks = useMemo(
+    () => [
+      { label: "All Products (/products)", value: "/products" },
+      { label: "Request Quote (/rfq)", value: "/rfq" },
+      { label: "Shopping Cart (/cart)", value: "/cart" },
+      ...categories.map((c) => ({ label: `Category: ${c.name} (/category/${c.slug})`, value: `/category/${c.slug}` })),
+    ],
+    [categories]
+  );
+
   const placementMeta = (val) => PLACEMENTS.find((p) => p.value === val) || { label: val, color: "default" };
 
   return (
@@ -230,10 +404,10 @@ export default function CmsBannersPage() {
       >
         <Box>
           <Typography variant="h4" fontWeight={800}>
-            Banners &amp; Ads
+            Banners &amp; Festive Offers
           </Typography>
           <Typography variant="body2" color="text.secondary">
-            Manage festival hoardings, announcement bars, hero carousels, and promos shown on the Buyer Storefront.
+            Manage festival hoardings, promo sub-banners, coupon codes, announcement strips, and popups live on the Buyer Storefront.
           </Typography>
         </Box>
         <Stack direction="row" spacing={1.25}>
@@ -252,7 +426,7 @@ export default function CmsBannersPage() {
             startIcon={<IconPlus size={16} />}
             onClick={openCreate}
           >
-            Add Banner
+            Add Banner / Offer
           </Button>
         </Stack>
       </Stack>
@@ -263,30 +437,78 @@ export default function CmsBannersPage() {
         </Alert>
       )}
 
+      {/* Status KPI Strip */}
+      <Grid container spacing={2} mb={2.5}>
+        {[
+          { key: "", label: "Total Campaigns", value: counts.total, color: "text.primary" },
+          { key: "live", label: "Live Now", value: counts.live, color: "success.main" },
+          { key: "scheduled", label: "Scheduled", value: counts.scheduled, color: "info.main" },
+          { key: "expired", label: "Expired", value: counts.expired, color: "warning.main" },
+          { key: "inactive", label: "Inactive Drafts", value: counts.inactive, color: "text.secondary" },
+        ].map((kpi) => (
+          <Grid key={kpi.label} size={{ xs: 6, sm: 4, md: 2.4 }}>
+            <Box
+              onClick={() => setStatusFilter((prev) => (prev === kpi.key ? "" : kpi.key))}
+              sx={{ cursor: "pointer" }}
+            >
+              <DashboardCard
+                title={kpi.label}
+                sx={{
+                  border: statusFilter === kpi.key && kpi.key ? "1.5px solid #6C4CF1" : undefined,
+                }}
+              >
+                <Typography variant="h4" fontWeight={800} color={kpi.color}>
+                  {kpi.value}
+                </Typography>
+              </DashboardCard>
+            </Box>
+          </Grid>
+        ))}
+      </Grid>
+
       <DashboardCard>
-        <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 2 }}>
-          <Chip
-            label={`All (${banners.length})`}
+        {/* Placement filters + search */}
+        <Stack
+          direction={{ xs: "column", md: "row" }}
+          justifyContent="space-between"
+          alignItems={{ md: "center" }}
+          spacing={1.5}
+          sx={{ mb: 2 }}
+        >
+          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Chip
+              label={`All (${banners.length})`}
+              size="small"
+              clickable
+              color={!placementFilter ? "primary" : "default"}
+              variant={!placementFilter ? "filled" : "outlined"}
+              onClick={() => setPlacementFilter("")}
+            />
+            {PLACEMENTS.map((p) => {
+              const count = banners.filter((b) => b.placement === p.value).length;
+              return (
+                <Chip
+                  key={p.value}
+                  label={`${p.label} (${count})`}
+                  size="small"
+                  clickable
+                  color={placementFilter === p.value ? "primary" : "default"}
+                  variant={placementFilter === p.value ? "filled" : "outlined"}
+                  onClick={() => setPlacementFilter(p.value)}
+                />
+              );
+            })}
+          </Stack>
+          <TextField
             size="small"
-            clickable
-            color={!placementFilter ? "primary" : "default"}
-            variant={!placementFilter ? "filled" : "outlined"}
-            onClick={() => setPlacementFilter("")}
+            placeholder="Search title, badge, coupon..."
+            value={search}
+            onChange={(e) => setSearch(e.target.value)}
+            InputProps={{
+              startAdornment: <IconSearch size={16} style={{ marginRight: 6, opacity: 0.6 }} />,
+            }}
+            sx={{ minWidth: { xs: "100%", md: 240 } }}
           />
-          {PLACEMENTS.map((p) => {
-            const count = banners.filter((b) => b.placement === p.value).length;
-            return (
-              <Chip
-                key={p.value}
-                label={`${p.label} (${count})`}
-                size="small"
-                clickable
-                color={placementFilter === p.value ? "primary" : "default"}
-                variant={placementFilter === p.value ? "filled" : "outlined"}
-                onClick={() => setPlacementFilter(p.value)}
-              />
-            );
-          })}
         </Stack>
 
         {loading ? (
@@ -294,13 +516,14 @@ export default function CmsBannersPage() {
             <CircularProgress />
           </Box>
         ) : (
-          <TableContainer>
-            <Table size="small">
+          <TableContainer sx={{ overflowX: "auto" }}>
+            <Table size="small" sx={{ minWidth: 820 }}>
               <TableHead>
                 <TableRow>
                   <TableCell>Preview</TableCell>
-                  <TableCell>Title</TableCell>
+                  <TableCell>Title &amp; Offer</TableCell>
                   <TableCell>Placement</TableCell>
+                  <TableCell>Status</TableCell>
                   <TableCell>Schedule</TableCell>
                   <TableCell align="right">Order</TableCell>
                   <TableCell>Active</TableCell>
@@ -310,15 +533,17 @@ export default function CmsBannersPage() {
               <TableBody>
                 {filtered.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={7} align="center" sx={{ py: 5 }}>
+                    <TableCell colSpan={8} align="center" sx={{ py: 5 }}>
                       <Typography variant="body2" color="text.secondary">
-                        No banners created yet. Click <strong>Add Banner</strong> to publish your first festival hoarding or offer strip.
+                        No banners match the current filters. Click <strong>Add Banner / Offer</strong> to create one.
                       </Typography>
                     </TableCell>
                   </TableRow>
                 ) : (
                   filtered.map((item) => {
                     const meta = placementMeta(item.placement);
+                    const effStatus = getEffectiveStatus(item);
+                    const sMeta = STATUS_META[effStatus] || STATUS_META.inactive;
                     const scheduleText =
                       item.start_date || item.end_date
                         ? `${item.start_date ? new Date(item.start_date).toLocaleDateString() : "Now"} → ${item.end_date ? new Date(item.end_date).toLocaleDateString() : "Always"}`
@@ -327,12 +552,12 @@ export default function CmsBannersPage() {
                       <TableRow key={item.id} hover>
                         <TableCell>
                           {item.image_url ? (
-                            <Avatar variant="rounded" src={item.image_url} sx={{ width: 64, height: 36 }} />
+                            <Avatar variant="rounded" src={item.image_url} sx={{ width: 68, height: 38 }} />
                           ) : (
                             <Box
                               sx={{
-                                width: 64,
-                                height: 36,
+                                width: 68,
+                                height: 38,
                                 borderRadius: 1,
                                 bgcolor: item.bg_color || "#6C4CF1",
                                 display: "flex",
@@ -354,11 +579,30 @@ export default function CmsBannersPage() {
                               {item.subtitle}
                             </Typography>
                           )}
+                          {(item.badge_text || item.coupon_code) && (
+                            <Stack direction="row" spacing={0.5} flexWrap="wrap" sx={{ mt: 0.5 }}>
+                              {item.badge_text && (
+                                <Chip size="small" label={item.badge_text} color="warning" sx={{ height: 18, fontSize: 10, fontWeight: 700 }} />
+                              )}
+                              {item.coupon_code && (
+                                <Chip
+                                  size="small"
+                                  icon={<IconTag size={11} />}
+                                  label={item.coupon_code}
+                                  variant="outlined"
+                                  sx={{ height: 18, fontSize: 10, fontWeight: 700, fontFamily: "monospace" }}
+                                />
+                              )}
+                            </Stack>
+                          )}
                         </TableCell>
                         <TableCell>
                           <Chip size="small" label={meta.label} color={meta.color} variant="outlined" />
                         </TableCell>
                         <TableCell>
+                          <Chip size="small" label={sMeta.label} color={sMeta.color} />
+                        </TableCell>
+                        <TableCell sx={{ whiteSpace: "nowrap" }}>
                           <Typography variant="caption" color="text.secondary">
                             {scheduleText}
                           </Typography>
@@ -372,6 +616,11 @@ export default function CmsBannersPage() {
                           />
                         </TableCell>
                         <TableCell align="right" sx={{ whiteSpace: "nowrap" }}>
+                          <Tooltip title="Duplicate as Draft">
+                            <IconButton size="small" onClick={() => handleDuplicate(item)}>
+                              <IconCopy size={17} />
+                            </IconButton>
+                          </Tooltip>
                           <Tooltip title="Edit">
                             <IconButton size="small" onClick={() => openEdit(item)}>
                               <IconEdit size={18} />
@@ -395,7 +644,7 @@ export default function CmsBannersPage() {
 
       <FormDialog
         open={Boolean(editing)}
-        title={form.id ? "Edit Banner" : "Add Banner"}
+        title={form.id ? "Edit Banner / Offer" : "Add Banner / Offer"}
         subtitle="Active banners within their schedule window appear live on the Buyer Storefront."
         submitLabel={form.id ? "Save Changes" : "Publish Banner"}
         saving={saving}
@@ -403,6 +652,112 @@ export default function CmsBannersPage() {
         onClose={() => !saving && setEditing(null)}
         onSubmit={handleSave}
       >
+        {/* Quick Festive Templates */}
+        {!form.id && (
+          <FormSection title="Quick Festive Templates">
+            <FormField label="Start from template">
+              <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+                {FESTIVE_TEMPLATES.map((tpl) => (
+                  <Chip
+                    key={tpl.key}
+                    size="small"
+                    icon={<IconSparkles size={13} />}
+                    label={tpl.label}
+                    clickable
+                    variant="outlined"
+                    color="primary"
+                    onClick={() => setForm((f) => ({ ...f, ...tpl.data }))}
+                  />
+                ))}
+              </Stack>
+            </FormField>
+          </FormSection>
+        )}
+
+        {/* Live Banner Preview */}
+        <FormSection title="Live Preview">
+          <FormField label="Preview">
+            <Box
+              sx={{
+                position: "relative",
+                overflow: "hidden",
+                borderRadius: 2,
+                bgcolor: form.bg_color || "#6C4CF1",
+                color: form.text_color || "#FFFFFF",
+                minHeight: form.placement === "announcement_bar" ? 44 : 118,
+                p: form.placement === "announcement_bar" ? 1.25 : 2.5,
+                display: "flex",
+                flexDirection: form.placement === "announcement_bar" ? "row" : "column",
+                justifyContent: form.placement === "announcement_bar" ? "center" : "center",
+                alignItems: form.placement === "announcement_bar" ? "center" : "flex-start",
+                gap: 1,
+                border: "1px solid rgba(0,0,0,0.08)",
+              }}
+            >
+              {form.image_url && form.placement !== "announcement_bar" && (
+                <Box
+                  component="img"
+                  src={form.image_url}
+                  alt=""
+                  sx={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover", opacity: 0.45 }}
+                />
+              )}
+              <Box sx={{ position: "relative", zIndex: 1 }}>
+                <Stack direction="row" spacing={0.75} alignItems="center" flexWrap="wrap">
+                  {form.badge_text && (
+                    <Chip
+                      size="small"
+                      label={form.badge_text}
+                      sx={{ bgcolor: "#F59E0B", color: "#111827", fontWeight: 800, height: 20, fontSize: 10 }}
+                    />
+                  )}
+                  <Typography variant={form.placement === "announcement_bar" ? "body2" : "subtitle1"} fontWeight={800}>
+                    {form.title || "Your festival banner title"}
+                  </Typography>
+                  {form.coupon_code && (
+                    <Chip
+                      size="small"
+                      label={`CODE: ${form.coupon_code.toUpperCase()}`}
+                      sx={{
+                        bgcolor: "rgba(255,255,255,0.22)",
+                        color: "inherit",
+                        fontWeight: 700,
+                        height: 20,
+                        fontSize: 10,
+                        fontFamily: "monospace",
+                        border: "1px dashed rgba(255,255,255,0.6)",
+                      }}
+                    />
+                  )}
+                </Stack>
+                {form.subtitle && form.placement !== "announcement_bar" && (
+                  <Typography variant="caption" sx={{ opacity: 0.92, display: "block", mt: 0.5 }}>
+                    {form.subtitle}
+                  </Typography>
+                )}
+                {form.cta_text && form.placement !== "announcement_bar" && (
+                  <Box
+                    component="span"
+                    sx={{
+                      display: "inline-block",
+                      mt: 1.25,
+                      px: 1.75,
+                      py: 0.5,
+                      borderRadius: 1,
+                      bgcolor: "#FFFFFF",
+                      color: "#111827",
+                      fontSize: 12,
+                      fontWeight: 700,
+                    }}
+                  >
+                    {form.cta_text}
+                  </Box>
+                )}
+              </Box>
+            </Box>
+          </FormField>
+        </FormSection>
+
         <FormSection title="Content & Placement">
           <FormField label="Placement" htmlFor="cms-placement" required>
             <TextField
@@ -439,9 +794,29 @@ export default function CmsBannersPage() {
               size="small"
               multiline
               rows={2}
-              placeholder="e.g. Up to 15% off bulk orders on MCBs & Contactors"
+              placeholder="e.g. Up to 25% off bulk orders on MCBs & Contactors"
               value={form.subtitle}
               onChange={(e) => setForm((f) => ({ ...f, subtitle: e.target.value }))}
+            />
+          </FormField>
+          <FormField label="Badge Text" htmlFor="cms-badge">
+            <TextField
+              id="cms-badge"
+              fullWidth
+              size="small"
+              placeholder="e.g. FESTIVAL OFFER, NEW, CLEARANCE"
+              value={form.badge_text}
+              onChange={(e) => setForm((f) => ({ ...f, badge_text: e.target.value }))}
+            />
+          </FormField>
+          <FormField label="Coupon / Offer Code" htmlFor="cms-coupon">
+            <TextField
+              id="cms-coupon"
+              fullWidth
+              size="small"
+              placeholder="e.g. DIWALI25 (shown as copyable pill on storefront)"
+              value={form.coupon_code}
+              onChange={(e) => setForm((f) => ({ ...f, coupon_code: e.target.value.toUpperCase() }))}
             />
           </FormField>
           <FormField label="Banner Image" htmlFor="cms-image">
@@ -450,7 +825,7 @@ export default function CmsBannersPage() {
                 id="cms-image"
                 fullWidth
                 size="small"
-                placeholder="/products/festival-banner.png"
+                placeholder="/products/christmas-hero-banner.jpg"
                 value={form.image_url}
                 onChange={(e) => setForm((f) => ({ ...f, image_url: e.target.value }))}
               />
@@ -462,7 +837,7 @@ export default function CmsBannersPage() {
                 sx={{ whiteSpace: "nowrap" }}
               >
                 {uploading ? "Uploading..." : "Upload"}
-                <input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={handleImageUpload} />
+                <input type="file" hidden accept="image/png,image/jpeg,image/webp" onChange={(e) => handleImageUpload("image_url", e)} />
               </Button>
             </Stack>
           </FormField>
@@ -471,10 +846,30 @@ export default function CmsBannersPage() {
               id="cms-cta-text"
               fullWidth
               size="small"
-              placeholder="e.g. Shop Now"
+              placeholder="e.g. Shop Now, Request Bulk Quote"
               value={form.cta_text}
               onChange={(e) => setForm((f) => ({ ...f, cta_text: e.target.value }))}
             />
+          </FormField>
+          <FormField label="Pick Target Link" htmlFor="cms-link-picker">
+            <TextField
+              id="cms-link-picker"
+              select
+              fullWidth
+              size="small"
+              value=""
+              onChange={(e) => setForm((f) => ({ ...f, cta_link: e.target.value }))}
+              SelectProps={{ displayEmpty: true }}
+            >
+              <MenuItem value="" disabled>
+                Choose a category or storefront page...
+              </MenuItem>
+              {quickLinks.map((ql) => (
+                <MenuItem key={ql.value} value={ql.value}>
+                  {ql.label}
+                </MenuItem>
+              ))}
+            </TextField>
           </FormField>
           <FormField label="CTA Link" htmlFor="cms-cta-link">
             <TextField
@@ -490,24 +885,30 @@ export default function CmsBannersPage() {
 
         <FormSection title="Styling & Schedule">
           <FormField label="Background Color" htmlFor="cms-bg">
-            <TextField
-              id="cms-bg"
-              type="color"
-              size="small"
-              sx={{ width: 90 }}
-              value={form.bg_color || "#6C4CF1"}
-              onChange={(e) => setForm((f) => ({ ...f, bg_color: e.target.value }))}
-            />
+            <Stack direction="row" spacing={1} alignItems="center">
+              <TextField
+                id="cms-bg"
+                type="color"
+                size="small"
+                sx={{ width: 90 }}
+                value={form.bg_color || "#6C4CF1"}
+                onChange={(e) => setForm((f) => ({ ...f, bg_color: e.target.value }))}
+              />
+              <Typography variant="caption" color="text.secondary">{form.bg_color}</Typography>
+            </Stack>
           </FormField>
           <FormField label="Text Color" htmlFor="cms-tc">
-            <TextField
-              id="cms-tc"
-              type="color"
-              size="small"
-              sx={{ width: 90 }}
-              value={form.text_color || "#FFFFFF"}
-              onChange={(e) => setForm((f) => ({ ...f, text_color: e.target.value }))}
-            />
+            <Stack direction="row" spacing={1} alignItems="center">
+              <TextField
+                id="cms-tc"
+                type="color"
+                size="small"
+                sx={{ width: 90 }}
+                value={form.text_color || "#FFFFFF"}
+                onChange={(e) => setForm((f) => ({ ...f, text_color: e.target.value }))}
+              />
+              <Typography variant="caption" color="text.secondary">{form.text_color}</Typography>
+            </Stack>
           </FormField>
           <FormField label="Start Date (optional)" htmlFor="cms-start">
             <TextField

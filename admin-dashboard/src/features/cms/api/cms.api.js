@@ -15,6 +15,10 @@ export const cmsApi = {
   async deleteBanner(id) {
     await apiClient.delete(`/cms/banners/${id}/`);
   },
+  async duplicateBanner(id) {
+    const { data } = await apiClient.post(`/cms/banners/${id}/duplicate/`);
+    return data;
+  },
   async getSiteSettings() {
     const { data } = await apiClient.get("/cms/site-settings/");
     return data;

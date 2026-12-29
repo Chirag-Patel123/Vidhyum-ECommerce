@@ -89,11 +89,14 @@ class CmsBanner(TimeStampedModel):
     class Placement(models.TextChoices):
         ANNOUNCEMENT_BAR = "announcement_bar", "Announcement Bar"
         HERO = "hero", "Hero Banner"
+        SUB_BANNER = "sub_banner", "Promo Sub-Banner"
         MID_STRIP = "mid_strip", "Mid-Page Promo Strip"
         POPUP = "popup", "Festival Popup"
 
     title = models.CharField(max_length=160)
     subtitle = models.CharField(max_length=320, blank=True, default="")
+    badge_text = models.CharField(max_length=60, blank=True, default="")
+    coupon_code = models.CharField(max_length=40, blank=True, default="")
     placement = models.CharField(
         max_length=30,
         choices=Placement.choices,
